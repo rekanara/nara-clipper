@@ -1,0 +1,51 @@
+// Preset Tailwind opsional (dipakai bila boilerplate dashboard memakai Tailwind). Nilai merujuk CSS variable di tokens.css.
+/** @type {import("tailwindcss").Config} */
+module.exports = {
+  theme: {
+    extend: {
+      colors: {
+        "bg": "var(--nc-bg)",
+        "surface": "var(--nc-surface)",
+        "surface-2": "var(--nc-surface-2)",
+        "surface-3": "var(--nc-surface-3)",
+        "line": "var(--nc-line)",
+        "toggle-off": "var(--nc-toggle-off)",
+        "text": "var(--nc-text)",
+        "text-muted": "var(--nc-text-muted)",
+        "text-faint": "var(--nc-text-faint)",
+        "ink": "var(--nc-ink)",
+        "on-ink": "var(--nc-on-ink)",
+        "hatch-a": "var(--nc-hatch-a)",
+        "hatch-b": "var(--nc-hatch-b)",
+        "mint": "var(--nc-mint)",
+        "on-mint": "var(--nc-on-mint)",
+        "mint-text": "var(--nc-mint-text)",
+        "mint-hover": "var(--nc-mint-hover)",
+        "mint-graphic": "var(--nc-mint-graphic)",
+        "mint-tint": "var(--nc-mint-tint)",
+        "coral-text": "var(--nc-coral-text)",
+        "coral-graphic": "var(--nc-coral-graphic)",
+        "coral-tint": "var(--nc-coral-tint)",
+        "lilac-text": "var(--nc-lilac-text)",
+        "lilac-graphic": "var(--nc-lilac-graphic)",
+        "lilac-tint": "var(--nc-lilac-tint)",
+        "video-frame": "var(--nc-video-frame)",
+        "video-placeholder": "var(--nc-video-placeholder)",
+      },
+      borderRadius: {
+        "xs": "6px",
+        "sm": "12px",
+        "md": "16px",
+        "lg": "20px",
+        "xl": "22px",
+        "card": "28px",
+        "hero": "32px",
+        "pill": "999px",
+      },
+      fontFamily: {
+        display: ["Outfit", "Inter", "system-ui", "sans-serif"],
+        sans: ["Inter", "system-ui", "sans-serif"],
+      },
+    },
+  },
+};
