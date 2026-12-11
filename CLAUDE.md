@@ -8,7 +8,7 @@ AGENTS.md (imported above) covers the existing boilerplate: layout, commands, ba
 
 ## What this repo is becoming
 
-The code here is still the `govite-fullstack` boilerplate (Go/Fiber API + Vite admin). It is the base for **Nara Clipper**, an AGPL-3.0 tool that turns long videos into vertical clips, built for clipper agencies. The spec lives in `docs/` (in Indonesian):
+Server and dashboard are the `govite-fullstack` boilerplate (Go/Fiber API + Vite admin), the base for **Nara Clipper**, an AGPL-3.0 tool that turns long videos into vertical clips, built for clipper agencies. The spec lives in `docs/` (in Indonesian):
 
 - `docs/PRD-Nara-Clipper.md`: the source of truth for feature behavior. Read it in full before starting any milestone.
 - `docs/DESIGN.md`: the UI rules. `docs/design-html/` shows each screen (open `index.html`). If the two disagree, follow DESIGN.md; for feature behavior, follow the PRD.
@@ -28,7 +28,7 @@ When the PRD and the boilerplate conflict, follow the boilerplate (auth, RBAC, c
 
 ## Target architecture
 
-- **Core engine (Python, not yet created)**: Python 3.12, one `naraclipper` package with `core`, `worker` and `cli`. Tooling: `uv`, `ruff`, `mypy`, `pytest`. FFmpeg ≥ 6 is the only render tool. ML models are downloaded at runtime with a checksum, never committed.
+- **Core engine (`engine/`)**: Python 3.12, one `naraclipper` package with `core`, `worker` and `cli`. Tooling: `uv`, `ruff`, `mypy`, `pytest`. FFmpeg ≥ 6 is the only render tool. ML models are downloaded at runtime with a checksum, never committed.
 - **Worker**: pulls jobs from the server over HTTPS with a worker token (`/worker/v1/register|claim|jobs/:id/heartbeat|complete|fail`), using leases. The queue is a Postgres `jobs` table with `FOR UPDATE SKIP LOCKED`.
 - **Server (Go, this `be/`)**: a modular monolith. It never processes pixels, and video bytes never pass through the API; all uploads and downloads use signed storage URLs.
 - **Recipe (`ClipRecipe`)**: a versioned JSON document, the only contract between server and engine. Its JSON Schema in `schema/recipe/` is the single source; Pydantic, Go structs and TS types are generated from it. A recipe change without a schema update, regenerated types and a migrator is forbidden.

@@ -1,11 +1,19 @@
-# govite-fullstack
+# Nara Clipper
 
-Reusable fullstack starter: Go API + Vite/React admin. Each side runs on its own.
+Open source (AGPL-3.0) clip engine for clippers and clipping agencies: upload a long video or paste a YouTube link, press one button, download vertical clips with word-by-word captions. Self-hostable, with a local path for every AI step.
+
+Status: **Phase 1 in progress** (milestone M0, repo foundation). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
 
 ```
-be/   Go 1.26, Fiber v2, pgx + sqlc, goose migrations
-fe/   pnpm workspace: apps/admin (Vite SPA), packages/ui (shadcn), packages/contracts (zod)
+engine/          Python 3.12 package `naraclipper`: core (analysis, recipe, render), worker, CLI
+be/              Server: Go 1.26, Fiber v2, pgx + sqlc, goose migrations
+fe/              Dashboard: pnpm workspace, apps/admin (Vite SPA), packages/ui (shadcn), packages/contracts
+schema/recipe/   Clip recipe JSON Schema, source of the Python/Go/TS types (`make schema`)
+fixtures/        Small offline test media and the Indonesian test set
+eval/            Golden set manifest for the quality metrics
 ```
+
+The server and dashboard are built on Rekanara's `govite-fullstack` boilerplate; the sections below describe what it already provides.
 
 ![Dashboard](screenshots/dashboard.png)
 
@@ -47,6 +55,7 @@ Dark mode:
 docker compose up -d postgres redis mailpit minio     # postgres :5434, redis :6380, mailpit :8025, MinIO console :9101
 cd be && cp .env.example .env && make migrate seed
 cd fe && pnpm install && cp apps/admin/.env.example apps/admin/.env
+cd engine && uv sync && uv run naraclipper doctor     # needs FFmpeg >= 6
 ```
 
 ## Development
@@ -67,6 +76,8 @@ Outside production, Swagger UI is at `/api/docs`; raw OpenAPI is at `/api/docs-j
 cd be && make lint test
 docker compose up -d postgres_test && make test-e2e
 cd fe && pnpm lint && pnpm typecheck && pnpm test && pnpm build
+cd engine && uv run ruff check && uv run mypy && uv run pytest
+make schema-check && scripts/spdx.py --check && scripts/check-licenses.py
 scripts/e2e.sh                                                # browser e2e (Playwright), needs postgres_test
 API_BASE_URL=http://localhost:3000/api/v1 scripts/smoke.sh   # SUPER_ADMIN_* must not require 2FA
 ```
@@ -93,4 +104,4 @@ Add `"@app/ui": "workspace:*"` (and `@astrojs/react` for React islands), import 
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[AGPL-3.0-only](LICENSE). Contributions need a one-time [CLA](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).

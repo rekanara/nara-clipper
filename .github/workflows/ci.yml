@@ -42,6 +42,37 @@ jobs:
       - run: pnpm audit --prod
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
+  engine:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: engine } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check && uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
+
+  repo:
+    # Recipe bindings in sync with schema/recipe, SPDX headers, dependency licenses.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: fe/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+        working-directory: fe
+      - run: uv sync --locked
+        working-directory: engine
+      - run: make schema-check
+      - run: scripts/spdx.py --check
+      - run: scripts/check-licenses.py
+
   e2e:
     # Browser tests: real API + admin preview in Chromium.
     runs-on: ubuntu-latest

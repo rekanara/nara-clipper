@@ -1,14 +1,18 @@
-# govite-fullstack
+# Nara Clipper (on the govite-fullstack boilerplate)
 
-Go port of a NestJS starter (monorepo-fullstack). HTTP contract (paths, envelope, cookies, error codes) is kept identical so the admin app works unchanged.
+Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of a NestJS starter (monorepo-fullstack). Its HTTP contract (paths, envelope, cookies, error codes) is kept identical so the admin app works unchanged. Nara Clipper specifics are in `CLAUDE.md` and `CONTRIBUTING.md`.
 
 ## Layout
 
-- `be/`: one Go module (`govite`). `cmd/api` = server + `migrate` + `seed` subcommands; `cmd/gen` = policy to TS. Feature packages in `internal/<feature>` (`auth`, `account`, `users`, `roles`, `audit`, `settings`, `system`, `announcements`, `notify`, `files`, `integrations`, `rbac`), each split into `domain`, `application`, `infrastructure`, `interface/http` (rules in `be/ARCHITECTURE.md`). Shared: `internal/kernel` (errors, principal, ports), `internal/policy`, `internal/platform/{config,httpx,postgres,crypto,mail,storage,fcm,xport,docs}`. Composition root: `internal/server/wire.go`.
+- `be/`: one Go module (`github.com/rekanara/nara-clipper/be`). `cmd/api` = server + `migrate` + `seed` subcommands; `cmd/gen` = policy to TS. Feature packages in `internal/<feature>` (`auth`, `account`, `users`, `roles`, `audit`, `settings`, `system`, `announcements`, `notify`, `files`, `integrations`, `rbac`, `recipe`), each split into `domain`, `application`, `infrastructure`, `interface/http` (rules in `be/ARCHITECTURE.md`). Shared: `internal/kernel` (errors, principal, ports), `internal/policy`, `internal/platform/{config,httpx,postgres,crypto,mail,storage,fcm,xport,docs}`. Composition root: `internal/server/wire.go`.
 - `fe/`: pnpm workspace, no Turbo. `apps/admin` (package `admin`), `packages/ui` (`@app/ui`), `packages/contracts` (`@app/contracts`, consumed from `src`, no build).
+- `engine/`: Python 3.12 package `naraclipper` (uv). `schema/recipe/`: recipe JSON Schema; root `make schema` regenerates `engine/.../recipe/generated.py`, `be/internal/recipe/domain/generated.go`, `fe/packages/contracts/src/recipe.generated.ts`.
 - `docker-compose.yml` at root: infra only (postgres 5434, postgres_test 5436, redis 6380, mailpit 1025/8025, MinIO 9100/9101).
 
 ## Commands
+
+- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`.
+- Repo (root): `make schema` / `make schema-check`, `scripts/spdx.py [--check]`, `scripts/check-licenses.py`.
 
 - BE (in `be/`): `make lint test`, `make test-e2e` (needs `postgres_test`), `make migrate`, `make seed`, `make gen`, `make dev` (air) / `make run`.
 - FE (in `fe/`): `pnpm lint && pnpm typecheck && pnpm test && pnpm build`; single app `pnpm --filter admin <script>`.

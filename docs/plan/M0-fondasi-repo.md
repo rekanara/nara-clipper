@@ -1,6 +1,6 @@
 # M0 — Baca PRD & audit boilerplate
 
-Status: **menunggu konfirmasi asumsi** · Branch: `dev-zidanfath`
+Status: **dieksekusi** (asumsi dikonfirmasi 2026-12-11) · Branch: `dev-zidanfath`
 
 ## 1. Tujuan & rujukan PRD
 
@@ -35,20 +35,20 @@ Status: menunggu / dikonfirmasi / ditolak.
 
 | # | Asumsi | Status |
 |---|---|---|
-| A1 | **Struktur folder**: `be/` dan `fe/` tetap; tambah `engine/` (paket Python `naraclipper`, subpaket `core`, `worker`, `cli`), `schema/recipe/` (JSON Schema), `eval/` (skrip metrik + manifest set emas), `fixtures/` (video & audio uji kecil). | menunggu |
-| A2 | **Lisensi**: seluruh repo jadi **AGPL-3.0-only** (bukan `-or-later`) supaya Rekanara tetap memegang kendali versi lisensi untuk lisensi komersial terpisah. Header `SPDX-License-Identifier: AGPL-3.0-only` + `Copyright (c) 2026 Rekanara` di semua berkas sumber (Go, TS/TSX, Python, SQL, shell); berkas generated dikecualikan. CI memeriksa header. | menunggu |
-| A3 | **Go module tetap `govite`** di M0 (rename menyentuh ±200 berkas tanpa manfaat fungsional). Rename ke `github.com/rekanara/nara-clipper/be` bisa dilakukan terpisah bila diinginkan. | menunggu |
-| A4 | **Skema resep di M0 = kerangka v1**: JSON Schema draft 2020-12 berisi field top-level dari contoh PRD §5.2 dengan tipe dasar; validasi lengkap dan invarian 5.5 dikerjakan di M2. Pembangkit: `datamodel-code-generator` → Pydantic v2 (`engine/src/naraclipper/core/recipe/generated.py`), `go-jsonschema` → struct Go (`be/internal/recipe/domain/generated.go`), `json-schema-to-typescript` → `fe/packages/contracts/src/recipe.generated.ts`. Satu perintah `make schema` di root; CI gagal bila hasil bangkitan berbeda dari yang di-commit. | menunggu |
-| A5 | **Tooling Python**: Python 3.12, `uv` + `pyproject.toml` (build backend `hatchling`), `ruff` (lint + format), `mypy --strict`, `pytest`. CLI memakai `argparse` stdlib (tanpa dependensi tambahan); di M0 hanya `naraclipper --version` dan `naraclipper doctor` kerangka (cek FFmpeg ≥ 6). | menunggu |
-| A6 | **Compose**: root `docker-compose.yml` tetap infra dev saja di M0. `docker compose up` satu-mesin (server, worker CPU, PostgreSQL, MinIO, dashboard) dibuat di M5 setelah worker ada, dan dipoles di M7. | menunggu |
-| A7 | **Video fixture**: dua jenis, total ≤ 2 MB di-commit. (a) Sintetis dari skrip FFmpeg `fixtures/make.sh` (testsrc, nada, potongan adegan, rotasi, VFR) untuk test probe/normalisasi/render. (b) Satu klip pendek ber-wajah dan ber-ucapan dari footage CC0/CC-BY, lisensinya dicatat di `fixtures/LICENSES.md`, untuk test wajah & transkrip. | menunggu |
-| A8 | **Set uji bahasa Indonesia awal**: 20–30 klip audio pendek dari **Mozilla Common Voice Indonesia (CC0)** + transkrip rujukannya, ditambah daftar kasus normalisasi angka/singkatan ("25rb" → 25.000, "1,2jt" → 1.200.000) sebagai data uji. Klip campur bahasa yang lebih realistis disediakan tim belakangan. | menunggu |
-| A9 | **Kerangka evaluasi**: `eval/` berisi skrip WER per bahasa (`jiwer`), selisih timestamp kata (median, p90), dan stub Precision@10 & "klip terpotong di tengah kalimat"; manifest set emas kecil (5 video) berisi URL + lisensi + checksum, video **tidak** di-commit, diunduh ke cache. Hasil ditulis ke `docs/eval/`. Di M0 skrip jalan pada data contoh; baseline WER sebenarnya diukur di M1. | menunggu |
-| A10 | **CLA**: `CLA.md` (CLA ringan sesuai §9) + GitHub Action `contributor-assistant/github-action` yang menyimpan tanda tangan di branch `cla-signatures` repo ini. Butuh secret `PERSONAL_ACCESS_TOKEN` yang di-set admin repo. | menunggu |
-| A11 | **Cek lisensi dependensi** di CI: Go `go-licenses`, Python `pip-licenses`, pnpm `license-checker-rseidelsohn`. Allowlist: MIT, BSD-2/3-Clause, Apache-2.0, ISC, MPL-2.0, LGPL-2.1+/3.0, GPL-3.0, AGPL-3.0, CC0-1.0, Unlicense, 0BSD, Python-2.0, BlueOak-1.0.0, Zlib. Dependensi di luar daftar menggagalkan CI kecuali dikecualikan eksplisit di berkas allowlist dengan alasan. | menunggu |
-| A12 | **Fitur boilerplate yang tidak relevan** (Midtrans, announcements, FCM) dibiarkan apa adanya; tidak dihapus di M0. | menunggu |
-| A13 | **Branding** di M0 hanya dokumen & nama paket: README root, `AGENTS.md` judul, `fe/package.json` name → `nara-clipper-fe`. Tema Nara Clipper (token mint, logo, favicon) di dashboard masuk M6. | menunggu |
-| A14 | **CI trigger** tetap push ke `main` + PR; pekerjaan di `dev-zidanfath` masuk lewat PR ke `main`. | menunggu |
+| A1 | **Struktur folder**: `be/` dan `fe/` tetap; tambah `engine/` (paket Python `naraclipper`, subpaket `core`, `worker`, `cli`), `schema/recipe/` (JSON Schema), `eval/` (skrip metrik + manifest set emas), `fixtures/` (video & audio uji kecil). | dikonfirmasi |
+| A2 | **Lisensi**: seluruh repo jadi **AGPL-3.0-only** (bukan `-or-later`) supaya Rekanara tetap memegang kendali versi lisensi untuk lisensi komersial terpisah. Header `SPDX-License-Identifier: AGPL-3.0-only` + `Copyright (c) 2026 Rekanara` di semua berkas sumber (Go, TS/TSX, Python, SQL, shell); berkas generated dikecualikan. CI memeriksa header. | dikonfirmasi |
+| A3 | ~~**Go module tetap `govite`** di M0 (rename menyentuh ±200 berkas tanpa manfaat fungsional). Rename ke `github.com/rekanara/nara-clipper/be` bisa dilakukan terpisah bila diinginkan.~~ Jawaban: rename sekarang ke `github.com/rekanara/nara-clipper/be` (D2). | ditolak |
+| A4 | **Skema resep di M0 = kerangka v1**: JSON Schema draft 2020-12 berisi field top-level dari contoh PRD §5.2 dengan tipe dasar; validasi lengkap dan invarian 5.5 dikerjakan di M2. Pembangkit: `datamodel-code-generator` → Pydantic v2 (`engine/src/naraclipper/core/recipe/generated.py`), `go-jsonschema` → struct Go (`be/internal/recipe/domain/generated.go`), `json-schema-to-typescript` → `fe/packages/contracts/src/recipe.generated.ts`. Satu perintah `make schema` di root; CI gagal bila hasil bangkitan berbeda dari yang di-commit. | dikonfirmasi |
+| A5 | **Tooling Python**: Python 3.12, `uv` + `pyproject.toml` (build backend `hatchling`), `ruff` (lint + format), `mypy --strict`, `pytest`. CLI memakai `argparse` stdlib (tanpa dependensi tambahan); di M0 hanya `naraclipper --version` dan `naraclipper doctor` kerangka (cek FFmpeg ≥ 6). | dikonfirmasi |
+| A6 | **Compose**: root `docker-compose.yml` tetap infra dev saja di M0. `docker compose up` satu-mesin (server, worker CPU, PostgreSQL, MinIO, dashboard) dibuat di M5 setelah worker ada, dan dipoles di M7. | dikonfirmasi |
+| A7 | **Video fixture**: dua jenis, total ≤ 2 MB di-commit. (a) Sintetis dari skrip FFmpeg `fixtures/make.sh` (testsrc, nada, potongan adegan, rotasi, VFR) untuk test probe/normalisasi/render. (b) Satu klip pendek ber-wajah dan ber-ucapan dari footage CC0/CC-BY, lisensinya dicatat di `fixtures/LICENSES.md`, untuk test wajah & transkrip. | dikonfirmasi |
+| A8 | **Set uji bahasa Indonesia awal**: 20–30 klip audio pendek dari **Mozilla Common Voice Indonesia (CC0)** + transkrip rujukannya, ditambah daftar kasus normalisasi angka/singkatan ("25rb" → 25.000, "1,2jt" → 1.200.000) sebagai data uji. Klip campur bahasa yang lebih realistis disediakan tim belakangan. | dikonfirmasi |
+| A9 | **Kerangka evaluasi**: `eval/` berisi skrip WER per bahasa (`jiwer`), selisih timestamp kata (median, p90), dan stub Precision@10 & "klip terpotong di tengah kalimat"; manifest set emas kecil (5 video) berisi URL + lisensi + checksum, video **tidak** di-commit, diunduh ke cache. Hasil ditulis ke `docs/eval/`. Di M0 skrip jalan pada data contoh; baseline WER sebenarnya diukur di M1. | dikonfirmasi |
+| A10 | **CLA**: `CLA.md` (CLA ringan sesuai §9) + GitHub Action `contributor-assistant/github-action` yang menyimpan tanda tangan di branch `cla-signatures` repo ini. Butuh secret `PERSONAL_ACCESS_TOKEN` yang di-set admin repo. | dikonfirmasi |
+| A11 | **Cek lisensi dependensi** di CI: Go `go-licenses`, Python `pip-licenses`, pnpm `license-checker-rseidelsohn`. Allowlist: MIT, BSD-2/3-Clause, Apache-2.0, ISC, MPL-2.0, LGPL-2.1+/3.0, GPL-3.0, AGPL-3.0, CC0-1.0, Unlicense, 0BSD, Python-2.0, BlueOak-1.0.0, Zlib. Dependensi di luar daftar menggagalkan CI kecuali dikecualikan eksplisit di berkas allowlist dengan alasan. | dikonfirmasi |
+| A12 | **Fitur boilerplate yang tidak relevan** (Midtrans, announcements, FCM) dibiarkan apa adanya; tidak dihapus di M0. | dikonfirmasi |
+| A13 | **Branding** di M0 hanya dokumen & nama paket: README root, `AGENTS.md` judul, `fe/package.json` name → `nara-clipper-fe`. Tema Nara Clipper (token mint, logo, favicon) di dashboard masuk M6. | dikonfirmasi |
+| A14 | **CI trigger** tetap push ke `main` + PR; pekerjaan di `dev-zidanfath` masuk lewat PR ke `main`. | dikonfirmasi |
 
 ## 4. Langkah kerja
 
@@ -88,3 +88,10 @@ Status: menunggu / dikonfirmasi / ditolak.
 - **Pembangkit Go dari JSON Schema** kurang matang untuk `oneOf`/union; bila tidak memadai, struct Go ditulis tangan + test kesetaraan terhadap skema (akan diajukan sebagai asumsi baru).
 - **Ukuran repo**: fixture video harus tetap kecil; yang besar lewat manifest + unduhan.
 - **CLA bot** butuh PAT dari admin org; tanpa itu job CLA gagal di PR eksternal.
+
+## 9. Catatan eksekusi
+
+- Semua keputusan permanen dicatat di `docs/decisions.md` (D1–D12).
+- **Belum lengkap**: klip ber-wajah & ber-ucapan (A7 bagian b), audio set uji Indonesia (A8), dan video set emas (A9). Common Voice sekarang diunduh lewat akun Mozilla Data Collective, dan mesin ini tidak punya TTS, jadi sumbernya perlu dipilih/diunduh tim. Strukturnya sudah ada (`fixtures/id-testset/manifest.json`, `eval/manifest.json`) dengan status `pending`.
+- CI hijau baru terbukti setelah PR ke `main` (workflow hanya jalan di push `main` dan PR). Semua pemeriksaan sudah dijalankan lokal.
+- Secret `PERSONAL_ACCESS_TOKEN` untuk bot CLA perlu dipasang admin repo.

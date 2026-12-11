@@ -1,0 +1,63 @@
+# Keputusan
+
+Keputusan permanen dan perbedaan PRD vs boilerplate (PRD §1 B.4). Format: PRD bilang apa · boilerplate melakukan apa · yang dipilih · dampak.
+
+## D1 · Lisensi AGPL-3.0-only (M0, 2026-12-11)
+
+- **PRD**: seluruh repo AGPL-3.0 + lisensi komersial terpisah lewat CLA.
+- **Boilerplate**: MIT.
+- **Dipilih**: `AGPL-3.0-only` (bukan `-or-later`) supaya Rekanara memegang kendali versi lisensi. Header SPDX di semua berkas sumber, dicek CI (`scripts/spdx.py --check`). Berkas generated dan `docs/` dikecualikan.
+- **Dampak**: salinan boilerplate yang sudah publik tetap MIT; kode baru dan kode di repo ini AGPL.
+
+## D2 · Nama Go module (M0, 2026-12-11)
+
+- **Boilerplate**: `module govite`.
+- **Dipilih**: `github.com/rekanara/nara-clipper/be` (asumsi A3 ditolak; rename dilakukan di M0).
+
+## D3 · Struktur repo (M0)
+
+`be/` (server Go) dan `fe/` (dashboard) tetap dari boilerplate. Tambahan: `engine/` (paket Python `naraclipper`: `core`, `worker`, `cli`, `eval`), `schema/recipe/`, `fixtures/`, `eval/`.
+
+## D4 · Skema resep sebagai sumber tunggal (M0)
+
+`schema/recipe/v1.schema.json` (JSON Schema 2020-12). `make schema` membangkitkan Pydantic v2 (`datamodel-code-generator`), struct Go (`go-jsonschema`), dan tipe TS (`json-schema-to-typescript`), serta menyalin skema ke `engine/` dan `be/` untuk validasi runtime. Validator: `jsonschema` (Python), `santhosh-tekuri/jsonschema/v6` (Go), `ajv` 2020 (TS). CI `make schema-check` gagal bila hasil bangkitan tidak sinkron. Isi v1 di M0 masih kerangka dari PRD §5.2; aturan lengkap dan invarian 5.5 di M2.
+
+## D5 · CLI tanpa dependensi tambahan (M0)
+
+CLI `naraclipper` memakai `argparse` stdlib. Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest`.
+
+## D6 · Compose (M0)
+
+- **PRD**: `docker compose up` satu mesin (server, worker, PostgreSQL, MinIO, dashboard).
+- **Boilerplate**: compose root hanya infra dev; API dan web jalan di host.
+- **Dipilih**: compose root tetap infra dev. Compose satu-mesin dibuat di M5 setelah worker ada, dipoles di M7.
+
+## D7 · Multi-tenant & RLS (dijadwalkan M4)
+
+- **PRD**: `tenant_id` + RLS aktif sejak Fase 1.
+- **Boilerplate**: tidak ada konsep tenant.
+- **Dipilih**: ditambahkan di M4 bersama tabel Nara Clipper pertama, dengan gaya migrasi goose + sqlc boilerplate. Peran DB aplikasi tidak boleh pemilik tabel agar RLS berlaku (detail di plan M4).
+
+## D8 · i18n (dijadwalkan M6)
+
+- **PRD**: antarmuka ID + EN sejak Fase 1.
+- **Boilerplate**: teks admin berbahasa Inggris tanpa i18n; BE punya `messageInd` di envelope galat.
+- **Dipilih**: i18n dashboard ditambahkan di M6; pesan galat BE tetap memakai `message` + `messageInd` boilerplate.
+
+## D9 · Token desain di Tailwind v4 (dijadwalkan M6)
+
+- **Docs**: `docs/tokens/tailwind.preset.cjs` (format Tailwind v3).
+- **Boilerplate**: Tailwind v4 + shadcn di `@app/ui`.
+- **Dipilih**: `tokens.css` diimpor dan dipetakan lewat `@theme` Tailwind v4; preset `.cjs` tidak dipakai.
+
+## D10 · Cek lisensi dependensi (M0)
+
+`scripts/check-licenses.py`: Go (`go-licenses`), Python (`pip-licenses`, seluruh venv termasuk alat dev), pnpm (`pnpm licenses list --prod`). Allowlist di skrip; tambahan di luar kode: OFL-1.1 (font) dan CC-BY-4.0 (`caniuse-lite`, data browser).
+
+## D11 · CLA (M0)
+
+CLA ringan di `CLA.md`; bot `contributor-assistant/github-action` menyimpan tanda tangan di branch `cla-signatures`. Butuh secret repo `PERSONAL_ACCESS_TOKEN`.
+
+## D12 · Fitur boilerplate yang tidak dipakai (M0)
+
+Midtrans webhook, announcements, dan FCM push dibiarkan apa adanya (tidak menulis ulang boilerplate).
