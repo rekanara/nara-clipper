@@ -6,7 +6,11 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "faster-whisper>=1.2.1",
+  "huggingface-hub>=2.7.0",
   "jsonschema>=4.23",
+  "numpy>=2.5.5",
+  "opencv-python-headless>=5.1.0.95",
   "pydantic>=2.9",
 ]
 
