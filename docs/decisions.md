@@ -61,3 +61,23 @@ CLA ringan di `CLA.md`; bot `contributor-assistant/github-action` menyimpan tand
 ## D12 · Fitur boilerplate yang tidak dipakai (M0)
 
 Midtrans webhook, announcements, dan FCM push dibiarkan apa adanya (tidak menulis ulang boilerplate).
+
+## D13 · Penyelarasan kata memakai timestamp whisper dulu (M1, 2026-12-11)
+
+- **PRD 6.4**: penyelarasan paksa dengan model fonem/wav2vec2.
+- **Dipilih**: timestamp kata dari `faster-whisper` (DTW cross-attention). `transcript.json` menandai `"aligned": false`. wav2vec2 + PyTorch baru ditambahkan bila median selisih > 80 ms pada set uji (diukur setelah data A12 ada).
+- **Dampak**: image worker tetap kecil; risiko caption sedikit meleset pada ucapan cepat.
+
+## D14 · Pilihan model & alat analisis (M1)
+
+- Transkrip: `faster-whisper` (MIT); `large-v3-turbo` float16 di CUDA, `small` int8 di CPU. Revisi model dipin (`core/transcribe/adapters.py`); repo turbo pindah dari `mobiuslabsgmbh` ke `dropbox-dash`. ctranslate2 terbaru punya backend MPS eksperimental untuk Apple Silicon; belum dipakai.
+- VAD: Silero bawaan faster-whisper. Adegan: filter FFmpeg `scdet`. Wajah: OpenCV YuNet (`face_detection_yunet_2023mar.onnx`, **MIT**, bukan Apache seperti tertulis di plan), diunduh dari commit opencv_zoo yang dipin dengan sha256.
+- Model disimpan di `NARACLIPPER_MODELS` (default `~/.cache/naraclipper/models`), terpisah dari cache tahap (`NARACLIPPER_CACHE`).
+
+## D15 · Isolasi proses tahap (M1)
+
+Tahap normalize, transcribe, dan vision berjalan di proses `spawn` terpisah dengan batas waktu; batas memori (`RLIMIT_AS`, `NARACLIPPER_MEM_LIMIT_MB`) hanya berlaku di Linux. OpenCV dan PyAV (dipakai faster-whisper) sama-sama membawa FFmpeg; keduanya sengaja tidak pernah dimuat di proses yang sama karena bentrok di macOS.
+
+## D16 · Kode peringatan tambahan (M1)
+
+`W_HDR_NOT_TONEMAPPED`: sumber HDR dipertahankan tanpa tone mapping bila FFmpeg tidak punya filter `zscale` (libzimg). Image worker (M5) wajib memakai build FFmpeg dengan zimg. Exit code CLI: 0 ok, 1 masalah pemakaian/lingkungan, 2 ok dengan peringatan, 10–20 per kode galat mesin (`core/errors.py`).

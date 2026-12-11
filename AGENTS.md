@@ -11,7 +11,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 
 ## Commands
 
-- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`.
+- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`. `uv run naraclipper analyze VIDEO --out DIR [--model tiny]`; caches: `NARACLIPPER_CACHE` (stages), `NARACLIPPER_MODELS` (models).
 - Repo (root): `make schema` / `make schema-check`, `scripts/spdx.py [--check]`, `scripts/check-licenses.py`.
 
 - BE (in `be/`): `make lint test`, `make test-e2e` (needs `postgres_test`), `make migrate`, `make seed`, `make gen`, `make dev` (air) / `make run`.

@@ -77,3 +77,10 @@ Baru: `engine/src/naraclipper/core/{errors,cache,ffmpeg}.py`, `core/media/`, `co
 - Model whisper `small` di CPU lambat (±1× waktu nyata di laptop); target ≥ 10× hanya untuk GPU.
 - Kualitas deteksi wajah YuNet pada wajah kecil/miring (gaming facecam) perlu diukur di M3.
 - Tanpa data uji nyata (A12), kualitas transkrip Indonesia belum bisa dibuktikan di M1.
+
+## 9. Catatan eksekusi
+
+- Selesai: `core.errors`, `core.ffmpeg` (sniff magic bytes, `-protocol_whitelist file,pipe`, streaming frame), `core.cache` (kunci tahap, build atomik, proses terisolasi), `core.media`, `core.transcribe` (VAD, potongan, merge, filter halusinasi, angka, adapter faster-whisper & OpenAI-compatible), `core.vision`, `core.signals`, `core.analyze`, `naraclipper analyze`, `schema/analysis/v1.schema.json`, `naraclipper.eval.testset` (impor Common Voice + baseline WER). Keputusan di `docs/decisions.md` D13–D16.
+- 71 test lulus lokal; CI memasang FFmpeg dan meng-cache model YuNet.
+- Uji manual (tidak di-commit): suara TTS macOS bahasa Indonesia 11,6 dtk → transkrip benar dengan model `small`, "25 ribu" → "25.000", "10 persen" → "10%"; jalan ulang offline dari cache 0,6 dtk dengan hasil identik.
+- **Belum**: baseline WER & selisih timestamp (butuh data A12: `python -m naraclipper.eval.testset import-cv <dir>` lalu `baseline`), test wajah pada video ber-wajah nyata, test halusinasi dengan whisper pada musik/hening di tengah ucapan, HDR → SDR nyata (FFmpeg lokal tanpa `zscale`). Tidak ada test whisper di CI karena belum ada fixture ucapan berlisensi.
