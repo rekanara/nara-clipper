@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/rekanara/nara-clipper/schema/recipe/v1.schema.json",
+  "title": "ClipRecipe",
+  "description": "One clip, fully described. Render = f(recipe, source file). Segment times are source milliseconds; everything else is clip milliseconds. Skeleton for M0: field shapes follow PRD 5.2, full rules land in M2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "segments",
+    "outputs",
+    "captions",
+    "meta",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Segment"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Output"
+      }
+    },
+    "camera": {
+      "description": "Camera path per aspect ratio key, e.g. \"9:16\".",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/Aspect"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Camera"
+      }
+    },
+    "layout": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LayoutSpan"
+      }
+    },
+    "captions": {
+      "$ref": "#/$defs/Captions"
+    },
+    "overlays": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Overlay"
+      }
+    },
+    "hook": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "audio": {
+      "$ref": "#/$defs/Audio"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    }
+  },
+  "$defs": {
+    "Ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "Aspect": {
+      "type": "string",
+      "enum": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sha256",
+        "duration_ms",
+        "width",
+        "height",
+        "fps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "Segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_ms",
+        "end_ms"
+      ],
+      "properties": {
+        "start_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "end_ms": {
+          "$ref": "#/$defs/Ms"
+        }
+      }
+    },
+    "Output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "aspect",
+        "width",
+        "height",
+        "preset"
+      ],
+      "properties": {
+        "aspect": {
+          "$ref": "#/$defs/Aspect"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "preset": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "keyframes"
+      ],
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/CameraMode"
+        },
+        "smoothing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Keyframe"
+          }
+        }
+      }
+    },
+    "Keyframe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t_ms",
+        "cx",
+        "cy",
+        "zoom"
+      ],
+      "properties": {
+        "t_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "cx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "zoom": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "LayoutSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_ms",
+        "to_ms",
+        "type"
+      ],
+      "properties": {
+        "from_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "to_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "type": {
+          "$ref": "#/$defs/LayoutType"
+        }
+      }
+    },
+    "Captions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "style",
+        "position",
+        "words"
+      ],
+      "properties": {
+        "style": {
+          "type": "string",
+          "minLength": 1
+        },
+        "position": {
+          "$ref": "#/$defs/CaptionPosition"
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Word"
+          }
+        }
+      }
+    },
+    "Word": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t0_ms",
+        "t1_ms",
+        "text"
+      ],
+      "properties": {
+        "t0_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "t1_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "text": {
+          "type": "string"
+        },
+        "emphasis": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Overlay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "from_ms",
+        "to_ms"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/OverlayType"
+        },
+        "asset": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "anchor": {
+          "$ref": "#/$defs/OverlayAnchor"
+        },
+        "from_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "to_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "Audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "normalize_lufs": {
+          "type": "number"
+        },
+        "music": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "bleep": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Segment"
+          }
+        }
+      }
+    },
+    "Meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "language",
+        "title"
+      ],
+      "properties": {
+        "language": {
+          "type": "string",
+          "minLength": 2
+        },
+        "title": {
+          "type": "string"
+        },
+        "hashtags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "created_by",
+        "engine_version"
+      ],
+      "properties": {
+        "created_by": {
+          "$ref": "#/$defs/CreatedBy"
+        },
+        "moment_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "CameraMode": {
+      "type": "string",
+      "enum": [
+        "track_face",
+        "fixed",
+        "manual"
+      ]
+    },
+    "LayoutType": {
+      "type": "string",
+      "enum": [
+        "full_blur",
+        "crop_follow",
+        "screen_facecam"
+      ]
+    },
+    "CaptionPosition": {
+      "type": "string",
+      "enum": [
+        "lower_safe",
+        "middle",
+        "upper_safe"
+      ]
+    },
+    "OverlayType": {
+      "type": "string",
+      "enum": [
+        "watermark",
+        "title",
+        "part_label",
+        "cta",
+        "progress_bar"
+      ]
+    },
+    "OverlayAnchor": {
+      "type": "string",
+      "enum": [
+        "top_left",
+        "top_right",
+        "bottom_left",
+        "bottom_right",
+        "center"
+      ]
+    },
+    "CreatedBy": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "user",
+        "template"
+      ]
+    }
+  }
+}
