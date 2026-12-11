@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 func main() {

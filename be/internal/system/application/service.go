@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"govite/internal/system/domain"
+	"github.com/rekanara/nara-clipper/be/internal/system/domain"
 )
 
 var Started = time.Now()

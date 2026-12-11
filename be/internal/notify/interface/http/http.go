@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/notify/application"
-	"govite/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/notify/application"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
 )
 
 type Handler struct{ Svc *application.Service }

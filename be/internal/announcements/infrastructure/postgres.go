@@ -5,11 +5,11 @@ package infrastructure
 import (
 	"context"
 
-	"govite/internal/announcements/domain"
-	notify "govite/internal/notify/application"
-	notifydomain "govite/internal/notify/domain"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/announcements/domain"
+	notify "github.com/rekanara/nara-clipper/be/internal/notify/application"
+	notifydomain "github.com/rekanara/nara-clipper/be/internal/notify/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
 )
 
 type Repository struct{ DB *postgres.DB }

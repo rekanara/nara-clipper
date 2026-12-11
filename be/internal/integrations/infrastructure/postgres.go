@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"govite/internal/integrations/domain"
-	"govite/internal/kernel"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/integrations/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
 )
 
 type Repository struct{ DB *postgres.DB }

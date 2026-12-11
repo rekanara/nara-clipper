@@ -4,8 +4,8 @@ package application
 import (
 	"context"
 
-	"govite/internal/files/domain"
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/files/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 type Service struct {

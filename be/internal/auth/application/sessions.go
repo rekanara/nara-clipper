@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/auth/domain"
-	"govite/internal/kernel"
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 type Service struct {

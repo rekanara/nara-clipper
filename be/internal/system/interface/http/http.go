@@ -11,12 +11,12 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"govite/internal/platform/httpx"
-	"govite/internal/rbac"
-	"govite/internal/system/application"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/system/application"
 )
 
-// Version is set at build time: -ldflags "-X govite/internal/system/interface/http.Version=1.2.3".
+// Version is set at build time: -ldflags "-X github.com/rekanara/nara-clipper/be/internal/system/interface/http.Version=1.2.3".
 var Version = ""
 
 type Integrations struct {

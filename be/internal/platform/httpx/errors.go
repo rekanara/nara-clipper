@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 // Error is a domain error: handlers return it, ErrorHandler renders it.

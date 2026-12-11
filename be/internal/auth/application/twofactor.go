@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"govite/internal/auth/domain"
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 func (s *Service) challenge(ctx context.Context, u domain.User) (*domain.Challenge, error) {

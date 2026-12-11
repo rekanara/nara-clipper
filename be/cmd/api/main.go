@@ -21,16 +21,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/config"
-	"govite/internal/platform/crypto"
-	"govite/internal/platform/fcm"
-	"govite/internal/platform/mail"
-	postgres "govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/platform/storage"
-	"govite/internal/policy"
-	"govite/internal/server"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/config"
+	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
+	"github.com/rekanara/nara-clipper/be/internal/platform/fcm"
+	"github.com/rekanara/nara-clipper/be/internal/platform/mail"
+	postgres "github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/server"
 )
 
 func main() {

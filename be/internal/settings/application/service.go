@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"govite/internal/kernel"
-	"govite/internal/settings/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/settings/domain"
 )
 
 const rowID = "app"

@@ -1,4 +1,4 @@
-module govite
+module github.com/rekanara/nara-clipper/be
 
 go 1.26.11
 

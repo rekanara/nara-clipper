@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"strings"
 
-	"govite/internal/integrations/domain"
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/integrations/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 type Service struct {

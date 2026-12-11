@@ -7,11 +7,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/auth/application"
-	"govite/internal/auth/domain"
-	"govite/internal/platform/httpx"
-	"govite/internal/policy"
-	rbac "govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/auth/application"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 const (

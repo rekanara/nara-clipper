@@ -5,8 +5,8 @@ import (
 	"context"
 	"log/slog"
 
-	"govite/internal/audit/domain"
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 // ponytail: exports are built in memory; stream rows when this cap is hit.

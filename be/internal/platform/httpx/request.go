@@ -6,7 +6,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 // SetPrincipal stores the caller in the request's user context, where

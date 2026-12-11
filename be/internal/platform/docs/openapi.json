@@ -5900,8 +5900,8 @@
     }
   },
   "info": {
-    "title": "Govite Fullstack API",
-    "description": "Go Fiber API for the govite-fullstack starter. Every JSON response uses the shared envelope.",
+    "title": "Nara Clipper API",
+    "description": "Nara Clipper API (Go Fiber). Every JSON response uses the shared envelope.",
     "version": "0.1.0"
   },
   "tags": [

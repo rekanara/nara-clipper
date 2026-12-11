@@ -3,7 +3,7 @@ package application
 import (
 	"context"
 
-	"govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 type Service struct {

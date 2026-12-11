@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	audit "govite/internal/audit/domain"
-	rbac "govite/internal/rbac/domain"
-	roles "govite/internal/roles/domain"
-	users "govite/internal/users/domain"
+	audit "github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	roles "github.com/rekanara/nara-clipper/be/internal/roles/domain"
+	users "github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 func TestUserCheckUpdate(t *testing.T) {

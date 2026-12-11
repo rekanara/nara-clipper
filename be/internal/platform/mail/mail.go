@@ -68,7 +68,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if c == nil {
 		c = &Content{Heading: m.Subject, Paragraphs: strings.Split(m.Text, "\n\n")}
 	}
-	boundary := "govite-" + fmt.Sprint(time.Now().UnixNano())
+	boundary := "nara-clipper-" + fmt.Sprint(time.Now().UnixNano())
 	var sb strings.Builder
 	h := func(k, v string) { sb.WriteString(k + ": " + sanitizeHeader(v) + "\r\n") }
 	h("From", fmt.Sprintf("%s <%s>", b.AppName, s.from))

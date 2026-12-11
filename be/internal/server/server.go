@@ -18,9 +18,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/platform/docs"
-	"govite/internal/platform/httpx"
-	sysapp "govite/internal/system/application"
+	"github.com/rekanara/nara-clipper/be/internal/platform/docs"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	sysapp "github.com/rekanara/nara-clipper/be/internal/system/application"
 )
 
 var validRequestID = regexp.MustCompile(`^[\w-]{1,64}$`)

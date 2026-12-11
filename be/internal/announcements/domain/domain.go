@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var ErrNotFound = kernel.E(kernel.NotFound, "ANNOUNCEMENT_NOT_FOUND", "Announcement not found")

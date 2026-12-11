@@ -3,7 +3,7 @@ package domain
 import (
 	"context"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 type Grant struct {

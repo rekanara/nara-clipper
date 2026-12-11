@@ -6,12 +6,12 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/httpx"
-	"govite/internal/platform/xport"
-	"govite/internal/rbac"
-	"govite/internal/users/application"
-	"govite/internal/users/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/xport"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/users/application"
+	"github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 const importBytes = 1_000_000

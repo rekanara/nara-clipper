@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
 )
 
 const cleanupLockID = 742101

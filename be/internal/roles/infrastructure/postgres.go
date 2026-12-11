@@ -4,11 +4,11 @@ package infrastructure
 import (
 	"context"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	rbac "govite/internal/rbac/domain"
-	"govite/internal/roles/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/roles/domain"
 )
 
 type Repository struct{ DB *postgres.DB }

@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var ErrNotFound = kernel.E(kernel.NotFound, "NOTIFICATION_NOT_FOUND", "Notification not found")

@@ -9,7 +9,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 var validate = func() *validator.Validate {

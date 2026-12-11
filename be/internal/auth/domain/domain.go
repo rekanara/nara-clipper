@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var (

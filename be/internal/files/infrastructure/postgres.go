@@ -6,10 +6,10 @@ import (
 	"context"
 	"time"
 
-	"govite/internal/files/domain"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/files/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 )
 
 type Repository struct{ DB *postgres.DB }

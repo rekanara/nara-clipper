@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"log/slog"
 
-	"govite/internal/kernel"
-	"govite/internal/notify/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/notify/domain"
 )
 
 const (

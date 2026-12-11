@@ -6,7 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
 )
 
 func TestRecoverPanicRendersEnvelope(t *testing.T) {

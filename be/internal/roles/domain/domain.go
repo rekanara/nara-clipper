@@ -5,9 +5,9 @@ import (
 	"context"
 	"slices"
 
-	"govite/internal/kernel"
-	"govite/internal/policy"
-	rbac "govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 var (

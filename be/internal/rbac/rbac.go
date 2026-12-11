@@ -6,11 +6,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/platform/postgres/store"
-	"govite/internal/rbac/application"
-	"govite/internal/rbac/domain"
-	"govite/internal/rbac/infrastructure"
-	rbachttp "govite/internal/rbac/interface/http"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/application"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/infrastructure"
+	rbachttp "github.com/rekanara/nara-clipper/be/internal/rbac/interface/http"
 )
 
 type (

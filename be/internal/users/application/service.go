@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/kernel"
-	"govite/internal/users/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 type Service struct {

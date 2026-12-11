@@ -6,11 +6,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/platform/httpx"
-	"govite/internal/platform/storage"
-	"govite/internal/rbac"
-	"govite/internal/settings/application"
-	"govite/internal/settings/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/settings/application"
+	"github.com/rekanara/nara-clipper/be/internal/settings/domain"
 )
 
 type Handler struct{ Svc *application.Service }

@@ -5,10 +5,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/platform/httpx"
-	"govite/internal/policy"
-	"govite/internal/rbac/application"
-	"govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/application"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 const scopeKey = "scope"

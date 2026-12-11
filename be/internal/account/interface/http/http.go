@@ -4,8 +4,8 @@ package http
 import (
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/account/application"
-	"govite/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/account/application"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
 )
 
 type Handler struct{ Svc *application.Service }
