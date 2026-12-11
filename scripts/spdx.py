@@ -14,7 +14,7 @@ SPDX = "SPDX-License-Identifier: AGPL-3.0-only"
 COPYRIGHT = "Copyright (c) 2026 Rekanara"
 COMMENT = {".go": "//", ".ts": "//", ".tsx": "//", ".js": "//", ".mjs": "//", ".py": "#", ".sh": "#"}
 # Generated or vendored files carry their generator's header instead.
-SKIP_PARTS = ("node_modules/", "/dist/", "postgres/store/", "routeTree.gen.ts", "generated.ts", "generated.go", "generated.py")
+SKIP_PARTS = ("docs/", "node_modules/", "/dist/", "postgres/store/", "routeTree.gen.ts", "generated.ts", "generated.go", "generated.py")
 
 
 def files() -> list[Path]:
