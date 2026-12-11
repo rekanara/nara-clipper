@@ -16,7 +16,7 @@ import sys
 ALLOWED = [
     "MIT", "BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache", "Apache-2.0", "ISC", "MPL-2.0", "Mozilla Public License 2.0",
     "LGPL-2.1", "LGPL-3.0", "GPL-3.0", "AGPL-3.0", "CC0-1.0", "Unlicense", "0BSD", "PSF-2.0", "Python Software Foundation",
-    "BlueOak-1.0.0", "Zlib",
+    "BlueOak-1.0.0", "Zlib", "MIT-CMU", "HPND",
     "OFL-1.1",  # fonts (Inter, JetBrains Mono)
     "CC-BY-4.0",  # caniuse-lite: browser data, not code
 ]

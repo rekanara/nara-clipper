@@ -60,6 +60,37 @@ def analyze(args: argparse.Namespace) -> int:
     return ExitCode.WARNINGS if warnings else ExitCode.OK
 
 
+def recipe_new(args: argparse.Namespace) -> int:
+    from naraclipper.core.recipe import RecipeInvalid, load
+    from naraclipper.core.recipe.build import new
+
+    r = new(args.analysis, round(args.start * 1000), round(args.end * 1000), args.aspect, args.style)
+    try:
+        load(r)
+    except RecipeInvalid as e:
+        print(f"error: RECIPE_INVALID {e}")
+        return 1
+    args.out.write_text(json.dumps(r, ensure_ascii=False, indent=1) + "\n")
+    print(f"recipe written to {args.out}")
+    return 0
+
+
+def render(args: argparse.Namespace) -> int:
+    from naraclipper.core.recipe import RecipeInvalid
+    from naraclipper.core.render import render as run
+
+    try:
+        res = run(json.loads(args.recipe.read_text()), args.source, args.out, args.aspect, args.encoder)
+    except RecipeInvalid as e:
+        print(f"error: RECIPE_INVALID {e}")
+        return 1
+    except EngineError as e:
+        print(f"error: {e}")
+        return exit_code(e.code)
+    print(f"{res.video} + {res.srt.name} ({res.encoder}{', cached' if res.cached else ''})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="naraclipper", description="Turn long videos into vertical clips.")
     parser.add_argument("--version", action="version", version=f"naraclipper {__version__}")
@@ -71,11 +102,29 @@ def main(argv: list[str] | None = None) -> int:
     an.add_argument("--language", help="force one language (ISO 639-1); default: detect per segment")
     an.add_argument("--model", help="whisper model (tiny, small, large-v3-turbo, ...); default by device")
     an.add_argument("--json", action="store_true", help="print a JSON summary instead of text")
+    rc = sub.add_parser("recipe", help="clip recipes").add_subparsers(dest="recipe_command", required=True)
+    rn = rc.add_parser("new", help="recipe from an analysis dir and a time range (seconds)")
+    rn.add_argument("analysis", type=Path)
+    rn.add_argument("--start", type=float, required=True)
+    rn.add_argument("--end", type=float, required=True)
+    rn.add_argument("--aspect", default="9:16", choices=["9:16", "1:1", "16:9"])
+    rn.add_argument("--style", default="karaoke-tebal", help="karaoke-tebal | bersih | kotak")
+    rn.add_argument("--out", type=Path, required=True)
+    rd = sub.add_parser("render", help="render a recipe to MP4 + SRT")
+    rd.add_argument("recipe", type=Path)
+    rd.add_argument("--source", type=Path, required=True, help="working copy (work.mp4 from analyze)")
+    rd.add_argument("--out", type=Path, required=True)
+    rd.add_argument("--aspect", help="which output of the recipe; default: the first")
+    rd.add_argument("--encoder", help="force an encoder (libx264, h264_videotoolbox, ...)")
     args = parser.parse_args(argv)
     if args.command == "doctor":
         return doctor()
     if args.command == "analyze":
         return analyze(args)
+    if args.command == "recipe":
+        return recipe_new(args)
+    if args.command == "render":
+        return render(args)
     parser.print_help()
     return 1
 

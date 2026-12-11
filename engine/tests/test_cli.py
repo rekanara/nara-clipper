@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Rekanara
 
+import json
+from pathlib import Path
+
 import pytest
+from conftest import MEDIA
 
 from naraclipper import __version__, cli
 
@@ -26,3 +30,25 @@ def test_doctor_rejects_old_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_doctor_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "ffmpeg_major", lambda: 7)
     assert cli.main(["doctor"]) == 0
+
+
+def test_recipe_new_then_render(tmp_path: Path) -> None:
+    work = {"duration_ms": 6000, "width": 320, "height": 180, "fps": 25}
+    (tmp_path / "media.json").write_text(json.dumps({"sha256": "ab" * 32, "work": work}))
+    words = [{"t0_ms": t, "t1_ms": t + 300, "text": "halo", "prob": 1, "aligned": True} for t in range(0, 6000, 400)]
+    seg = {"start_ms": 0, "end_ms": 6000, "text": "", "language": "id", "words": words}
+    (tmp_path / "transcript.json").write_text(json.dumps({"languages": {"id": 1.0}, "segments": [seg]}))
+    recipe = tmp_path / "clip.json"
+    assert (
+        cli.main(
+            ["recipe", "new", str(tmp_path), "--start", "1", "--end", "3", "--style", "bersih", "--out", str(recipe)]
+        )
+        == 0
+    )
+    out = tmp_path / "clip.mp4"
+    args = ["render", str(recipe), "--source", str(MEDIA / "scenes.mp4"), "--out", str(out), "--encoder", "libx264"]
+    assert cli.main(args) == 0
+    assert out.stat().st_size > 0 and out.with_suffix(".srt").read_text().startswith("1\n")
+    bad = json.loads(recipe.read_text()) | {"segments": [{"start_ms": 5000, "end_ms": 9000}]}
+    recipe.write_text(json.dumps(bad))
+    assert cli.main(args) == 1  # RECIPE_INVALID

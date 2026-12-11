@@ -52,7 +52,8 @@
       }
     },
     "captions": {
-      "$ref": "#/$defs/Captions"
+      "$ref": "#/$defs/Captions",
+      "description": "Captions in clip time. style: karaoke-tebal | bersih | kotak (or brandkit:<id> in Phase 2)."
     },
     "overlays": {
       "type": "array",
@@ -142,7 +143,8 @@
         "end_ms": {
           "$ref": "#/$defs/Ms"
         }
-      }
+      },
+      "description": "Source-time range in ms. Segments are ordered, non-overlapping, inside the source, end > start."
     },
     "Output": {
       "type": "object",
@@ -222,7 +224,8 @@
           "type": "number",
           "exclusiveMinimum": 0
         }
-      }
+      },
+      "description": "Camera center (cx, cy as 0..1 of the source) and zoom (1 = largest crop of the output aspect that fits the source) at clip time t_ms; linear between keyframes."
     },
     "LayoutSpan": {
       "type": "object",
@@ -241,8 +244,17 @@
         },
         "type": {
           "$ref": "#/$defs/LayoutType"
+        },
+        "screen": {
+          "$ref": "#/$defs/Rect",
+          "description": "screen_facecam: source region shown on top (default: whole frame)."
+        },
+        "facecam": {
+          "$ref": "#/$defs/Rect",
+          "description": "screen_facecam: source region of the face camera shown below. Required for screen_facecam."
         }
-      }
+      },
+      "description": "Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below."
     },
     "Captions": {
       "type": "object",
@@ -289,7 +301,8 @@
         "emphasis": {
           "type": "boolean"
         }
-      }
+      },
+      "description": "Caption word in clip time."
     },
     "Overlay": {
       "type": "object",
@@ -442,6 +455,39 @@
         "user",
         "template"
       ]
+    },
+    "Rect": {
+      "description": "Box on the source frame, 0..1 of width/height.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
     }
   }
 }

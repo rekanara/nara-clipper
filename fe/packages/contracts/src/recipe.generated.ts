@@ -50,6 +50,9 @@ export interface Source {
   height: number;
   fps: number;
 }
+/**
+ * Source-time range in ms. Segments are ordered, non-overlapping, inside the source, end > start.
+ */
 export interface Segment {
   start_ms: Ms;
   end_ms: Ms;
@@ -65,22 +68,54 @@ export interface Camera {
   smoothing?: number;
   keyframes: Keyframe[];
 }
+/**
+ * Camera center (cx, cy as 0..1 of the source) and zoom (1 = largest crop of the output aspect that fits the source) at clip time t_ms; linear between keyframes.
+ */
 export interface Keyframe {
   t_ms: Ms;
   cx: number;
   cy: number;
   zoom: number;
 }
+/**
+ * Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below.
+ */
 export interface LayoutSpan {
   from_ms: Ms;
   to_ms: Ms;
   type: LayoutType;
+  screen?: Rect;
+  facecam?: Rect1;
 }
+/**
+ * screen_facecam: source region shown on top (default: whole frame).
+ */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * screen_facecam: source region of the face camera shown below. Required for screen_facecam.
+ */
+export interface Rect1 {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * Captions in clip time. style: karaoke-tebal | bersih | kotak (or brandkit:<id> in Phase 2).
+ */
 export interface Captions {
   style: string;
   position: CaptionPosition;
   words: Word[];
 }
+/**
+ * Caption word in clip time.
+ */
 export interface Word {
   t0_ms: Ms;
   t1_ms: Ms;

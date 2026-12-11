@@ -31,6 +31,10 @@ class Source(BaseModel):
 
 
 class Segment(BaseModel):
+    """
+    Source-time range in ms. Segments are ordered, non-overlapping, inside the source, end > start.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -49,6 +53,10 @@ class Output(BaseModel):
 
 
 class Keyframe(BaseModel):
+    """
+    Camera center (cx, cy as 0..1 of the source) and zoom (1 = largest crop of the output aspect that fits the source) at clip time t_ms; linear between keyframes.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -59,6 +67,10 @@ class Keyframe(BaseModel):
 
 
 class Word(BaseModel):
+    """
+    Caption word in clip time.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -126,6 +138,20 @@ class CreatedBy(StrEnum):
     TEMPLATE = "template"
 
 
+class Rect(BaseModel):
+    """
+    Box on the source frame, 0..1 of width/height.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    x: Annotated[float, Field(ge=0.0, le=1.0)]
+    y: Annotated[float, Field(ge=0.0, le=1.0)]
+    w: Annotated[float, Field(ge=0.0, le=1.0)]
+    h: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
 class Camera(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -136,12 +162,23 @@ class Camera(BaseModel):
 
 
 class LayoutSpan(BaseModel):
+    """
+    Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below.
+    """
+
     model_config = ConfigDict(
         extra="forbid",
     )
     from_ms: Ms
     to_ms: Ms
     type: LayoutType
+    screen: Annotated[
+        Rect | None, Field(description="screen_facecam: source region shown on top (default: whole frame).")
+    ] = None
+    facecam: Annotated[
+        Rect | None,
+        Field(description="screen_facecam: source region of the face camera shown below. Required for screen_facecam."),
+    ] = None
 
 
 class Captions(BaseModel):
@@ -190,7 +227,12 @@ class ClipRecipe(BaseModel):
         dict[Aspect, Camera] | None, Field(description='Camera path per aspect ratio key, e.g. "9:16".')
     ] = None
     layout: list[LayoutSpan] | None = None
-    captions: Captions
+    captions: Annotated[
+        Captions,
+        Field(
+            description="Captions in clip time. style: karaoke-tebal | bersih | kotak (or brandkit:<id> in Phase 2)."
+        ),
+    ]
     overlays: list[Overlay] | None = None
     hook: dict[str, Any] | None = None
     audio: Audio | None = None

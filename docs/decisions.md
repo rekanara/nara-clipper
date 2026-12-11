@@ -81,3 +81,27 @@ Tahap normalize, transcribe, dan vision berjalan di proses `spawn` terpisah deng
 ## D16 · Kode peringatan tambahan (M1)
 
 `W_HDR_NOT_TONEMAPPED`: sumber HDR dipertahankan tanpa tone mapping bila FFmpeg tidak punya filter `zscale` (libzimg). Image worker (M5) wajib memakai build FFmpeg dengan zimg. Exit code CLI: 0 ok, 1 masalah pemakaian/lingkungan, 2 ok dengan peringatan, 10–20 per kode galat mesin (`core/errors.py`).
+
+## D17 · Caption digambar Pillow, bukan ASS/libass (M2)
+
+Caption kata per kata digambar dengan Pillow (MIT-CMU/HPND) menjadi gambar RGBA berukuran pita tetap, lalu dicampur ke tiap frame oleh renderer Python. Jadi FFmpeg tanpa libass/freetype (seperti Homebrew default) tetap bisa dipakai, dan matematika tata letak (`core/captions`) bisa ditiru pratinjau TypeScript di Fase 2. `.ass` tidak dihasilkan; SRT tetap. Gaya `brandkit:*` belum ada (Fase 2) dan jatuh ke `karaoke-tebal`.
+
+## D18 · Font OFL dibundel di paket mesin (M2)
+
+Pengecualian dari aturan "aset tidak di repo": Montserrat ExtraBold, Inter SemiBold/Bold, Noto Sans Bold (OFL-1.1, tanpa Reserved Font Name) dibundel di `engine/src/naraclipper/core/captions/fonts/` bersama teks lisensinya, ±1,7 MB. Dibangun ulang dengan `scripts/build-fonts.sh` dari commit google/fonts yang dipin. Aksara lain (Arab, CJK) belum didukung; akan diunduh dengan checksum saat dibutuhkan.
+
+## D19 · Renderer: frame lewat Python, encode lewat FFmpeg (M2)
+
+Zoom kamera berubah per frame, dan filter `crop` FFmpeg tidak bisa mengubah ukuran per frame. Karena itu FFmpeg hanya men-decode segmen (pada fps keluaran) dan meng-encode. Kamera (crop sub-piksel, interpolasi linear), layout (`crop_follow`, `full_blur`, `screen_facecam`) dan caption dikerjakan dengan OpenCV/numpy. Akibatnya:
+
+- Audio: tiap segmen kecuali yang terakhir diambil 20 ms lebih panjang, lalu digabung dengan `acrossfade` 20 ms. Durasi audio tetap sama dengan jumlah segmen, jadi sinkron bibir tidak bergeser.
+- Loudnorm dua tahap ke −14 LUFS / −1 dBTP. Audio senyap dilewati.
+- Jumlah frame dikunci: segmen yang frame-nya habis lebih awal saat di-decode mengulang frame terakhirnya.
+- Encoder dipilih lewat uji 1 frame: NVENC → QSV → VideoToolbox → libx264.
+- Determinisme diuji dengan libx264: dua render memberi SSIM ≥ 0,99. Untuk CPU vs GPU, ambang ≥ 0,95.
+
+Overlay (`watermark`, `title`) dan `hook` di resep belum dirender di M2; brand kit menyusul di Fase 2.
+
+## D20 · Daftar lisensi yang diizinkan: MIT-CMU, HPND (M2)
+
+Pillow berlisensi MIT-CMU (varian HPND, permisif). Keduanya ditambahkan ke `scripts/check-licenses.py`.

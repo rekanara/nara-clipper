@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "source": { "id": "src_game", "sha256": "cd", "duration_ms": 600000, "width": 1920, "height": 1080, "fps": 60 },
+  "segments": [{ "start_ms": 120000, "end_ms": 150000 }],
+  "outputs": [{ "aspect": "9:16", "width": 1080, "height": 1920, "preset": "tiktok" }],
+  "layout": [
+    { "from_ms": 0, "to_ms": 30000, "type": "screen_facecam",
+      "screen": { "x": 0, "y": 0, "w": 1, "h": 1 }, "facecam": { "x": 0.78, "y": 0.72, "w": 0.2, "h": 0.26 } }
+  ],
+  "captions": { "style": "kotak", "position": "lower_safe", "words": [] },
+  "meta": { "language": "id", "title": "Clutch 1v3" },
+  "provenance": { "created_by": "user", "engine_version": "0.1.0" }
+}

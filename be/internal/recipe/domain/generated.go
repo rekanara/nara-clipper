@@ -64,7 +64,8 @@ type ClipRecipe struct {
 	// Camera path per aspect ratio key, e.g. "9:16".
 	Camera map[string]Camera `json:"camera,omitempty"`
 
-	// Captions corresponds to the JSON schema field "captions".
+	// Captions in clip time. style: karaoke-tebal | bersih | kotak (or brandkit:<id>
+	// in Phase 2).
 	Captions Captions `json:"captions"`
 
 	// Hook corresponds to the JSON schema field "hook".
@@ -101,6 +102,8 @@ const CreatedByAi CreatedBy = "ai"
 const CreatedByTemplate CreatedBy = "template"
 const CreatedByUser CreatedBy = "user"
 
+// Camera center (cx, cy as 0..1 of the source) and zoom (1 = largest crop of the
+// output aspect that fits the source) at clip time t_ms; linear between keyframes.
 type Keyframe struct {
 	// Cx corresponds to the JSON schema field "cx".
 	Cx float64 `json:"cx"`
@@ -115,9 +118,19 @@ type Keyframe struct {
 	Zoom float64 `json:"zoom"`
 }
 
+// Layout over a clip-time range. crop_follow: crop following the camera path;
+// full_blur: whole frame centered over a blurred fill; screen_facecam: screen on
+// top, facecam below.
 type LayoutSpan struct {
+	// screen_facecam: source region of the face camera shown below. Required for
+	// screen_facecam.
+	Facecam *Rect `json:"facecam,omitempty"`
+
 	// FromMs corresponds to the JSON schema field "from_ms".
 	FromMs Ms `json:"from_ms"`
+
+	// screen_facecam: source region shown on top (default: whole frame).
+	Screen *Rect `json:"screen,omitempty"`
 
 	// ToMs corresponds to the JSON schema field "to_ms".
 	ToMs Ms `json:"to_ms"`
@@ -206,6 +219,23 @@ type Provenance struct {
 	MomentId *string `json:"moment_id,omitempty"`
 }
 
+// Box on the source frame, 0..1 of width/height.
+type Rect struct {
+	// H corresponds to the JSON schema field "h".
+	H float64 `json:"h"`
+
+	// W corresponds to the JSON schema field "w".
+	W float64 `json:"w"`
+
+	// X corresponds to the JSON schema field "x".
+	X float64 `json:"x"`
+
+	// Y corresponds to the JSON schema field "y".
+	Y float64 `json:"y"`
+}
+
+// Source-time range in ms. Segments are ordered, non-overlapping, inside the
+// source, end > start.
 type Segment struct {
 	// EndMs corresponds to the JSON schema field "end_ms".
 	EndMs Ms `json:"end_ms"`
@@ -234,6 +264,7 @@ type Source struct {
 	Width int `json:"width"`
 }
 
+// Caption word in clip time.
 type Word struct {
 	// Emphasis corresponds to the JSON schema field "emphasis".
 	Emphasis *bool `json:"emphasis,omitempty"`
