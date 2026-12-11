@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package storage keeps files in MinIO / any S3-compatible store. It owns the
 // key layout and decides what is public; callers store only the returned key.
 package storage

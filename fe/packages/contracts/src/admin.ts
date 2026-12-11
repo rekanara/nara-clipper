@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { z } from "zod"
 import { ACTIONS, isKnownPermission, RESOURCES, SCOPES } from "./permissions"
 import { PasswordSchema } from "./security"

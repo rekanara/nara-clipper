@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { Link } from "@tanstack/react-router"
 import { AppLogo } from "@/components/app-logo"
 import { NavMain } from "@/features/shell/nav-main"

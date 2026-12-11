@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain is admin user management: the user record, its
 // lifecycle rules and the ports the use cases need.
 package domain

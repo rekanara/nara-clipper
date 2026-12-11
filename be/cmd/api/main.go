@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Command api runs the HTTP server and its maintenance subcommands:
 //
 //	api                 serve (default)

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure stores announcements in Postgres and broadcasts
 // them through notify.
 package infrastructure

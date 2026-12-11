@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { Link, useNavigate } from "@tanstack/react-router"
 import { BadgeCheckIcon, ChevronDownIcon, LogOutIcon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@app/ui/components/avatar"

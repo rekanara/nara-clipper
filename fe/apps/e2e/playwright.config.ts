@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { defineConfig, devices } from "@playwright/test"
 
 // The API runs outside Playwright (see README): API_PROXY_TARGET points the

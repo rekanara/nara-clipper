@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { MoonIcon, SunIcon } from "lucide-react"
 import { Button } from "@app/ui/components/button"

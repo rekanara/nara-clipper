@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package policy is the single source of truth for the permission catalog and
 // security limits. `make gen` mirrors it into fe/packages/contracts.
 package policy

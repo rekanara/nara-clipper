@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application holds the self-service profile use cases. Security
 // (password, 2FA, sessions) lives in auth.
 package application

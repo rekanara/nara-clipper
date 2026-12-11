@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package server_test
 
 // End-to-end tests against a real Postgres. Skipped unless TEST_DATABASE_URL

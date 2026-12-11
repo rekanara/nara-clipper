@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { ACTIONS, PERMISSIONS, RESOURCES, SCOPES } from "./generated"
 
 export { ACTIONS, PERMISSIONS, RESOURCES, SCOPES }

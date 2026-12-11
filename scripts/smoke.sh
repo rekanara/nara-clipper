@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Rekanara
+
 set -euo pipefail
 
 API_BASE="${API_BASE_URL:-http://localhost:3000/api/v1}"

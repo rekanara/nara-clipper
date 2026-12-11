@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Rekanara
+
 # Browser e2e: builds the API and admin, seeds a throwaway user into the test
 # database, starts the API, then runs Playwright against the admin preview.
 # Needs: docker compose up -d postgres_test   (from the repo root)

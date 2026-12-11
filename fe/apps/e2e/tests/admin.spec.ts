@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { expect, test, type Page } from "@playwright/test"
 
 // Needs a running API seeded with this user, whose role must not require 2FA

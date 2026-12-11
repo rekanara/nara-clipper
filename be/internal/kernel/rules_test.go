@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package kernel_test
 
 // Fast domain checks (no DB) for the rules most likely to regress.
