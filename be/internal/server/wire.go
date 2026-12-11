@@ -5,6 +5,10 @@ package server
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,6 +17,9 @@ import (
 	accountapp "github.com/rekanara/nara-clipper/be/internal/account/application"
 	accountinfra "github.com/rekanara/nara-clipper/be/internal/account/infrastructure"
 	accounthttp "github.com/rekanara/nara-clipper/be/internal/account/interface/http"
+	aiapp "github.com/rekanara/nara-clipper/be/internal/ai/application"
+	aiinfra "github.com/rekanara/nara-clipper/be/internal/ai/infrastructure"
+	aihttp "github.com/rekanara/nara-clipper/be/internal/ai/interface/http"
 	annapp "github.com/rekanara/nara-clipper/be/internal/announcements/application"
 	anninfra "github.com/rekanara/nara-clipper/be/internal/announcements/infrastructure"
 	annhttp "github.com/rekanara/nara-clipper/be/internal/announcements/interface/http"
@@ -46,6 +53,14 @@ import (
 	settingsapp "github.com/rekanara/nara-clipper/be/internal/settings/application"
 	settingsinfra "github.com/rekanara/nara-clipper/be/internal/settings/infrastructure"
 	settingshttp "github.com/rekanara/nara-clipper/be/internal/settings/interface/http"
+	setupapp "github.com/rekanara/nara-clipper/be/internal/setup/application"
+	setupdomain "github.com/rekanara/nara-clipper/be/internal/setup/domain"
+	setupinfra "github.com/rekanara/nara-clipper/be/internal/setup/infrastructure"
+	setuphttp "github.com/rekanara/nara-clipper/be/internal/setup/interface/http"
+	sourceapp "github.com/rekanara/nara-clipper/be/internal/source/application"
+	sourcedomain "github.com/rekanara/nara-clipper/be/internal/source/domain"
+	sourceinfra "github.com/rekanara/nara-clipper/be/internal/source/infrastructure"
+	sourcehttp "github.com/rekanara/nara-clipper/be/internal/source/interface/http"
 	sysapp "github.com/rekanara/nara-clipper/be/internal/system/application"
 	sysinfra "github.com/rekanara/nara-clipper/be/internal/system/infrastructure"
 	syshttp "github.com/rekanara/nara-clipper/be/internal/system/interface/http"
@@ -97,11 +112,40 @@ type handlers struct {
 	announcements annhttp.Handler
 	integrations  inthttp.Handler
 	system        syshttp.Handler
+	sources       sourcehttp.Handler
+	ai            aihttp.Handler
+	setup         setuphttp.Handler
 }
 
-func wire(d Deps) (handlers, *sysapp.Service) {
+// Background is the work that runs beside the HTTP server.
+type Background struct {
+	System  *sysapp.Service
+	Sweeper *sourceapp.Sweeper
+	Setup   *setupapp.Service
+}
+
+// Run blocks until ctx ends: daily maintenance and the storage sweeper.
+func (b Background) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	wg.Go(func() { b.System.RunDaily(ctx) })
+	wg.Go(func() { b.Sweeper.Run(ctx, 15*time.Minute) })
+	wg.Wait()
+}
+
+// AnnounceSetup logs the setup token while the install has no user yet.
+func (b Background) AnnounceSetup(ctx context.Context) {
+	if st, err := b.Setup.Status(ctx); err == nil && st.NeedsAdmin {
+		slog.Warn("first install: open the web app at /setup to create the administrator", "setupToken", b.Setup.Token)
+	}
+}
+
+func wire(d Deps) (handlers, Background) {
 	db := postgres.New(d.Pool)
 	keys := crypto.NewKeys(d.Cfg.JWTSecret, d.Cfg.RefreshPepper)
+	keyring, err := crypto.ParseKeyring(d.Cfg.EncryptionKeys)
+	if err != nil {
+		panic("server: " + err.Error()) // config.Load already validated it
+	}
 	files := filesinfra.Storage{Store: d.Files}
 
 	auditor := &auditapp.Service{Repo: auditinfra.Repository{DB: db}}
@@ -116,6 +160,36 @@ func wire(d Deps) (handlers, *sysapp.Service) {
 	auth := &authapp.Service{
 		Repo: authinfra.Repository{DB: db}, Crypto: authinfra.Crypto{Keys: keys}, OTP: authinfra.TOTP{},
 		Mail: authinfra.Mailer{Sender: d.Mail}, Tx: db, Audit: auditor, WebURL: d.Cfg.WebURL,
+		Google: authapp.GoogleSignUp{AllowedDomains: d.Cfg.GoogleAllowedDomains, NewUserRole: setupdomain.ClipperRoleID},
+	}
+	var google authhttp.GoogleClient
+	if d.Cfg.GoogleEnabled() {
+		google = &authinfra.Google{Issuer: d.Cfg.GoogleIssuer, ClientID: d.Cfg.GoogleClientID, ClientSecret: d.Cfg.GoogleClientSecret, RedirectURL: d.Cfg.GoogleRedirectURL}
+	}
+
+	var sourceStore sourcedomain.Storage
+	var sweepStore sourcedomain.SweepStorage
+	if d.Files != nil { // a nil *Store inside the interface would look configured
+		st := sourceinfra.Storage{Store: d.Files}
+		sourceStore, sweepStore = st, st
+	}
+	sources := &sourceapp.Service{Repo: sourceinfra.Repository{DB: db}, Store: sourceStore, Audit: auditor,
+		Limits: func(ctx context.Context) sourcedomain.Limits {
+			v, _ := settings.Get(ctx)
+			return sourcedomain.Limits{UploadMaxBytes: v.UploadMaxBytes, SourceRetentionDays: v.SourceRetentionDays, URLDownload: v.Features.URLDownload}
+		}}
+	sweeper := &sourceapp.Sweeper{Repo: sourceinfra.Repository{DB: db}, Store: sweepStore, Lock: db.TryLock}
+
+	storageCheck := func(ctx context.Context) error {
+		if d.Files == nil {
+			return errors.New("object storage is not configured: set MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY")
+		}
+		return d.Files.Probe(ctx)
+	}
+	setup := &setupapp.Service{
+		Repo: setupinfra.Repository{DB: db}, Hash: crypto.HashPassword, Token: keys.HMAC("nara-clipper-setup")[:24],
+		Google: google != nil, Audit: auditor,
+		Checks: map[string]func(context.Context) error{"database": d.Pool.Ping, "storage": storageCheck},
 	}
 
 	var pusher notifydomain.Pusher
@@ -142,6 +216,8 @@ func wire(d Deps) (handlers, *sysapp.Service) {
 				return rb.Grants(c.UserContext(), roleID)
 			},
 			AvatarURL: d.Files.URL,
+			Google:    google,
+			WebURL:    d.Cfg.WebURL,
 		},
 		account: accounthttp.Handler{Svc: &accountapp.Service{Repo: accountinfra.Repository{DB: db}, Audit: auditor}},
 		files:   fileshttp.Handler{Svc: &filesapp.Service{Repo: filesinfra.Repository{DB: db}, Store: files, Audit: auditor}},
@@ -159,6 +235,10 @@ func wire(d Deps) (handlers, *sysapp.Service) {
 		integrations: inthttp.Handler{Svc: integrations},
 		system: syshttp.Handler{Svc: system, Pool: d.Pool, Env: d.Cfg.Env, Integrations: syshttp.Integrations{
 			Storage: d.Files.Enabled(), Push: d.Push != nil, Payment: integrations.PaymentEnabled(), Mailer: d.Cfg.SMTPHost != "",
-		}},
-	}, system
+			Google: google != nil,
+		}, StorageUsage: func(ctx context.Context) (any, error) { return sweeper.Usage(ctx, d.Cfg.StorageQuotaBytes) }},
+		sources: sourcehttp.Handler{Svc: sources},
+		ai:      aihttp.Handler{Svc: &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor}},
+		setup:   setuphttp.Handler{Svc: setup},
+	}, Background{System: system, Sweeper: sweeper, Setup: setup}
 }

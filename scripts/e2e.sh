@@ -16,6 +16,7 @@ cd "$root/be"
 export DATABASE_URL="${DATABASE_URL:-postgres://app:app@localhost:5436/app_test?sslmode=disable}"
 export JWT_ACCESS_SECRET="${JWT_ACCESS_SECRET:-$(printf 's%.0s' {1..32})}"
 export REFRESH_TOKEN_PEPPER="${REFRESH_TOKEN_PEPPER:-$(printf 'p%.0s' {1..16})}"
+export APP_ENCRYPTION_KEYS="${APP_ENCRYPTION_KEYS:-e2e:$(printf 'k%.0s' {1..32} | base64)}"
 export WEB_URL="http://localhost:4173" LOG_LEVEL=silent APP_PORT="$port"
 export THROTTLE_LIMIT=100000 LOGIN_THROTTLE_LIMIT=100000
 # In-memory limits: keep the e2e burst out of the dev Redis (be/.env), where it

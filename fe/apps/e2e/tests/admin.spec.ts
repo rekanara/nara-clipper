@@ -20,6 +20,7 @@ const pages: [path: string, heading: string][] = [
   ["/admin/administration/system", "System"],
   ["/admin/administration/webhooks", "Webhooks"],
   ["/admin/administration/api-keys", "API keys"],
+  ["/admin/administration/ai-provider", "AI provider"],
   ["/admin/notifications", "Notifications"],
   ["/admin/account", "Account"],
 ]
@@ -81,6 +82,15 @@ test("sign in, session survives reload, every page renders, sign out", async ({
   await page.goto("/admin/dashboard")
   await expect(page).toHaveURL(/\/login/)
 
+  expect(problems).toEqual([])
+})
+
+test("setup wizard is closed once an admin exists", async ({ page }) => {
+  const problems = watch(page)
+  await page.goto("/setup")
+  await expect(page.getByText("Already set up")).toBeVisible()
+  await page.getByRole("link", { name: "Go to sign in" }).click()
+  await expect(page).toHaveURL(/\/login/)
   expect(problems).toEqual([])
 })
 

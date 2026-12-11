@@ -22,8 +22,6 @@ from naraclipper.core.errors import EngineError, ExitCode, exit_code
 if TYPE_CHECKING:
     from naraclipper.core.moments.llm import LlmAdapter
 
-MIN_FFMPEG = 6
-
 
 def ffmpeg_major() -> int | None:
     """Major version of the ffmpeg on PATH, or None when missing or unreadable."""
@@ -35,16 +33,10 @@ def ffmpeg_major() -> int | None:
     return int(m.group(1)) if m else None
 
 
-def doctor() -> int:
-    major = ffmpeg_major()
-    if major is None:
-        print("ffmpeg: not found. Install FFmpeg >= 6 (https://ffmpeg.org/download.html) and put it on PATH.")
-        return 1
-    if major < MIN_FFMPEG:
-        print(f"ffmpeg: version {major} found, need >= {MIN_FFMPEG}. Upgrade FFmpeg.")
-        return 1
-    print(f"ffmpeg: ok (version {major})")
-    return 0
+def doctor(args: argparse.Namespace) -> int:
+    from naraclipper.cli import checks
+
+    return checks.run(ffmpeg_major(), args.server, args.llm or os.environ.get("NARACLIPPER_LLM"))
 
 
 def analyze(args: argparse.Namespace) -> int:
@@ -156,7 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="naraclipper", description="Turn long videos into vertical clips.")
     parser.add_argument("--version", action="version", version=f"naraclipper {__version__}")
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("doctor", help="check the local environment (FFmpeg, ...)")
+    dr = sub.add_parser("doctor", help="check this machine: FFmpeg, encoders, GPU, models, disk, LLM, server")
+    dr.add_argument("--server", help="also check this Nara Clipper API URL, e.g. https://clips.example.com")
+    dr.add_argument("--llm", help="LLM spec to check credentials for (default: NARACLIPPER_LLM)")
     an = sub.add_parser("analyze", help="analyze a video once: transcript, scenes, faces, signals")
     an.add_argument("source", type=Path)
     an.add_argument("--out", type=Path, required=True, help="output directory")
@@ -197,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--prompt", type=Path, help="replace the built-in moment prompt")
     args = parser.parse_args(argv)
     if args.command == "doctor":
-        return doctor()
+        return doctor(args)
     if args.command == "analyze":
         return analyze(args)
     if args.command == "recipe":

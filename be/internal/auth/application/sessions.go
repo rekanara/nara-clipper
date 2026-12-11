@@ -24,6 +24,7 @@ type Service struct {
 	Tx     kernel.Tx
 	Audit  kernel.Auditor
 	WebURL string
+	Google GoogleSignUp
 }
 
 func notFound(err error) bool { return errors.Is(err, kernel.ErrNotFound) }

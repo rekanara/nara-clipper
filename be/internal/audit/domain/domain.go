@@ -18,6 +18,7 @@ type Entry struct {
 	EntityID    string          `json:"entityId"`
 	Before      json.RawMessage `json:"before"`
 	After       json.RawMessage `json:"after"`
+	TenantID    *string         `json:"tenantId"`
 	CreatedAt   time.Time       `json:"createdAt"`
 }
 

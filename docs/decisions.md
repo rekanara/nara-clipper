@@ -124,3 +124,71 @@ Tanpa `--llm`/`NARACLIPPER_LLM`, pemilihan momen memakai heuristik offline. Ini 
 ## D23 · OpenCV hanya dimuat di proses render (M3)
 
 `core.render` mengimpor `cv2` di dalam fungsi, sehingga `cv2` hanya termuat di proses render yang terisolasi. Akibatnya `naraclipper auto` bisa memuat PyAV (VAD faster-whisper) di proses utama tanpa bentrok FFmpeg ganda di macOS (lanjutan D15).
+
+## D24 · RLS lewat peran runtime `nara_app` (M4)
+
+User di `DATABASE_URL` memiliki tabel, dan pemilik tabel maupun superuser selalu melewati RLS, juga dengan `FORCE`. Karena itu:
+
+- Migrasi 00003 membuat peran `nara_app` (NOLOGIN) dan memberinya hak DML atas semua tabel. Pool server menjalankan `SET ROLE nara_app` di `AfterConnect`. `api migrate` dan `api seed` tetap berjalan sebagai pemilik.
+- Policy `tenant_isolation`: `tenant_id = current_setting('app.tenant_id')::uuid::text`. Cast ini membuat query tanpa tenant **gagal**, bukan kembali kosong, baik saat setting belum ada maupun saat sudah di-reset ke `''` setelah commit.
+- `postgres.DB.Do` memasang `set_config('app.tenant_id', …, true)` dari `kernel.WithTenant`. Repository tabel tenant memakai `postgres.Run`, jadi selalu berada di dalam transaksi bertenant.
+- Middleware `tenant` di grup terautentikasi memasang workspace bawaan Fase 1 (`kernel.DefaultTenant`).
+
+Test e2e menjalankan server dengan pool `nara_app`, jadi semua test boilerplate ikut membuktikan peran ini cukup.
+
+## D25 · Cakupan tenant dan tipe ID (M4)
+
+- Tabel baru Nara Clipper membawa `tenant_id` + RLS.
+- Tabel identitas dan instalasi boilerplate tetap global, karena satu akun bisa berada di banyak workspace (PRD §2).
+- `audit_log.tenant_id` nullable dan diisi dari konteks.
+- `tenant_id` bertipe `TEXT` seperti semua ID boilerplate, bukan `uuid` seperti contoh PRD 5.5. Isinya tetap UUIDv7 dan divalidasi oleh cast di policy.
+
+## D26 · Checksum unggahan: per bagian + komposit (M4)
+
+- Bagian unggahan tetap 16 MiB.
+- URL PUT presigned untuk tiap bagian menandatangani header `x-amz-checksum-sha256` bagian itu, jadi penyimpanan menolak bagian yang rusak (400).
+- Checksum berkas adalah sha256 atas gabungan digest mentah semua bagian. Browser bisa menghitungnya bagian demi bagian (WebCrypto tidak punya digest bertahap). Server memeriksanya saat `complete` dari checksum bagian yang sudah diverifikasi penyimpanan, tanpa membaca byte video.
+- Deduplikasi per workspace memakai checksum komposit ini, bahkan sebelum unggah dimulai (`POST /uploads` langsung mengembalikan sumber yang sudah ada).
+- Sumber dibuat oleh `POST /sources` setelah `complete`, sehingga status `UPLOADING` tidak dipakai untuk unggahan langsung.
+
+## D27 · Penamaan API dan permission mengikuti boilerplate (M4)
+
+- Body JSON memakai camelCase: `rightsConfirmed` (PRD: `rights_confirmed`), `uploadId`, `sizeBytes`.
+- Permission memakai pola resource dan action boilerplate: `sources.view`, `sources.create`, `aiProviders.manage`. Plan A12 menyebut `source.upload` dan `workspace.settings`, tetapi daftar action boilerplate tetap (`manage/view/create/edit/delete`).
+- Peran sistem baru **Clipper** (ID tetap `…0002`) mendapat `sources.*`.
+
+## D28 · Keyring rahasia aplikasi `APP_ENCRYPTION_KEYS` (M4)
+
+- Format `id:base64(32 byte)`, dipisah koma. Kunci pertama mengenkripsi, semua kunci bisa mendekripsi.
+- Ciphertext: `id.base64url(nonce|ct)`, AES-256-GCM dengan AAD = id kunci.
+- Rotasi: tambahkan kunci baru di depan, simpan ulang rahasianya, lalu buang kunci lama.
+- Variabel ini wajib. Di production, server menolak start bila masih memakai kunci contoh.
+- Kunci provider AI disimpan di sini dan API hanya mengembalikan 4 karakter terakhir. Kunci 2FA boilerplate tetap memakai kunci turunan pepper (tidak diubah).
+
+## D29 · Wizard pemasangan pertama (M4)
+
+- `POST /setup` hanya bisa dipakai saat belum ada pengguna. Pengecekan dan pembuatan admin diserialkan dengan `pg_advisory_xact_lock`.
+- Endpoint ini wajib menyertakan token = `HMAC(pepper, "nara-clipper-setup")[:24]`. Token dicetak di log saat start selama instalasi belum punya pengguna, dan sama di semua instance.
+- Setelah admin pertama ada, `GET /setup` tidak lagi menampilkan hasil pemeriksaan ke publik.
+- `api seed` tidak lagi mewajibkan `SUPER_ADMIN_*`: tanpa variabel itu, seed hanya menyinkronkan permission dan peran, lalu admin dibuat lewat wizard.
+
+## D30 · Masuk dengan Google (M4)
+
+- Memakai `coreos/go-oidc` (Apache-2.0) + `x/oauth2` dengan PKCE S256, `state`, dan `nonce`. Cookie `oidc_state` SameSite=Lax, 10 menit. Discovery dijalankan malas, jadi API tetap bisa start walau Google tidak terjangkau.
+- Hanya email terverifikasi yang diterima. Akun yang sudah ada ditautkan lewat email, dan undangan yang belum diterima ikut diterima.
+- Akun baru hanya dibuat untuk domain di `GOOGLE_ALLOWED_DOMAINS`, dengan peran Clipper. Akun ini diberi password acak yang tidak diketahui siapa pun, sehingga invarian boilerplate (`CanAuthenticate`, 2FA, reset password) tetap berlaku tanpa perubahan.
+- Bila 2FA aktif, callback mengarahkan ke `/login?challenge=…`. Bila peran mewajibkan 2FA tetapi 2FA belum dipasang, login ditolak dengan `GOOGLE_TWO_FACTOR_SETUP`, karena QR tidak boleh dibawa lewat URL.
+
+## D31 · Batas penyapu di MinIO (M4)
+
+MinIO hanya mendaftar multipart upload per kunci objek persis, tidak per prefix. Akibatnya:
+
+- Penyapuan multipart yatim yang tanpa baris sesi hanya efektif di S3 dan R2.
+- Di MinIO, multipart semacam itu dibersihkan oleh `stale_uploads_expiry` MinIO sendiri (bawaan 24 jam).
+- Multipart milik sesi kedaluwarsa tetap dibatalkan oleh penyapu di semua backend.
+
+Unggahan langsung dari browser ke bucket S3 juga butuh aturan CORS (izinkan `PUT` dari origin web dan header `x-amz-checksum-sha256`). MinIO mengizinkan semua origin secara bawaan.
+
+## D32 · Go 1.26.12 dan x/net 0.64 (M4)
+
+govulncheck menemukan GO-2026-7049/7051/7052 di stdlib 1.26.11 dan `x/net` 0.61, yang terjangkau lewat kode boilerplate (`fcm`, `xport`). Direktif `go` dinaikkan ke 1.26.12 dan `x/net` ke 0.64.0.

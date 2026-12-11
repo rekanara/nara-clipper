@@ -93,12 +93,12 @@ Add `"@app/ui": "workspace:*"` (and `@astrojs/react` for React islands), import 
 
 ## Production checklist
 
-- `APP_ENV=production`, strong `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`.
+- `APP_ENV=production`, strong `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `APP_ENCRYPTION_KEYS`, `SUPER_ADMIN_PASSWORD`.
 - Serve web and API on one origin behind HTTPS (refresh cookie is `Secure`, path `/api/v1/auth`). If they must be on separate origins, set `CORS_ORIGIN` and `VITE_API_BASE_URL`.
 - Behind a reverse proxy set `TRUST_PROXY=true` so rate limits see the client IP.
 - Set `REDIS_URL` when running more than one API instance (shared rate limits, permission cache).
 - Run `api migrate` before serving traffic; `api seed` after changing the permission catalog.
-- Replace every placeholder from `.env.example` (`JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`, MinIO keys). With `APP_ENV=production` the API refuses to boot while the JWT secret or pepper still contains `change-me`.
+- Replace every placeholder from `.env.example` (`JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`, MinIO keys). With `APP_ENV=production` the API refuses to boot while the JWT secret or pepper still contains `change-me`, or `APP_ENCRYPTION_KEYS` is still the example key.
 - Turn on required 2FA for the Super Admin role after the first sign-in.
 - Optional production stack: `docker-compose.prod.yml` serves the SPA and proxies `/api` to the API.
 

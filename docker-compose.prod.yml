@@ -1,5 +1,5 @@
 # Production-like stack: api + web (nginx, proxies /api) + postgres + redis.
-#   DB_PASSWORD=... JWT_ACCESS_SECRET=... REFRESH_TOKEN_PEPPER=... \
+#   DB_PASSWORD=... JWT_ACCESS_SECRET=... REFRESH_TOKEN_PEPPER=... APP_ENCRYPTION_KEYS=k1:$(openssl rand -base64 32) \
 #   SUPER_ADMIN_PASSWORD=... WEB_URL=https://app.example.com docker compose -f docker-compose.prod.yml up --build
 # More settings (SMTP, MinIO, Sentry...) go in be/.env.production (see be/.env.example).
 services:
@@ -25,6 +25,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
       REFRESH_TOKEN_PEPPER: ${REFRESH_TOKEN_PEPPER:?set REFRESH_TOKEN_PEPPER}
+      APP_ENCRYPTION_KEYS: ${APP_ENCRYPTION_KEYS:?set APP_ENCRYPTION_KEYS}
       SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-admin@example.com}
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:?set SUPER_ADMIN_PASSWORD}
     depends_on:
@@ -37,6 +38,7 @@ services:
       DATABASE_URL: postgres://app:${DB_PASSWORD}@postgres:5432/app?sslmode=disable
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       REFRESH_TOKEN_PEPPER: ${REFRESH_TOKEN_PEPPER}
+      APP_ENCRYPTION_KEYS: ${APP_ENCRYPTION_KEYS}
     depends_on:
       postgres: { condition: service_healthy }
     profiles: ["tools"]

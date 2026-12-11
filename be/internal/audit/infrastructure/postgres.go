@@ -18,7 +18,7 @@ type Repository struct{ DB *postgres.DB }
 func (r Repository) Insert(ctx context.Context, e domain.Entry) error {
 	return r.DB.Q(ctx).InsertAudit(ctx, store.InsertAuditParams{
 		ID: e.ID, ActorUserID: e.ActorUserID, Action: e.Action,
-		EntityType: e.EntityType, EntityID: e.EntityID, Before: e.Before, After: e.After,
+		EntityType: e.EntityType, EntityID: e.EntityID, Before: e.Before, After: e.After, TenantID: e.TenantID,
 	})
 }
 
@@ -46,7 +46,7 @@ func (r Repository) List(ctx context.Context, f domain.Filter, limit, offset int
 		if a.After == nil {
 			a.After = null
 		}
-		out[i] = domain.Entry{ID: a.ID, ActorUserID: a.ActorUserID, Action: a.Action, EntityType: a.EntityType, EntityID: a.EntityID, Before: a.Before, After: a.After, CreatedAt: a.CreatedAt}
+		out[i] = domain.Entry{ID: a.ID, ActorUserID: a.ActorUserID, Action: a.Action, EntityType: a.EntityType, EntityID: a.EntityID, Before: a.Before, After: a.After, TenantID: a.TenantID, CreatedAt: a.CreatedAt}
 	}
 	return out, nil
 }

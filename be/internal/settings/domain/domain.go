@@ -32,10 +32,23 @@ type Settings struct {
 	Longitude                *float64 `json:"longitude" validate:"omitempty,min=-180,max=180"`
 	MaintenanceRetentionDays int      `json:"maintenanceRetentionDays" validate:"min=7,max=3650"`
 	PushNotificationsEnabled bool     `json:"pushNotificationsEnabled"`
+
+	// Nara Clipper (PRD 4.18). Install-wide in Phase 1; per workspace in Phase 2.
+	Features            Features `json:"features"`
+	SourceRetentionDays int      `json:"sourceRetentionDays" validate:"min=1,max=3650"`
+	ResultRetentionDays int      `json:"resultRetentionDays" validate:"min=1,max=3650"`
+	UploadMaxBytes      int64    `json:"uploadMaxBytes" validate:"min=1048576,max=1099511627776"`
+}
+
+// Features are the PRD 4.18 feature flags.
+type Features struct {
+	URLDownload bool `json:"urlDownload"`
+	LLMMoments  bool `json:"llmMoments"`
 }
 
 func Defaults() Settings {
-	return Settings{AppName: "Rekanara", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true}
+	return Settings{AppName: "Rekanara", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true,
+		Features: Features{URLDownload: true, LLMMoments: true}, SourceRetentionDays: 30, ResultRetentionDays: 90, UploadMaxBytes: 10 << 30}
 }
 
 // Normalize trims strings and turns empty optionals into null.

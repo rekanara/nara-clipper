@@ -77,8 +77,8 @@ func (q *Queries) GetSetting(ctx context.Context, id string) (json.RawMessage, e
 }
 
 const insertAudit = `-- name: InsertAudit :exec
-INSERT INTO audit_log (id, actor_user_id, action, entity_type, entity_id, before, after)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO audit_log (id, actor_user_id, action, entity_type, entity_id, before, after, tenant_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertAuditParams struct {
@@ -89,6 +89,7 @@ type InsertAuditParams struct {
 	EntityID    string
 	Before      json.RawMessage
 	After       json.RawMessage
+	TenantID    *string
 }
 
 func (q *Queries) InsertAudit(ctx context.Context, arg InsertAuditParams) error {
@@ -100,12 +101,13 @@ func (q *Queries) InsertAudit(ctx context.Context, arg InsertAuditParams) error 
 		arg.EntityID,
 		arg.Before,
 		arg.After,
+		arg.TenantID,
 	)
 	return err
 }
 
 const listAudit = `-- name: ListAudit :many
-SELECT id, actor_user_id, action, entity_type, entity_id, before, after, created_at FROM audit_log
+SELECT id, actor_user_id, action, entity_type, entity_id, before, after, created_at, tenant_id FROM audit_log
 WHERE ($1::text IS NULL OR actor_user_id = $1)
   AND ($2::text IS NULL OR entity_type = $2)
   AND ($3::text IS NULL OR entity_id = $3)
@@ -158,6 +160,7 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLo
 			&i.Before,
 			&i.After,
 			&i.CreatedAt,
+			&i.TenantID,
 		); err != nil {
 			return nil, err
 		}

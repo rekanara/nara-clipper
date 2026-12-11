@@ -5,6 +5,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"runtime"
@@ -27,6 +28,7 @@ type Integrations struct {
 	Push    bool `json:"push"`
 	Payment bool `json:"payment"`
 	Mailer  bool `json:"mailer"`
+	Google  bool `json:"google"`
 }
 
 type Handler struct {
@@ -34,6 +36,8 @@ type Handler struct {
 	Pool         *pgxpool.Pool // metrics only
 	Env          string
 	Integrations Integrations
+	// StorageUsage reports stored source bytes against the quota.
+	StorageUsage func(ctx context.Context) (any, error)
 }
 
 func (h Handler) PublicRoutes(r fiber.Router) {
@@ -67,9 +71,17 @@ func (h Handler) Routes(g rbac.Guarded) {
 		if Version != "" {
 			version = Version
 		}
+		var usage any
+		if h.StorageUsage != nil {
+			u, err := h.StorageUsage(c.UserContext())
+			if err != nil {
+				return err
+			}
+			usage = u
+		}
 		return httpx.OK(c, fiber.Map{
 			"version": version, "environment": h.Env, "uptimeSeconds": int(time.Since(application.Started).Seconds()),
-			"checks": fiber.Map{"database": db, "redis": redis}, "integrations": h.Integrations,
+			"checks": fiber.Map{"database": db, "redis": redis}, "integrations": h.Integrations, "storage": usage,
 		})
 	})
 }

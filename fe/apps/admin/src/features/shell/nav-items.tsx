@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Rekanara
 
 import {
+  BotIcon,
   KeyRoundIcon,
   LayoutDashboardIcon,
   MegaphoneIcon,
@@ -68,6 +69,12 @@ const administration: Guarded[] = [
     url: "/admin/administration/api-keys",
     icon: <KeyRoundIcon />,
     permission: ["apiKeys", "manage"],
+  },
+  {
+    title: "AI provider",
+    url: "/admin/administration/ai-provider",
+    icon: <BotIcon />,
+    permission: ["aiProviders", "manage"],
   },
   {
     title: "Settings",

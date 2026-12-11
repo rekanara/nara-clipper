@@ -209,6 +209,21 @@ export const AppSettingsSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().default(null),
   maintenanceRetentionDays: z.number().int().min(7).max(3650).default(90),
   pushNotificationsEnabled: z.boolean().default(true),
+  // Nara Clipper (PRD 4.18).
+  features: z
+    .object({
+      urlDownload: z.boolean().default(true),
+      llmMoments: z.boolean().default(true),
+    })
+    .default({ urlDownload: true, llmMoments: true }),
+  sourceRetentionDays: z.number().int().min(1).max(3650).default(30),
+  resultRetentionDays: z.number().int().min(1).max(3650).default(90),
+  uploadMaxBytes: z
+    .number()
+    .int()
+    .min(1 << 20)
+    .max(2 ** 40)
+    .default(10 * 2 ** 30),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
 

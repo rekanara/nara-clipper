@@ -15,10 +15,12 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminAdministrationAiProviderRouteImport } from './routes/admin.administration.ai-provider'
 import { Route as AdminAdministrationAnnouncementsRouteImport } from './routes/admin.administration.announcements'
 import { Route as AdminAdministrationApiKeysRouteImport } from './routes/admin.administration.api-keys'
 import { Route as AdminAdministrationAuditRouteImport } from './routes/admin.administration.audit'
@@ -61,6 +63,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
@@ -81,6 +88,12 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAdministrationAiProviderRoute =
+  AdminAdministrationAiProviderRouteImport.update({
+    id: '/administration/ai-provider',
+    path: '/administration/ai-provider',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminAdministrationAnnouncementsRoute =
   AdminAdministrationAnnouncementsRouteImport.update({
     id: '/administration/announcements',
@@ -155,10 +168,12 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/setup': typeof SetupRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
@@ -178,10 +193,12 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/setup': typeof SetupRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
@@ -202,10 +219,12 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/setup': typeof SetupRoute
   '/verify-email': typeof VerifyEmailRoute
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
@@ -227,10 +246,12 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/setup'
     | '/verify-email'
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
@@ -250,10 +271,12 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/setup'
     | '/verify-email'
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
@@ -273,10 +296,12 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/setup'
     | '/verify-email'
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
@@ -297,6 +322,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SetupRoute: typeof SetupRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
 }
 
@@ -344,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verify-email': {
       id: '/verify-email'
       path: '/verify-email'
@@ -370,6 +403,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/administration/ai-provider': {
+      id: '/admin/administration/ai-provider'
+      path: '/administration/ai-provider'
+      fullPath: '/admin/administration/ai-provider'
+      preLoaderRoute: typeof AdminAdministrationAiProviderRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/administration/announcements': {
@@ -456,6 +496,7 @@ interface AdminRouteChildren {
   AdminAccountRoute: typeof AdminAccountRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
+  AdminAdministrationAiProviderRoute: typeof AdminAdministrationAiProviderRoute
   AdminAdministrationAnnouncementsRoute: typeof AdminAdministrationAnnouncementsRoute
   AdminAdministrationApiKeysRoute: typeof AdminAdministrationApiKeysRoute
   AdminAdministrationAuditRoute: typeof AdminAdministrationAuditRoute
@@ -473,6 +514,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAccountRoute: AdminAccountRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
+  AdminAdministrationAiProviderRoute: AdminAdministrationAiProviderRoute,
   AdminAdministrationAnnouncementsRoute: AdminAdministrationAnnouncementsRoute,
   AdminAdministrationApiKeysRoute: AdminAdministrationApiKeysRoute,
   AdminAdministrationAuditRoute: AdminAdministrationAuditRoute,
@@ -495,6 +537,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SetupRoute: SetupRoute,
   VerifyEmailRoute: VerifyEmailRoute,
 }
 export const routeTree = rootRouteImport

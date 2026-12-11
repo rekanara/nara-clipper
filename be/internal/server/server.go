@@ -21,16 +21,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/docs"
 	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
-	sysapp "github.com/rekanara/nara-clipper/be/internal/system/application"
 )
 
 var validRequestID = regexp.MustCompile(`^[\w-]{1,64}$`)
 
-// New builds the HTTP app (routes under /api/v1) and returns the system
-// service so main can run the daily cleanup.
-func New(d Deps) (*fiber.App, *sysapp.Service) {
+// New builds the HTTP app (routes under /api/v1) and the background work
+// (daily cleanup, storage sweeper) for main to run.
+func New(d Deps) (*fiber.App, Background) {
 	if d.Mail == nil {
 		panic("server: Deps.Mail is nil")
 	}
@@ -72,16 +72,18 @@ func New(d Deps) (*fiber.App, *sysapp.Service) {
 	})
 
 	api := f.Group("/api/v1", globalLimit)
-	h, sys := wire(d)
+	h, bg := wire(d)
 
 	// Public.
 	h.system.PublicRoutes(api)
 	h.settings.PublicRoutes(api)
 	h.integrations.PublicRoutes(api, webhookLimit)
 	h.auth.Routes(api, loginLimit, refreshLimit)
+	h.setup.PublicRoutes(api, loginLimit)
 
-	// Signed in, no permission: self-service.
-	me := api.Group("", h.auth.Authenticate)
+	// Signed in, no permission: self-service. Phase 1 has one workspace, so
+	// every signed-in request runs in it (RLS reads it from the transaction).
+	me := api.Group("", h.auth.Authenticate, tenant)
 	h.auth.AccountRoutes(me)
 	h.account.Routes(me)
 	h.files.Routes(me)
@@ -96,9 +98,17 @@ func New(d Deps) (*fiber.App, *sysapp.Service) {
 	h.announcements.Routes(g)
 	h.integrations.Routes(g)
 	h.system.Routes(g)
+	h.sources.Routes(g)
+	h.ai.Routes(g)
 
 	f.Use(func(*fiber.Ctx) error { return fiber.ErrNotFound })
-	return f, sys
+	return f, bg
+}
+
+// tenant scopes the request to the caller's workspace (Phase 1: the one).
+func tenant(c *fiber.Ctx) error {
+	c.SetUserContext(kernel.WithTenant(c.UserContext(), kernel.DefaultTenant))
+	return c.Next()
 }
 
 // recoverPanic turns a panic into a 500 envelope, logs the stack as JSON and

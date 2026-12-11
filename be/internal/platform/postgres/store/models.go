@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+type AiProvider struct {
+	TenantID   string
+	Protocol   string
+	BaseUrl    *string
+	ApiKeyEnc  *string
+	ApiKeyHint *string
+	Models     json.RawMessage
+	UpdatedAt  time.Time
+}
+
 type Announcement struct {
 	ID          string
 	Title       string
@@ -58,6 +68,7 @@ type AuditLog struct {
 	Before      json.RawMessage
 	After       json.RawMessage
 	CreatedAt   time.Time
+	TenantID    *string
 }
 
 type FcmDevice struct {
@@ -127,6 +138,42 @@ type RolePermission struct {
 	CreatedAt time.Time
 }
 
+type Source struct {
+	ID                string
+	TenantID          string
+	OwnerID           string
+	Kind              string
+	Status            string
+	Filename          *string
+	Url               *string
+	VideoID           *string
+	Sha256            *string
+	SizeBytes         *int64
+	DurationMs        *int64
+	StorageKey        *string
+	RightsConfirmedBy *string
+	RightsConfirmedAt *time.Time
+	ErrorCode         *string
+	ExpiresAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type UploadSession struct {
+	ID         string
+	TenantID   string
+	OwnerID    string
+	Filename   string
+	SizeBytes  int64
+	PartSize   int64
+	Sha256     string
+	StorageKey string
+	S3UploadID string
+	Status     string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+}
+
 type User struct {
 	ID                      string
 	RoleID                  string
@@ -180,4 +227,10 @@ type WebhookEvent struct {
 	Error       *string
 	ReceivedAt  time.Time
 	ProcessedAt *time.Time
+}
+
+type Workspace struct {
+	ID        string
+	Name      string
+	CreatedAt time.Time
 }

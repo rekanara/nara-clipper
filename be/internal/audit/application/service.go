@@ -23,6 +23,7 @@ func (s *Service) Record(ctx context.Context, action, entityType, entityID strin
 	e := domain.Entry{
 		ID: kernel.NewID(), ActorUserID: kernel.Ptr(kernel.PrincipalFrom(ctx).ID), Action: action,
 		EntityType: entityType, EntityID: entityID, Before: domain.Redact(before), After: domain.Redact(after),
+		TenantID: kernel.Ptr(kernel.TenantFrom(ctx)),
 	}
 	if err := s.Repo.Insert(ctx, e); err != nil {
 		slog.ErrorContext(ctx, "audit write failed", "err", err, "action", action)

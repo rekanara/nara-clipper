@@ -45,10 +45,15 @@ type env struct {
 	t    *testing.T
 	f    *fiber.App
 	q    *store.Queries
-	pool *pgxpool.Pool
+	pool *pgxpool.Pool // owner: migrations, fixtures, assertions (bypasses RLS)
 	mail *mail.Memory
 	push *fcm.Memory
+	bg   server.Background
+	app  *pgxpool.Pool // nara_app, as the server runs (RLS applies)
+	cfg  config.Config
 }
+
+const testEncryptionKeys = "t1:dGVzdC10ZXN0LXRlc3QtdGVzdC10ZXN0LXRlc3QtMzI="
 
 func setup(t *testing.T) *env {
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -64,13 +69,26 @@ func setup(t *testing.T) *env {
 	if err := postgres.Migrate(ctx, pool, "up"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device, source, upload_session, ai_provider CASCADE`); err != nil {
 		t.Fatal(err)
 	}
+	pc, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postgres.AppRole(pc)
+	app, err := pgxpool.NewWithConfig(ctx, pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Close)
 	m := &mail.Memory{}
-	cfg := config.Config{Env: "test", WebURL: "http://web.test", JWTSecret: strings.Repeat("s", 32), RefreshPepper: strings.Repeat("p", 16), ThrottleLimit: 100000, LoginThrottleLimit: 100000, LogLevel: "silent", MidtransServerKey: "test-server-key"}
+	cfg := config.Config{Env: "test", WebURL: "http://web.test", JWTSecret: strings.Repeat("s", 32), RefreshPepper: strings.Repeat("p", 16), ThrottleLimit: 100000, LoginThrottleLimit: 100000, LogLevel: "silent", MidtransServerKey: "test-server-key", EncryptionKeys: testEncryptionKeys}
+	if testCfg != nil {
+		testCfg(&cfg)
+	}
 	push := &fcm.Memory{}
-	d := server.Deps{Cfg: cfg, Pool: pool, Mail: m, Push: push}
+	d := server.Deps{Cfg: cfg, Pool: app, Mail: m, Push: push}
 	if endpoint := os.Getenv("TEST_MINIO_ENDPOINT"); endpoint != "" {
 		d.Files, err = storage.New(storage.Config{Endpoint: endpoint, AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test", PublicEndpoint: "http://" + endpoint})
 		if err != nil {
@@ -80,9 +98,12 @@ func setup(t *testing.T) *env {
 			t.Fatal(err)
 		}
 	}
-	f, _ := server.New(d)
-	return &env{t, f, store.New(pool), pool, m, push}
+	f, bg := server.New(d)
+	return &env{t, f, store.New(pool), pool, m, push, bg, app, cfg}
 }
+
+// testCfg, when set by a test before setup, adjusts the server config.
+var testCfg func(*config.Config)
 
 // seedUser creates a role holding perms (scope all) and an active user in it.
 func (e *env) seedUser(email string, perms ...policy.Permission) (userID, roleID string) {

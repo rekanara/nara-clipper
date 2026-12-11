@@ -40,6 +40,11 @@ const SECTIONS = [
     description: "Support contact and operating address.",
   },
   {
+    id: "clips",
+    title: "Clips & storage",
+    description: "Sources, retention and feature switches.",
+  },
+  {
     id: "notifications",
     title: "Notifications",
     description: "Delivery channels for all users of this app.",
@@ -118,6 +123,13 @@ export function SettingsPage() {
       longitude: num(form.get("longitude")),
       maintenanceRetentionDays: Number(form.get("maintenanceRetentionDays")),
       pushNotificationsEnabled: form.get("pushNotificationsEnabled") === "on",
+      features: {
+        urlDownload: form.get("urlDownload") === "on",
+        llmMoments: form.get("llmMoments") === "on",
+      },
+      sourceRetentionDays: Number(form.get("sourceRetentionDays")),
+      resultRetentionDays: Number(form.get("resultRetentionDays")),
+      uploadMaxBytes: Math.round(Number(form.get("uploadMaxGb")) * 2 ** 30),
     })
   }
 
@@ -443,6 +455,82 @@ export function SettingsPage() {
                       placeholder="106.816666"
                     />
                   </div>
+                </Row>
+              </>
+            )}
+
+            {panel(
+              "clips",
+              <>
+                <Row
+                  label="YouTube links"
+                  hint="Users confirm they have the rights; each confirmation is audited"
+                >
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <Checkbox
+                      name="urlDownload"
+                      defaultChecked={data.features.urlDownload}
+                    />
+                    Allow adding sources from YouTube links
+                  </label>
+                </Row>
+                <Row
+                  label="AI moment picking"
+                  hint="Off: clips are picked with offline heuristics"
+                >
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <Checkbox
+                      name="llmMoments"
+                      defaultChecked={data.features.llmMoments}
+                    />
+                    Use the AI provider to pick moments
+                  </label>
+                </Row>
+                <Row
+                  label="Keep source videos"
+                  hint="Days; then the video is deleted and the source archived"
+                  htmlFor="sourceRetentionDays"
+                >
+                  <Input
+                    id="sourceRetentionDays"
+                    name="sourceRetentionDays"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    defaultValue={data.sourceRetentionDays}
+                  />
+                </Row>
+                <Row
+                  label="Keep rendered clips"
+                  hint="Days"
+                  htmlFor="resultRetentionDays"
+                >
+                  <Input
+                    id="resultRetentionDays"
+                    name="resultRetentionDays"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    defaultValue={data.resultRetentionDays}
+                  />
+                </Row>
+                <Row
+                  label="Upload limit"
+                  hint="GB per file"
+                  htmlFor="uploadMaxGb"
+                >
+                  <Input
+                    id="uploadMaxGb"
+                    name="uploadMaxGb"
+                    type="number"
+                    min={0.001}
+                    max={1024}
+                    step="any"
+                    required
+                    defaultValue={+(data.uploadMaxBytes / 2 ** 30).toFixed(3)}
+                  />
                 </Row>
               </>
             )}

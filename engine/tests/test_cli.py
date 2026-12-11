@@ -52,3 +52,30 @@ def test_recipe_new_then_render(tmp_path: Path) -> None:
     bad = json.loads(recipe.read_text()) | {"segments": [{"start_ms": 5000, "end_ms": 9000}]}
     recipe.write_text(json.dumps(bad))
     assert cli.main(args) == 1  # RECIPE_INVALID
+
+
+def test_doctor_checks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import io
+
+    from naraclipper.cli import checks as doctor
+
+    assert doctor.llm_check(None).status == "ok"
+    assert doctor.llm_check("gemini").status == "fail"
+    assert doctor.disk_check(tmp_path / "missing" / "dir").status in {"ok", "warn"}
+
+    class Resp(io.BytesIO):
+        def __enter__(self) -> "Resp":
+            return self
+
+        def __exit__(self, *a: object) -> None:
+            pass
+
+    ok = doctor.server_check("https://x.test/", lambda url, timeout: Resp(b'{"data":{"status":"ok"}}'))
+    assert ok.status == "ok"
+
+    def down(url: str, timeout: float) -> Resp:
+        raise OSError("connection refused")
+
+    bad = doctor.server_check("https://x.test", down)
+    assert bad.status == "fail" and "x.test/api/v1/health" in bad.detail and bad.fix
+    capsys.readouterr()

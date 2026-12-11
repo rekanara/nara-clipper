@@ -28,6 +28,7 @@ var featureVisibility = map[string]string{
 	"branding":      "public",
 	"announcements": "public", // shown to every user and in push notifications
 	"misc":          "private",
+	"sources":       "private", // uploaded and downloaded videos; signed URLs only
 }
 
 type Config struct {

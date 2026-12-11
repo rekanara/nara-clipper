@@ -12,12 +12,37 @@ import { useAuth } from "@/lib/auth-context"
 import { ApiError } from "@/lib/api-client"
 import { BackupCodes } from "./backup-codes"
 
-export function LoginForm({ redirectTo }: { redirectTo?: string }) {
+// Errors the Google sign-in callback sends back as /login?error=CODE.
+const GOOGLE_ERRORS: Record<string, string> = {
+  GOOGLE_NO_ACCOUNT:
+    "No account for this Google email. Ask your administrator for an invite.",
+  GOOGLE_EMAIL_UNVERIFIED: "Your Google email is not verified.",
+  GOOGLE_STATE_INVALID: "Google sign-in expired. Try again.",
+  GOOGLE_TWO_FACTOR_SETUP:
+    "Your role requires two-factor. Sign in with a password first to set it up.",
+  INVALID_CREDENTIALS: "This account is disabled.",
+}
+
+export function LoginForm({
+  redirectTo,
+  initialChallenge,
+  initialError,
+}: {
+  redirectTo?: string
+  /** 2FA challenge token from the Google sign-in callback. */
+  initialChallenge?: string
+  /** Error code from the Google sign-in callback. */
+  initialError?: string
+}) {
   const { login, verifyTwoFactor, verifyTwoFactorBackup } = useAuth()
   const navigate = useNavigate()
   const router = useRouter()
   const passwordRef = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    initialError
+      ? (GOOGLE_ERRORS[initialError] ?? "Google sign-in failed. Try again.")
+      : null
+  )
   const [pending, setPending] = useState(false)
   const [useBackup, setUseBackup] = useState(false)
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null)
@@ -26,7 +51,9 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
     setupRequired: boolean
     manualKey?: string
     otpauthUrl?: string
-  } | null>(null)
+  } | null>(
+    initialChallenge ? { token: initialChallenge, setupRequired: false } : null
+  )
 
   async function finish() {
     if (redirectTo) router.history.push(redirectTo)

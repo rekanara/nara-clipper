@@ -53,6 +53,13 @@ func (r Repository) AcceptInvite(ctx context.Context, userID, fullName, hash str
 	return r.DB.Q(ctx).AcceptInvite(ctx, store.AcceptInviteParams{ID: userID, FullName: &fullName, PasswordHash: &hash})
 }
 
+func (r Repository) CreateUser(ctx context.Context, id, email, fullName, roleID, hash string) error {
+	if err := r.DB.Q(ctx).CreateUser(ctx, store.CreateUserParams{ID: id, Email: email, FullName: &fullName, RoleID: roleID, PasswordHash: &hash}); err != nil {
+		return err
+	}
+	return r.DB.Q(ctx).MarkEmailVerified(ctx, id)
+}
+
 func (r Repository) MarkEmailVerified(ctx context.Context, userID string) error {
 	return r.DB.Q(ctx).MarkEmailVerified(ctx, userID)
 }

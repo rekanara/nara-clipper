@@ -34,6 +34,8 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 	"github.com/rekanara/nara-clipper/be/internal/policy"
 	"github.com/rekanara/nara-clipper/be/internal/server"
+	setupdomain "github.com/rekanara/nara-clipper/be/internal/setup/domain"
+	setupinfra "github.com/rekanara/nara-clipper/be/internal/setup/infrastructure"
 )
 
 func main() {
@@ -63,16 +65,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := newPool(ctx, cfg.DatabaseURL)
+	cmd := "serve"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+	// The server acts as nara_app so RLS applies; migrate and seed run as the
+	// DATABASE_URL user, which owns the schema.
+	pool, err := newPool(ctx, cfg.DatabaseURL, cmd == "serve")
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
-	cmd := "serve"
-	if len(os.Args) > 1 {
-		cmd = os.Args[1]
-	}
 	switch cmd {
 	case "migrate":
 		goose := "up"
@@ -92,10 +96,13 @@ func run() error {
 // newPool caps how long one statement may hold a connection, so a stuck query
 // cannot starve the pool. Override in DATABASE_URL (?statement_timeout=...) if
 // a migration needs longer.
-func newPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
+func newPool(ctx context.Context, url string, appRole bool) (*pgxpool.Pool, error) {
 	pc, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
+	}
+	if appRole {
+		postgres.AppRole(pc)
 	}
 	if _, set := pc.ConnConfig.RuntimeParams["statement_timeout"]; !set {
 		pc.ConnConfig.RuntimeParams["statement_timeout"] = "30000"
@@ -132,9 +139,10 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		d.Push = push
 	}
 
-	f, sys := server.New(d)
+	f, bg := server.New(d)
+	bg.AnnounceSetup(ctx)
 	daily := make(chan struct{})
-	go func() { sys.RunDaily(ctx); close(daily) }()
+	go func() { bg.Run(ctx); close(daily) }()
 	errc := make(chan error, 1)
 	go func() { errc <- f.Listen(fmt.Sprintf(":%d", cfg.Port)) }()
 	slog.Info("api listening", "port", cfg.Port, "env", cfg.Env)
@@ -155,40 +163,24 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 }
 
-// SuperAdminRoleID is fixed so seed is idempotent across environments.
-const SuperAdminRoleID = "019a0000-0000-7000-8000-000000000001"
-
+// seed syncs permissions and system roles, then the Super Admin from env
+// when SUPER_ADMIN_* is set (otherwise the setup wizard creates it).
 func seed(ctx context.Context, cfg config.Config, q *store.Queries) error {
-	keys := make([]string, len(policy.Permissions))
-	for i, p := range policy.Permissions {
-		keys[i] = p.Key()
-		if err := q.SyncPermission(ctx, store.SyncPermissionParams{ID: kernel.NewID(), Resource: p.Resource, Action: p.Action}); err != nil {
-			return err
-		}
-	}
-	if err := q.DeleteUnknownPermissions(ctx, keys); err != nil {
+	if err := setupinfra.SeedRoles(ctx, q); err != nil {
 		return err
-	}
-	desc := "Full system access"
-	if err := q.UpsertSystemRole(ctx, store.UpsertSystemRoleParams{ID: SuperAdminRoleID, Name: "Super Admin", Description: &desc}); err != nil {
-		return err
-	}
-	for _, p := range policy.Permissions {
-		if err := q.UpsertRolePermission(ctx, store.UpsertRolePermissionParams{ID: kernel.NewID(), RoleID: SuperAdminRoleID, Resource: p.Resource, Action: p.Action, Scope: "all"}); err != nil {
-			return err
-		}
 	}
 	if cfg.SuperAdminEmail == "" || cfg.SuperAdminPassword == "" {
-		return fmt.Errorf("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are required")
+		slog.Info("seed done; no SUPER_ADMIN_* set, create the admin in the setup wizard", "permissions", len(policy.Permissions))
+		return nil
 	}
 	hash, err := crypto.HashPassword(cfg.SuperAdminPassword)
 	if err != nil {
 		return err
 	}
-	if err := q.UpsertSuperAdmin(ctx, store.UpsertSuperAdminParams{ID: kernel.NewID(), Email: cfg.SuperAdminEmail, RoleID: SuperAdminRoleID, PasswordHash: &hash}); err != nil {
+	if err := q.UpsertSuperAdmin(ctx, store.UpsertSuperAdminParams{ID: kernel.NewID(), Email: cfg.SuperAdminEmail, RoleID: setupdomain.SuperAdminRoleID, PasswordHash: &hash}); err != nil {
 		return err
 	}
-	slog.Info("seed done", "permissions", len(keys), "superAdmin", cfg.SuperAdminEmail)
+	slog.Info("seed done", "permissions", len(policy.Permissions), "superAdmin", cfg.SuperAdminEmail)
 	return nil
 }
 
