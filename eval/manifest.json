@@ -1,0 +1,6 @@
+{
+  "description": "Golden set (PRD 6.4). 'small' runs on every PR (CPU), 'full' nightly on a GPU worker. Videos are downloaded into the cache and checked by sha256, never committed.",
+  "status": "pending: sources not chosen yet (need >= 30 openly licensed or permitted videos; 5 short ones for 'small')",
+  "small": [],
+  "full": []
+}
