@@ -135,6 +135,15 @@ func (s *Store) Objects(ctx context.Context, prefix string) ([]Object, error) {
 	return out, nil
 }
 
+// PutURL is a presigned single PUT: how a worker uploads one output file.
+func (s *Store) PutURL(ctx context.Context, key string, ttl time.Duration) (string, error) {
+	u, err := s.signer.PresignedPutObject(ctx, s.bucket, key, ttl)
+	if err != nil {
+		return "", err
+	}
+	return u.String(), nil
+}
+
 // Stat returns the stored size of key.
 func (s *Store) Stat(ctx context.Context, key string) (int64, error) {
 	info, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})

@@ -23,6 +23,7 @@ const (
 	Conflict
 	TooLarge
 	Unavailable
+	Outdated // the client must upgrade (HTTP 426)
 )
 
 // Error is a domain error: stable machine code plus human message.

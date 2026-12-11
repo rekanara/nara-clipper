@@ -29,6 +29,9 @@ type Service struct {
 	Audit  kernel.Auditor
 	Limits func(ctx context.Context) domain.Limits
 	Now    func() time.Time
+	Tx     kernel.Tx
+	// EnqueueDownload queues the worker download of a link source (jobs module).
+	EnqueueDownload func(ctx context.Context, sourceID string) error
 }
 
 func (s *Service) now() time.Time {
@@ -317,10 +320,19 @@ func (s *Service) FromURL(ctx context.Context, raw string, rightsConfirmed bool,
 		return Created{}, domain.ErrDownloadBusy
 	}
 	now := s.now()
-	src, created, err := s.Repo.CreateSource(ctx, domain.Source{
-		ID: kernel.NewID(), OwnerID: me, Kind: domain.KindURL, Status: domain.StatusDownloading,
-		URL: &canonical, VideoID: &videoID, RightsConfirmedAt: &now, ExpiresAt: s.expires(ctx),
-	}, &me)
+	var src domain.Source
+	var created bool
+	err = s.Tx.Do(ctx, func(ctx context.Context) error {
+		var err error
+		src, created, err = s.Repo.CreateSource(ctx, domain.Source{
+			ID: kernel.NewID(), OwnerID: me, Kind: domain.KindURL, Status: domain.StatusDownloading,
+			URL: &canonical, VideoID: &videoID, RightsConfirmedAt: &now, ExpiresAt: s.expires(ctx),
+		}, &me)
+		if err != nil || !created {
+			return err
+		}
+		return s.EnqueueDownload(ctx, src.ID)
+	})
 	if err != nil {
 		return Created{}, err
 	}

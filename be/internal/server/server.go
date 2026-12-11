@@ -100,6 +100,15 @@ func New(d Deps) (*fiber.App, Background) {
 	h.system.Routes(g)
 	h.sources.Routes(g)
 	h.ai.Routes(g)
+	h.jobs.Routes(g)
+
+	// Workers: their own token, never a user session (PRD 5.5 invariant 7).
+	// Several workers can share one NAT address, so their bucket is wider.
+	workerLimit := limiter.New(limiter.Config{
+		Max: 10 * d.Cfg.ThrottleLimit, Expiration: time.Minute, Storage: store, LimitReached: tooMany,
+		KeyGenerator: func(c *fiber.Ctx) string { return "worker:" + c.IP() },
+	})
+	h.jobs.WorkerRoutes(f.Group("/worker/v1", workerLimit))
 
 	f.Use(func(*fiber.Ctx) error { return fiber.ErrNotFound })
 	return f, bg

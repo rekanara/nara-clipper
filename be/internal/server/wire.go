@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -35,6 +36,10 @@ import (
 	intapp "github.com/rekanara/nara-clipper/be/internal/integrations/application"
 	intinfra "github.com/rekanara/nara-clipper/be/internal/integrations/infrastructure"
 	inthttp "github.com/rekanara/nara-clipper/be/internal/integrations/interface/http"
+	jobsapp "github.com/rekanara/nara-clipper/be/internal/jobs/application"
+	jobsdomain "github.com/rekanara/nara-clipper/be/internal/jobs/domain"
+	jobsinfra "github.com/rekanara/nara-clipper/be/internal/jobs/infrastructure"
+	jobshttp "github.com/rekanara/nara-clipper/be/internal/jobs/interface/http"
 	notifyapp "github.com/rekanara/nara-clipper/be/internal/notify/application"
 	notifydomain "github.com/rekanara/nara-clipper/be/internal/notify/domain"
 	notifyinfra "github.com/rekanara/nara-clipper/be/internal/notify/infrastructure"
@@ -47,6 +52,7 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 	"github.com/rekanara/nara-clipper/be/internal/rbac"
 	rbacdomain "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	recipedomain "github.com/rekanara/nara-clipper/be/internal/recipe/domain"
 	rolesapp "github.com/rekanara/nara-clipper/be/internal/roles/application"
 	rolesinfra "github.com/rekanara/nara-clipper/be/internal/roles/infrastructure"
 	roleshttp "github.com/rekanara/nara-clipper/be/internal/roles/interface/http"
@@ -115,6 +121,7 @@ type handlers struct {
 	sources       sourcehttp.Handler
 	ai            aihttp.Handler
 	setup         setuphttp.Handler
+	jobs          jobshttp.Handler
 }
 
 // Background is the work that runs beside the HTTP server.
@@ -122,6 +129,8 @@ type Background struct {
 	System  *sysapp.Service
 	Sweeper *sourceapp.Sweeper
 	Setup   *setupapp.Service
+	Jobs    *jobsapp.Service
+	Lock    func(ctx context.Context, key int64, fn func(ctx context.Context) error) (bool, error)
 }
 
 // Run blocks until ctx ends: daily maintenance and the storage sweeper.
@@ -129,6 +138,7 @@ func (b Background) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	wg.Go(func() { b.System.RunDaily(ctx) })
 	wg.Go(func() { b.Sweeper.Run(ctx, 15*time.Minute) })
+	wg.Go(func() { b.Jobs.Loop(ctx, 15*time.Second, b.Lock) })
 	wg.Wait()
 }
 
@@ -173,7 +183,38 @@ func wire(d Deps) (handlers, Background) {
 		st := sourceinfra.Storage{Store: d.Files}
 		sourceStore, sweepStore = st, st
 	}
-	sources := &sourceapp.Service{Repo: sourceinfra.Repository{DB: db}, Store: sourceStore, Audit: auditor,
+	var jobsStore jobsdomain.Storage
+	if d.Files != nil {
+		jobsStore = jobsinfra.Storage{Store: d.Files}
+	}
+	ai := &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor}
+	jobs := &jobsapp.Service{
+		Repo: jobsinfra.Repository{DB: db}, Tx: db, Store: jobsStore, Audit: auditor, Token: crypto.RandomToken,
+		Limits: func(ctx context.Context) jobsdomain.Limits {
+			v, _ := settings.Get(ctx)
+			return jobsdomain.Limits{RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
+				URLMaxSeconds: v.URLMaxDurationMin * 60, URLMaxBytes: v.URLMaxBytes, LLMMoments: v.Features.LLMMoments}
+		},
+		LLM: func(ctx context.Context) (*jobsdomain.LLM, error) {
+			p, key, ok, err := ai.Credentials(ctx)
+			if err != nil || !ok {
+				return nil, err
+			}
+			model := p.Models["moments"]
+			return &jobsdomain.LLM{Protocol: p.Protocol, BaseURL: p.BaseURL, APIKey: key, Model: httpxPtr(model)}, nil
+		},
+		ValidateRecipe: func(raw []byte) error {
+			fields, err := recipedomain.Validate(raw)
+			if err != nil {
+				return err
+			}
+			if len(fields) > 0 {
+				return fmt.Errorf("%s: %s", fields[0].Path, fields[0].Message)
+			}
+			return nil
+		},
+	}
+	sources := &sourceapp.Service{Repo: sourceinfra.Repository{DB: db}, Store: sourceStore, Audit: auditor, Tx: db, EnqueueDownload: jobs.EnqueueDownload,
 		Limits: func(ctx context.Context) sourcedomain.Limits {
 			v, _ := settings.Get(ctx)
 			return sourcedomain.Limits{UploadMaxBytes: v.UploadMaxBytes, SourceRetentionDays: v.SourceRetentionDays, URLDownload: v.Features.URLDownload}
@@ -236,9 +277,25 @@ func wire(d Deps) (handlers, Background) {
 		system: syshttp.Handler{Svc: system, Pool: d.Pool, Env: d.Cfg.Env, Integrations: syshttp.Integrations{
 			Storage: d.Files.Enabled(), Push: d.Push != nil, Payment: integrations.PaymentEnabled(), Mailer: d.Cfg.SMTPHost != "",
 			Google: google != nil,
-		}, StorageUsage: func(ctx context.Context) (any, error) { return sweeper.Usage(ctx, d.Cfg.StorageQuotaBytes) }},
+		}, StorageUsage: func(ctx context.Context) (any, error) { return sweeper.Usage(ctx, d.Cfg.StorageQuotaBytes) },
+			Queue: func(ctx context.Context) (syshttp.Queue, error) {
+				h, err := jobs.Health(ctx)
+				q := syshttp.Queue{Jobs: h.Jobs, OnlineWorkers: h.OnlineWorkers, Alarms: h.Alarms}
+				if h.OldestQueuedAt != nil {
+					q.OldestWaitSeconds = int64(time.Since(*h.OldestQueuedAt).Seconds())
+				}
+				return q, err
+			}},
 		sources: sourcehttp.Handler{Svc: sources},
-		ai:      aihttp.Handler{Svc: &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor}},
+		ai:      aihttp.Handler{Svc: ai},
 		setup:   setuphttp.Handler{Svc: setup},
-	}, Background{System: system, Sweeper: sweeper, Setup: setup}
+		jobs:    jobshttp.Handler{Svc: jobs},
+	}, Background{System: system, Sweeper: sweeper, Setup: setup, Jobs: jobs, Lock: db.TryLock}
+}
+
+func httpxPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Rekanara
+
+"""One job's work, run in its own process group so a cancel can kill it (and its FFmpeg) at once.
+
+`python -m naraclipper.worker.stage WORKDIR` reads WORKDIR/job.json ({kind, params}), takes inputs from
+WORKDIR/in, writes outputs to WORKDIR/out, and the outcome to WORKDIR/result.json:
+{"result": {...}} or {"error": {"code", "message", "retryable"}}. No network except yt-dlp's download.
+"""
+
+import json
+import shutil
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from naraclipper.core import cache
+from naraclipper.core.errors import Code, EngineError, Warning
+
+KINDS = [
+    "source.download",
+    "media.prepare",
+    "analysis.transcribe",
+    "analysis.vision",
+    "analysis.align",
+    "moments.suggest",
+    "render.final",
+]
+FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
+
+
+def _ws(warnings: list[Warning]) -> list[dict[str, Any]]:
+    return [w.to_json() for w in warnings]
+
+
+def download(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core.sources import YtDlp
+
+    d = YtDlp().fetch(p["url"], i.parent / "dl", int(p["max_duration_s"]), int(p["max_bytes"]))
+    shutil.move(d.path, o / "source")
+    size = (o / "source").stat().st_size
+    sha = cache.file_sha256(o / "source")
+    return {"sha256": sha, "size_bytes": size, "duration_ms": d.duration_ms, "filename": d.filename, "title": d.title}
+
+
+def prepare(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import analyze
+
+    opts = analyze.Options(chunk_ms=int(p.get("chunk_ms", 600_000)), overlap_ms=int(p.get("overlap_ms", 5_000)))
+    chunks, dur, ws = analyze.prepare(i / "source", o, opts)
+    spans = [list(c) for c in chunks]
+    return {"chunks": len(chunks), "spans": spans, "duration_ms": dur, "warnings": _ws(ws)}
+
+
+def transcribe(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import analyze
+
+    n = int(p["index"])
+    model = analyze.transcribe_chunk(i / f"audio-{n:03}.npy", o / f"segments-{n:03}.json", p.get("model"),
+                                     p.get("language"))  # fmt: skip
+    return {"model": model}
+
+
+def vision(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import analyze
+
+    ws = analyze.vision(i / "work.mp4", i / "media.json", o, float(p.get("scene_threshold", 10.0)))
+    return {"warnings": _ws(ws)}
+
+
+def align(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import analyze
+
+    model = p.get("model")
+    if not model:
+        from naraclipper.core.transcribe.adapters import default_model
+
+        model = default_model()[0]
+    segs = sorted(i.glob("segments-*.json"))
+    language, ws = analyze.align(i / "chunks.json", segs, o / "transcript.json", model)
+    return {"language": language, "warnings": _ws(ws)}
+
+
+def llm(spec: dict[str, Any] | None) -> Any:
+    if not spec:
+        return None  # offline heuristics (decision M3 A2)
+    from naraclipper.core.moments.llm import CLAUDE_MODEL, OLLAMA_URL, Claude, OpenAICompatible
+
+    if spec.get("protocol") == "openai":
+        return OpenAICompatible(spec["model"], spec.get("base_url") or OLLAMA_URL, spec.get("api_key"))
+    return Claude(spec.get("model") or CLAUDE_MODEL, spec.get("base_url"), api_key=spec.get("api_key"))
+
+
+def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import moments
+    from naraclipper.core.recipe.build import build
+
+    settings = moments.Settings(int(p.get("clips", 10)), int(p.get("min_ms", 30_000)), int(p.get("max_ms", 60_000)))
+    picked = moments.pick(i, settings, llm(p.get("llm")))
+    clips = []
+    for rank, m in enumerate(picked.moments, 1):
+        recipe, warns = build(
+            i,
+            [{"start_ms": m.start_ms, "end_ms": m.end_ms}],
+            p.get("aspect", "9:16"),
+            p.get("style", "karaoke-tebal"),
+            auto_frame=True,
+            title=m.title,
+            hashtags=m.hashtags,
+            language=m.language or p.get("language") or None,
+            moment_id=m.id,
+        )
+        clips.append(
+            {"rank": rank, "start_ms": m.start_ms, "end_ms": m.end_ms, "score": m.score, "title": m.title,
+             "reason": m.reason, "hashtags": m.hashtags, "method": m.method, "recipe": recipe,
+             "warnings": _ws(warns)}
+        )  # fmt: skip
+    return {"clips": clips, "warnings": _ws(picked.warnings)}
+
+
+def render(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core import media
+    from naraclipper.core.render import render as run
+
+    r = run(p["recipe"], i / "work.mp4", o / "clip.mp4", encoder=p.get("encoder"))
+    if r.video != o / "clip.mp4":
+        shutil.move(r.video, o / "clip.mp4")
+    if r.srt != o / "clip.srt":
+        shutil.move(r.srt, o / "clip.srt")
+    dur = media.probe(o / "clip.mp4").duration_ms
+    return {"duration_ms": dur, "size_bytes": (o / "clip.mp4").stat().st_size, "warnings": []}
+
+
+HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
+    "source.download": download,
+    "media.prepare": prepare,
+    "analysis.transcribe": transcribe,
+    "analysis.vision": vision,
+    "analysis.align": align,
+    "moments.suggest": suggest,
+    "render.final": render,
+}
+
+
+def run(workdir: Path) -> dict[str, Any]:
+    from naraclipper.core.recipe import RecipeInvalid
+
+    job = json.loads((workdir / "job.json").read_text())
+    i, o = workdir / "in", workdir / "out"
+    o.mkdir(parents=True, exist_ok=True)
+    try:
+        return {"result": HANDLERS[job["kind"]](i, o, job.get("params") or {})}
+    except EngineError as e:
+        retry = e.retryable and e.code not in FATAL
+        return {"error": {"code": str(e.code), "message": e.message, "retryable": retry}}
+    except RecipeInvalid as e:
+        return {"error": {"code": "RECIPE_INVALID", "message": str(e)[:500], "retryable": False}}
+    except Exception as e:  # noqa: BLE001 - every failure must reach the server as a job error
+        return {"error": {"code": "INTERNAL", "message": f"{type(e).__name__}: {e}"[:500], "retryable": True}}
+
+
+def main() -> None:
+    workdir = Path(sys.argv[1])
+    cache._limit_memory()  # noqa: SLF001 - same limits as the CLI's isolated stages
+    (workdir / "result.json").write_text(json.dumps(run(workdir), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

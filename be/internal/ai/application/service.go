@@ -54,3 +54,16 @@ func (s *Service) Put(ctx context.Context, in domain.Input) (domain.Provider, er
 	s.Audit.Record(ctx, "ai_provider.update", "ai_provider", kernel.TenantFrom(ctx), prev.Provider, saved.Provider)
 	return saved.Provider, nil
 }
+
+// Credentials is the provider with its decrypted key, for a worker running a
+// moments job (decision M5 A13). ok=false: no key saved, use heuristics.
+func (s *Service) Credentials(ctx context.Context) (domain.Provider, string, bool, error) {
+	v, err := s.Repo.Get(ctx)
+	if errors.Is(err, kernel.ErrNotFound) || (err == nil && v.KeyEnc == nil) {
+		return v.Provider, "", false, nil
+	} else if err != nil {
+		return v.Provider, "", false, err
+	}
+	key, err := s.Cipher.Decrypt(*v.KeyEnc)
+	return v.Provider, key, err == nil, err
+}

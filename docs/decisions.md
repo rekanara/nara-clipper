@@ -192,3 +192,39 @@ Unggahan langsung dari browser ke bucket S3 juga butuh aturan CORS (izinkan `PUT
 ## D32 · Go 1.26.12 dan x/net 0.64 (M4)
 
 govulncheck menemukan GO-2026-7049/7051/7052 di stdlib 1.26.11 dan `x/net` 0.61, yang terjangkau lewat kode boilerplate (`fcm`, `xport`). Direktif `go` dinaikkan ke 1.26.12 dan `x/net` ke 0.64.0.
+
+## D33 · Kontrak worker dan token (M5)
+
+- Worker memakai `/worker/v1/register|claim|jobs/:id/heartbeat|uploads|complete|fail` dengan header `Authorization: Worker <token>`. Token `ncw_<32 byte base64url>` hanya ditampilkan sekali dan disimpan sebagai hash sha256.
+- Tabel `worker` global (tanpa RLS). `tenant_id` NULL berarti worker bersama, yang hanya boleh dibuat super admin. Satu worker memegang paling banyak satu job (`worker.job_id`).
+- Engine yang terlalu tua ditolak dengan `WORKER_VERSION_UNSUPPORTED`, yang memakai kind baru `kernel.Outdated` dan dipetakan ke HTTP 426.
+- Lease 60 dtk, heartbeat 10 dtk, worker offline setelah 60 dtk tanpa kabar. Reaper berjalan tiap 15 dtk di bawah advisory lock, jadi aman dengan banyak instans API.
+- Retry: backoff `30s·2^(n-1)`, maksimal 3 percobaan. `E_MEDIA_UNSUPPORTED`, `E_TOO_SHORT`, `RECIPE_INVALID` dan `retryable:false` tidak diulang. `released` (SIGTERM) mengembalikan jatah percobaan.
+- Worker mengunduh dan mengunggah langsung ke storage lewat URL bertanda tangan (TTL 2 jam). `MINIO_PUBLIC_ENDPOINT` harus berisi skema dan host yang bisa dijangkau worker.
+
+## D34 · Klaim per workspace dengan RLS tetap aktif (M5)
+
+`ClaimJob` memakai `FOR UPDATE SKIP LOCKED` dengan urutan `priority + umur/10 menit`. Klaim mencoba setiap workspace yang boleh dilayani worker, masing-masing dalam tx tenant-nya sendiri, sehingga RLS tidak pernah dimatikan. Workspace dicoba berurutan menurut id. ponytail: untuk banyak workspace dengan worker bersama, ganti dengan urutan round-robin.
+
+## D35 · Job per tahap, artefak di S3 (M5)
+
+- Kind: `source.download`, `analysis.prepare`, `analysis.transcribe` (per chunk), `analysis.vision`, `analysis.align`, `moments.suggest`, `render.final`.
+- `dedup_key` dengan indeks unik parsial yang mengecualikan FAILED/CANCELED: tahap yang sudah selesai tidak pernah jalan dua kali, sedangkan tahap yang gagal bisa diulang.
+- Analisis dipakai ulang per `source + baris engine "0.1"`.
+- Artefak disimpan di `analysis/private/<tenant>/<analysis>/…` dan `renders/private/<tenant>/<run>/<clip>/clip.mp4|srt`.
+- Batas durasi video link diperiksa di job `source.download`, bukan sebelum enqueue. Durasi baru diketahui setelah yt-dlp membaca metadata, jadi ini menyimpang dari A8 semula.
+- Transkripsi masih memakai whisper lokal di worker. `TranscriberAdapter` jarak jauh menyusul.
+
+## D36 · Antrean adil per workspace (M5)
+
+`runsPerUser` (bawaan 2) dan `runsPerInstall` (bawaan 20) diatur di Settings. Batas "install" dihitung per workspace. Penerimaan diserialkan dengan xact lock. Run yang melebihi batas tetap `QUEUED` dan diterima oleh reaper.
+
+## D37 · Outbox minimal (M5)
+
+`outbox_event` ditulis dalam tx yang sama dengan perubahan status. Dispatcher untuk sementara hanya menandai baris dan menulis log. Webhook dan notifikasi menjadi konsumen di fase berikutnya.
+
+## D38 · Batal dan selesai terlambat (M5)
+
+- Job yang masih antre langsung menjadi CANCELED. Job yang sedang jalan mendapat `cancel_requested`, dan heartbeat mengembalikan `cancel: true`.
+- Run selesai menjadi CANCELED setelah tidak ada job aktif. `complete` yang datang terlambat ditolak dengan 409 `JOB_LEASE_LOST` dan hasilnya dibuang.
+- Analisis yang hanya dipakai run itu ikut dibatalkan. Akibatnya, run baru pada sumber yang sama dalam sekitar 10 dtk setelah pembatalan bisa gagal; cukup ulangi run-nya.

@@ -4,10 +4,12 @@
 import {
   BotIcon,
   KeyRoundIcon,
+  ListChecksIcon,
   LayoutDashboardIcon,
   MegaphoneIcon,
   ActivityIcon,
   ScrollTextIcon,
+  ServerIcon,
   SettingsIcon,
   ShieldIcon,
   UsersIcon,
@@ -75,6 +77,18 @@ const administration: Guarded[] = [
     url: "/admin/administration/ai-provider",
     icon: <BotIcon />,
     permission: ["aiProviders", "manage"],
+  },
+  {
+    title: "Workers",
+    url: "/admin/administration/workers",
+    icon: <ServerIcon />,
+    permission: ["workers", "manage"],
+  },
+  {
+    title: "Jobs",
+    url: "/admin/administration/jobs",
+    icon: <ListChecksIcon />,
+    permission: ["jobs", "view"],
   },
   {
     title: "Settings",

@@ -224,6 +224,19 @@ export const AppSettingsSchema = z.object({
     .min(1 << 20)
     .max(2 ** 40)
     .default(10 * 2 ** 30),
+  urlMaxDurationMin: z.number().int().min(1).max(1440).default(180),
+  urlMaxBytes: z
+    .number()
+    .int()
+    .min(1 << 20)
+    .max(100 * 2 ** 30)
+    .default(4 * 2 ** 30),
+  queue: z
+    .object({
+      runsPerUser: z.number().int().min(1).max(50).default(2),
+      runsPerInstall: z.number().int().min(1).max(1000).default(20),
+    })
+    .default({ runsPerUser: 2, runsPerInstall: 20 }),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
 

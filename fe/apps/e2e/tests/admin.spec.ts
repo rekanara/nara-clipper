@@ -21,6 +21,8 @@ const pages: [path: string, heading: string][] = [
   ["/admin/administration/webhooks", "Webhooks"],
   ["/admin/administration/api-keys", "API keys"],
   ["/admin/administration/ai-provider", "AI provider"],
+  ["/admin/administration/workers", "Workers"],
+  ["/admin/administration/jobs", "Jobs"],
   ["/admin/notifications", "Notifications"],
   ["/admin/account", "Account"],
 ]
@@ -114,6 +116,23 @@ test("create a user from the dialog", async ({ page }) => {
   await expect(
     page.getByRole("cell", { name: newEmail, exact: true })
   ).toBeVisible()
+
+  expect(problems).toEqual([])
+})
+
+test("add a worker; its token is shown once", async ({ page }) => {
+  const problems = watch(page)
+  await signIn(page)
+  await page.goto("/admin/administration/workers")
+
+  const name = `e2e-worker-${Date.now()}`
+  await page.getByRole("button", { name: "Add worker" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add worker" })
+  await dialog.getByLabel("Name").fill(name)
+  await dialog.getByRole("button", { name: "Create" }).click()
+  await expect(dialog.getByLabel("Copy this token now")).toHaveValue(/^ncw_/)
+  await dialog.getByRole("button", { name: "Done" }).click()
+  await expect(page.getByRole("cell", { name })).toBeVisible()
 
   expect(problems).toEqual([])
 })

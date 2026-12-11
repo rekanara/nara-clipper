@@ -38,6 +38,7 @@ class Claude:
     model: str = CLAUDE_MODEL
     base_url: str | None = None
     effort: str = "medium"
+    api_key: str | None = None  # None: the SDK's own lookup (ANTHROPIC_API_KEY, `ant` sign-in)
 
     @property
     def name(self) -> str:
@@ -50,7 +51,7 @@ class Claude:
         messages: list[BetaMessageParam] = [{"role": "user", "content": user}]
         config: BetaOutputConfigParam = {"effort": self.effort, "format": {"type": "json_schema", "schema": schema}}  # type: ignore[typeddict-item]
         try:
-            client = anthropic.Anthropic(base_url=self.base_url) if self.base_url else anthropic.Anthropic()
+            client = anthropic.Anthropic(base_url=self.base_url, api_key=self.api_key)
             # temperature is not accepted by current Claude models; repeat runs are kept identical by the stage cache.
             resp = client.beta.messages.create(
                 model=self.model,

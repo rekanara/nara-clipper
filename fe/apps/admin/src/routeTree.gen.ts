@@ -24,12 +24,14 @@ import { Route as AdminAdministrationAiProviderRouteImport } from './routes/admi
 import { Route as AdminAdministrationAnnouncementsRouteImport } from './routes/admin.administration.announcements'
 import { Route as AdminAdministrationApiKeysRouteImport } from './routes/admin.administration.api-keys'
 import { Route as AdminAdministrationAuditRouteImport } from './routes/admin.administration.audit'
+import { Route as AdminAdministrationJobsRouteImport } from './routes/admin.administration.jobs'
 import { Route as AdminAdministrationPermissionsRouteImport } from './routes/admin.administration.permissions'
 import { Route as AdminAdministrationRolesRouteImport } from './routes/admin.administration.roles'
 import { Route as AdminAdministrationSettingsRouteImport } from './routes/admin.administration.settings'
 import { Route as AdminAdministrationSystemRouteImport } from './routes/admin.administration.system'
 import { Route as AdminAdministrationUsersRouteImport } from './routes/admin.administration.users'
 import { Route as AdminAdministrationWebhooksRouteImport } from './routes/admin.administration.webhooks'
+import { Route as AdminAdministrationWorkersRouteImport } from './routes/admin.administration.workers'
 import { Route as AdminAdministrationRolesRoleIdRouteImport } from './routes/admin.administration.roles_.$roleId'
 import { Route as AdminAdministrationUsersUserIdRouteImport } from './routes/admin.administration.users_.$userId'
 
@@ -112,6 +114,11 @@ const AdminAdministrationAuditRoute =
     path: '/administration/audit',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminAdministrationJobsRoute = AdminAdministrationJobsRouteImport.update({
+  id: '/administration/jobs',
+  path: '/administration/jobs',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAdministrationPermissionsRoute =
   AdminAdministrationPermissionsRouteImport.update({
     id: '/administration/permissions',
@@ -148,6 +155,12 @@ const AdminAdministrationWebhooksRoute =
     path: '/administration/webhooks',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminAdministrationWorkersRoute =
+  AdminAdministrationWorkersRouteImport.update({
+    id: '/administration/workers',
+    path: '/administration/workers',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminAdministrationRolesRoleIdRoute =
   AdminAdministrationRolesRoleIdRouteImport.update({
     id: '/administration/roles_/$roleId',
@@ -177,12 +190,14 @@ export interface FileRoutesByFullPath {
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
+  '/admin/administration/jobs': typeof AdminAdministrationJobsRoute
   '/admin/administration/permissions': typeof AdminAdministrationPermissionsRoute
   '/admin/administration/roles': typeof AdminAdministrationRolesRoute
   '/admin/administration/settings': typeof AdminAdministrationSettingsRoute
   '/admin/administration/system': typeof AdminAdministrationSystemRoute
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
+  '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -202,12 +217,14 @@ export interface FileRoutesByTo {
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
+  '/admin/administration/jobs': typeof AdminAdministrationJobsRoute
   '/admin/administration/permissions': typeof AdminAdministrationPermissionsRoute
   '/admin/administration/roles': typeof AdminAdministrationRolesRoute
   '/admin/administration/settings': typeof AdminAdministrationSettingsRoute
   '/admin/administration/system': typeof AdminAdministrationSystemRoute
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
+  '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -228,12 +245,14 @@ export interface FileRoutesById {
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
   '/admin/administration/audit': typeof AdminAdministrationAuditRoute
+  '/admin/administration/jobs': typeof AdminAdministrationJobsRoute
   '/admin/administration/permissions': typeof AdminAdministrationPermissionsRoute
   '/admin/administration/roles': typeof AdminAdministrationRolesRoute
   '/admin/administration/settings': typeof AdminAdministrationSettingsRoute
   '/admin/administration/system': typeof AdminAdministrationSystemRoute
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
+  '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
   '/admin/administration/roles_/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users_/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -255,12 +274,14 @@ export interface FileRouteTypes {
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
+    | '/admin/administration/jobs'
     | '/admin/administration/permissions'
     | '/admin/administration/roles'
     | '/admin/administration/settings'
     | '/admin/administration/system'
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
+    | '/admin/administration/workers'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
   fileRoutesByTo: FileRoutesByTo
@@ -280,12 +301,14 @@ export interface FileRouteTypes {
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
+    | '/admin/administration/jobs'
     | '/admin/administration/permissions'
     | '/admin/administration/roles'
     | '/admin/administration/settings'
     | '/admin/administration/system'
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
+    | '/admin/administration/workers'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
   id:
@@ -305,12 +328,14 @@ export interface FileRouteTypes {
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
     | '/admin/administration/audit'
+    | '/admin/administration/jobs'
     | '/admin/administration/permissions'
     | '/admin/administration/roles'
     | '/admin/administration/settings'
     | '/admin/administration/system'
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
+    | '/admin/administration/workers'
     | '/admin/administration/roles_/$roleId'
     | '/admin/administration/users_/$userId'
   fileRoutesById: FileRoutesById
@@ -433,6 +458,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdministrationAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/administration/jobs': {
+      id: '/admin/administration/jobs'
+      path: '/administration/jobs'
+      fullPath: '/admin/administration/jobs'
+      preLoaderRoute: typeof AdminAdministrationJobsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/administration/permissions': {
       id: '/admin/administration/permissions'
       path: '/administration/permissions'
@@ -475,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdministrationWebhooksRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/administration/workers': {
+      id: '/admin/administration/workers'
+      path: '/administration/workers'
+      fullPath: '/admin/administration/workers'
+      preLoaderRoute: typeof AdminAdministrationWorkersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/administration/roles_/$roleId': {
       id: '/admin/administration/roles_/$roleId'
       path: '/administration/roles/$roleId'
@@ -500,12 +539,14 @@ interface AdminRouteChildren {
   AdminAdministrationAnnouncementsRoute: typeof AdminAdministrationAnnouncementsRoute
   AdminAdministrationApiKeysRoute: typeof AdminAdministrationApiKeysRoute
   AdminAdministrationAuditRoute: typeof AdminAdministrationAuditRoute
+  AdminAdministrationJobsRoute: typeof AdminAdministrationJobsRoute
   AdminAdministrationPermissionsRoute: typeof AdminAdministrationPermissionsRoute
   AdminAdministrationRolesRoute: typeof AdminAdministrationRolesRoute
   AdminAdministrationSettingsRoute: typeof AdminAdministrationSettingsRoute
   AdminAdministrationSystemRoute: typeof AdminAdministrationSystemRoute
   AdminAdministrationUsersRoute: typeof AdminAdministrationUsersRoute
   AdminAdministrationWebhooksRoute: typeof AdminAdministrationWebhooksRoute
+  AdminAdministrationWorkersRoute: typeof AdminAdministrationWorkersRoute
   AdminAdministrationRolesRoleIdRoute: typeof AdminAdministrationRolesRoleIdRoute
   AdminAdministrationUsersUserIdRoute: typeof AdminAdministrationUsersUserIdRoute
 }
@@ -518,12 +559,14 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAdministrationAnnouncementsRoute: AdminAdministrationAnnouncementsRoute,
   AdminAdministrationApiKeysRoute: AdminAdministrationApiKeysRoute,
   AdminAdministrationAuditRoute: AdminAdministrationAuditRoute,
+  AdminAdministrationJobsRoute: AdminAdministrationJobsRoute,
   AdminAdministrationPermissionsRoute: AdminAdministrationPermissionsRoute,
   AdminAdministrationRolesRoute: AdminAdministrationRolesRoute,
   AdminAdministrationSettingsRoute: AdminAdministrationSettingsRoute,
   AdminAdministrationSystemRoute: AdminAdministrationSystemRoute,
   AdminAdministrationUsersRoute: AdminAdministrationUsersRoute,
   AdminAdministrationWebhooksRoute: AdminAdministrationWebhooksRoute,
+  AdminAdministrationWorkersRoute: AdminAdministrationWorkersRoute,
   AdminAdministrationRolesRoleIdRoute: AdminAdministrationRolesRoleIdRoute,
   AdminAdministrationUsersUserIdRoute: AdminAdministrationUsersUserIdRoute,
 }

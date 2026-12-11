@@ -15,7 +15,10 @@ import (
 )
 
 // ClipperPermissions are what every regular Phase 1 user can do.
-var ClipperPermissions = []policy.Permission{{Resource: "sources", Action: "view"}, {Resource: "sources", Action: "create"}}
+var ClipperPermissions = []policy.Permission{
+	{Resource: "sources", Action: "view"}, {Resource: "sources", Action: "create"},
+	{Resource: "runs", Action: "view"}, {Resource: "runs", Action: "create"},
+}
 
 // SeedRoles syncs the permission catalog and the two system roles. Idempotent;
 // `api seed` and the setup wizard both run it.

@@ -47,10 +47,11 @@ def exit_code(code: Code) -> int:
 
 
 class EngineError(Exception):
-    def __init__(self, code: Code, message: str) -> None:
-        super().__init__(code, message)  # both args, so the error pickles across the stage process boundary
+    def __init__(self, code: Code, message: str, retryable: bool = True) -> None:
+        super().__init__(code, message, retryable)  # all args, so the error pickles across the stage process boundary
         self.code = code
         self.message = message
+        self.retryable = retryable  # False: the worker tells the server not to try again (PRD 6.2)
 
     def __str__(self) -> str:
         return f"{self.code}: {self.message}"

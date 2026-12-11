@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (c) 2026 Rekanara
+
+import json
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import pytest
+from conftest import MEDIA
+from test_transcribe import FakeAdapter
+
+from naraclipper.core import analyze
+from naraclipper.core.errors import Code, EngineError
+from naraclipper.core.sources import YtDlp
+from naraclipper.worker import stage
+from naraclipper.worker.client import Client
+from naraclipper.worker.loop import Worker
+
+# --- stage split parity -----------------------------------------------------------------------------
+
+
+def test_stages_match_analyze_run(tmp_path: Path, yunet: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The fixture is a test tone; pretend it is all speech so chunks and transcription really run.
+    monkeypatch.setattr(analyze, "speech_map", lambda audio, **kw: [(0, len(audio) * 1000 // 16_000)])
+    opts = analyze.Options(chunk_ms=2_000, overlap_ms=500)
+    whole = analyze.run(MEDIA / "scenes.mp4", tmp_path / "whole", opts, adapter=FakeAdapter()).out_dir
+
+    d = tmp_path / "stages"
+    chunks, _, _ = analyze.prepare(MEDIA / "scenes.mp4", d, opts)
+    assert len(chunks) > 1 and not (d / "audio.npy").exists()
+    segs = []
+    for n in range(len(chunks)):
+        segs.append(d / f"segments-{n:03}.json")
+        analyze.transcribe_chunk(d / f"audio-{n:03}.npy", segs[-1], None, None, FakeAdapter())
+    analyze.align(d / "chunks.json", segs, d / "transcript.json", "fake-1", "fake")
+    analyze.vision(d / "work.mp4", d / "media.json", d)
+    for name in ("media", "transcript", "signals", "scenes", "faces"):
+        assert json.loads((d / f"{name}.json").read_text()) == json.loads((whole / f"{name}.json").read_text()), name
+
+
+# --- yt-dlp adapter (no network) ---------------------------------------------------------------------
+
+
+def fake_ytdlp(meta: dict[str, Any], calls: list[list[str]]) -> Any:
+    def run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        if "--dump-single-json" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(meta), "")
+        out = Path(cmd[cmd.index("-o") + 1].replace("%(ext)s", "mp4"))
+        out.write_bytes(b"x" * 10)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    return run
+
+
+def test_ytdlp_checks_limits_before_download(tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+    yt = YtDlp(fake_ytdlp({"id": "abc", "title": "Kajian: bagian 1/2", "duration": 4000}, calls))
+    with pytest.raises(EngineError) as e:
+        yt.fetch("https://youtu.be/abc", tmp_path, max_duration_s=3600, max_bytes=100)
+    assert e.value.code == Code.DOWNLOAD_FAILED and not e.value.retryable
+    assert len(calls) == 1  # metadata only, nothing downloaded
+
+    big = YtDlp(fake_ytdlp({"id": "abc", "duration": 60, "filesize_approx": 10**9}, calls))
+    with pytest.raises(EngineError):
+        big.fetch("https://youtu.be/abc", tmp_path, 3600, 100)
+
+    calls.clear()
+    d = YtDlp(fake_ytdlp({"id": "abc", "title": "Kajian: bagian 1/2", "duration": 61.5}, calls)).fetch(
+        "https://youtu.be/abc", tmp_path, 3600, 100
+    )
+    assert d.duration_ms == 61_500 and d.filename == "Kajian_ bagian 1_2.mp4" and d.path.read_bytes() == b"x" * 10
+    assert all("--no-playlist" in c and "--ignore-config" in c for c in calls)
+
+
+# --- stage error mapping ------------------------------------------------------------------------------
+
+
+def _job(tmp_path: Path, kind: str, params: dict[str, Any] | None = None) -> Path:
+    (tmp_path / "in").mkdir(exist_ok=True)
+    (tmp_path / "job.json").write_text(json.dumps({"kind": kind, "params": params or {}}))
+    return tmp_path
+
+
+def test_stage_maps_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(code: Code, retryable: bool = True) -> Any:
+        def h(*_: Any) -> Any:
+            raise EngineError(code, "x", retryable)
+
+        return h
+
+    monkeypatch.setitem(stage.HANDLERS, "render.final", boom(Code.TOO_SHORT))
+    assert stage.run(_job(tmp_path, "render.final"))["error"] == {
+        "code": "E_TOO_SHORT", "message": "x", "retryable": False
+    }  # fmt: skip
+    monkeypatch.setitem(stage.HANDLERS, "render.final", boom(Code.RENDER_FAILED))
+    assert stage.run(tmp_path)["error"]["retryable"] is True
+    monkeypatch.setitem(stage.HANDLERS, "render.final", boom(Code.DOWNLOAD_FAILED, retryable=False))
+    assert stage.run(tmp_path)["error"]["retryable"] is False
+    assert stage.run(_job(tmp_path, "analysis.align", {"model": "tiny"}))["error"]["code"] == "INTERNAL"
+
+
+# --- worker loop against a fake server ---------------------------------------------------------------
+
+
+class FakeServer:
+    def __init__(self, jobs: list[dict[str, Any]], files: dict[str, bytes], cancel_after: int | None = None) -> None:
+        self.jobs, self.files, self.cancel_after = jobs, files, cancel_after
+        self.calls: list[tuple[str, Any]] = []
+        self.uploaded: dict[str, bytes] = {}
+        self.heartbeats = 0
+        srv = self
+
+        class H(BaseHTTPRequestHandler):
+            def _send(self, data: Any, status: int = 200) -> None:
+                body = json.dumps({"data": data, "status": {"code": status}}).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self) -> None:  # noqa: N802
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
+                path = self.path.removeprefix("/worker/v1")
+                srv.calls.append((path, body))
+                if path == "/register":
+                    return self._send({"worker_id": "w1", "heartbeat_s": 0.2, "lease_s": 60})
+                if path == "/claim":
+                    return self._send(srv.jobs.pop(0) if srv.jobs else None)
+                if path.endswith("/heartbeat"):
+                    srv.heartbeats += 1
+                    cancel = srv.cancel_after is not None and srv.heartbeats >= srv.cancel_after
+                    return self._send({"lease_until": "x", "cancel": cancel})
+                if path.endswith("/uploads"):
+                    return self._send({"urls": {f: f"{srv.url}/put/{f}" for f in body["files"]}})
+                return self._send(None)
+
+            def do_GET(self) -> None:  # noqa: N802
+                data = srv.files[self.path.removeprefix("/get/")]
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_PUT(self) -> None:  # noqa: N802
+                srv.uploaded[self.path.removeprefix("/put/")] = self.rfile.read(int(self.headers["Content-Length"]))
+                self._send(None)
+
+            def log_message(self, *_: Any) -> None:
+                pass
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def finished(self) -> list[tuple[str, Any]]:
+        return [(p, b) for p, b in self.calls if p.endswith(("/complete", "/fail"))]
+
+
+def run_one(srv: FakeServer, **kw: Any) -> Worker:
+    w = Worker(Client(srv.url, "ncw_test"), poll=(0.05, 0.05), **kw)
+    w.register()
+    w.work(srv.jobs.pop(0))
+    return w
+
+
+def test_happy_path_uploads_and_completes(tmp_path: Path) -> None:
+    files = {"chunks.json": json.dumps({"speech": [], "chunks": []}).encode()}
+    job = {"id": "j1", "kind": "analysis.align", "inputs": {"chunks.json": "/get/chunks.json"},
+           "params": {"model": "tiny"}}  # fmt: skip
+    srv = FakeServer([], files)
+    job["inputs"] = {"chunks.json": f"{srv.url}/get/chunks.json"}
+    srv.jobs.append(job)
+    run_one(srv)
+    [(path, body)] = srv.finished()
+    assert path == "/jobs/j1/complete"
+    assert body["result"]["warnings"][0]["code"] == "E_NO_SPEECH" and body["result"]["language"] is None
+    assert json.loads(srv.uploaded["transcript.json"])["segments"] == []
+    assert ("/jobs/j1/uploads", {"files": ["transcript.json"]}) in srv.calls
+
+
+@pytest.fixture
+def slow_stage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stage process sleeps instead of working, so only a kill ends it early."""
+    script = tmp_path / "python"
+    script.write_text("#!/bin/sh\nsleep 30\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(script))
+
+
+def test_cancel_via_heartbeat_kills_stage(slow_stage: None) -> None:
+    srv = FakeServer([{"id": "j2", "kind": "render.final", "inputs": {}, "params": {}}], {}, cancel_after=2)
+    t = time.monotonic()
+    run_one(srv)
+    assert time.monotonic() - t < 5
+    assert srv.finished() == [("/jobs/j2/fail", {"code": "CANCELED", "message": "canceled"})]
+
+
+def test_sigterm_releases_job_after_grace(slow_stage: None) -> None:
+    srv = FakeServer([{"id": "j3", "kind": "render.final", "inputs": {}, "params": {}}], {})
+    w = Worker(Client(srv.url, "ncw_test"), grace_s=0.5)
+    w.register()
+    threading.Timer(0.3, w.shutdown).start()
+    t = time.monotonic()
+    w.work(srv.jobs.pop(0))
+    assert time.monotonic() - t < 5
+    [(path, body)] = srv.finished()
+    assert path == "/jobs/j3/fail" and body["released"] is True
+    w.run()  # stopping: returns at once without claiming
+    assert not any(p == "/claim" for p, _ in srv.calls)

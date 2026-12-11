@@ -4,19 +4,20 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 
 ## Layout
 
-- `be/`: one Go module (`github.com/rekanara/nara-clipper/be`). `cmd/api` = server + `migrate` + `seed` subcommands; `cmd/gen` = policy to TS. Feature packages in `internal/<feature>` (`auth`, `account`, `users`, `roles`, `audit`, `settings`, `system`, `announcements`, `notify`, `files`, `integrations`, `rbac`, `recipe`, `source`, `ai`, `setup`), each split into `domain`, `application`, `infrastructure`, `interface/http` (rules in `be/ARCHITECTURE.md`). Shared: `internal/kernel` (errors, principal, tenant, ports), `internal/policy`, `internal/platform/{config,httpx,postgres,crypto,mail,storage,fcm,xport,docs}`. Composition root: `internal/server/wire.go`.
+- `be/`: one Go module (`github.com/rekanara/nara-clipper/be`). `cmd/api` = server + `migrate` + `seed` subcommands; `cmd/gen` = policy to TS. Feature packages in `internal/<feature>` (`auth`, `account`, `users`, `roles`, `audit`, `settings`, `system`, `announcements`, `notify`, `files`, `integrations`, `rbac`, `recipe`, `source`, `ai`, `setup`, `jobs`), each split into `domain`, `application`, `infrastructure`, `interface/http` (rules in `be/ARCHITECTURE.md`). Shared: `internal/kernel` (errors, principal, tenant, ports), `internal/policy`, `internal/platform/{config,httpx,postgres,crypto,mail,storage,fcm,xport,docs}`. Composition root: `internal/server/wire.go`.
 - `fe/`: pnpm workspace, no Turbo. `apps/admin` (package `admin`), `packages/ui` (`@app/ui`), `packages/contracts` (`@app/contracts`, consumed from `src`, no build).
 - `engine/`: Python 3.12 package `naraclipper` (uv). `schema/recipe/`: recipe JSON Schema; root `make schema` regenerates `engine/.../recipe/generated.py`, `be/internal/recipe/domain/generated.go`, `fe/packages/contracts/src/recipe.generated.ts`.
 - `docker-compose.yml` at root: infra only (postgres 5434, postgres_test 5436, redis 6380, mailpit 1025/8025, MinIO 9100/9101).
 
 ## Commands
 
-- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`. `uv run naraclipper analyze VIDEO --out DIR [--model tiny]`, `naraclipper recipe new DIR --start S --end S --out clip.json`, `naraclipper render clip.json --source DIR/work.mp4 --out clip.mp4` (+ `.srt`), `naraclipper moments DIR --out m.json`, `naraclipper auto VIDEO --out DIR [--llm claude|openai:MODEL@URL]` (no `--llm` = offline heuristics); caches: `NARACLIPPER_CACHE` (stages), `NARACLIPPER_MODELS` (models). `naraclipper doctor [--server URL] [--llm SPEC]` checks the machine.
+- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`. `uv run naraclipper analyze VIDEO --out DIR [--model tiny]`, `naraclipper recipe new DIR --start S --end S --out clip.json`, `naraclipper render clip.json --source DIR/work.mp4 --out clip.mp4` (+ `.srt`), `naraclipper moments DIR --out m.json`, `naraclipper auto VIDEO --out DIR [--llm claude|openai:MODEL@URL]` (no `--llm` = offline heuristics); caches: `NARACLIPPER_CACHE` (stages), `NARACLIPPER_MODELS` (models). `naraclipper doctor [--server URL] [--llm SPEC]` checks the machine. `naraclipper worker --server URL --token ncw_…` (or `NARACLIPPER_SERVER`/`NARACLIPPER_WORKER_TOKEN`) pulls jobs; images `engine/Dockerfile` (CPU) and `engine/Dockerfile.cuda`.
 - Repo (root): `make schema` / `make schema-check`, `scripts/spdx.py [--check]`, `scripts/check-licenses.py`, `scripts/build-fonts.sh` (rebuilds bundled OFL caption fonts).
 
 - BE (in `be/`): `make lint test`, `make test-e2e` (needs `postgres_test`), `make migrate`, `make seed`, `make gen`, `make dev` (air) / `make run`.
 - FE (in `fe/`): `pnpm lint && pnpm typecheck && pnpm test && pnpm build`; single app `pnpm --filter admin <script>`.
 - Browser e2e: `scripts/e2e.sh` (Playwright in `fe/apps/e2e`; builds the API, seeds `postgres_test`, runs the admin preview). First run: `pnpm --filter e2e exec playwright install chromium`.
+- Worker e2e: `DATABASE_URL=… MINIO_ENDPOINT=… [WORKER_IMAGE=img HOST_ADDR=ip] scripts/worker-e2e.sh [VIDEO]` (real API + engine worker, one run, ffprobes clip 1; `HOST_ADDR` runs the worker image on an isolated docker network).
 - Smoke: `scripts/smoke.sh` (`API_BASE_URL`, `SUPER_ADMIN_*`; the user must not need 2FA).
 
 ## Backend rules
@@ -33,6 +34,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 - Multi-step writes go through `kernel.Tx.Do`. Mutations call `kernel.Auditor.Record(ctx, action, entityType, id, before, after)` explicitly (secrets redacted). The caller is `kernel.PrincipalFrom(ctx)`.
 - Role permissions cache in Redis `role-permissions:<roleId>` 60s; call `rbac.Invalidate` on change. Redis optional (nil client = in-memory limiter, no cache).
 - Passwords: argon2id PHC, node-argon2 compatible (Nest hashes still verify). 2FA secrets AES-GCM keyed by `REFRESH_TOKEN_PEPPER`.
+- Worker queue (`internal/jobs`): worker API on `/worker/v1` (token auth, own rate limit, not under `/api/v1`); jobs are stages with `dedup_key`; `reconcile` advances an analysis; the reaper `Jobs.Loop` runs every 15 s under an advisory lock. Contract in `docs/plan/M5-worker-antrean.md` §6.1.
 - Tests: e2e in `internal/server/server_test.go` via `fiber.App.Test` against real Postgres; extend the TRUNCATE list when adding tables.
 
 ## Frontend rules

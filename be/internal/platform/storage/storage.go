@@ -29,6 +29,8 @@ var featureVisibility = map[string]string{
 	"announcements": "public", // shown to every user and in push notifications
 	"misc":          "private",
 	"sources":       "private", // uploaded and downloaded videos; signed URLs only
+	"analysis":      "private", // analysis stage artifacts written by workers
+	"renders":       "private", // rendered clips (MP4 + SRT) written by workers
 }
 
 type Config struct {

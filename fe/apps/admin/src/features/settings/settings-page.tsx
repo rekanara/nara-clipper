@@ -130,6 +130,12 @@ export function SettingsPage() {
       sourceRetentionDays: Number(form.get("sourceRetentionDays")),
       resultRetentionDays: Number(form.get("resultRetentionDays")),
       uploadMaxBytes: Math.round(Number(form.get("uploadMaxGb")) * 2 ** 30),
+      urlMaxDurationMin: Number(form.get("urlMaxDurationMin")),
+      urlMaxBytes: Math.round(Number(form.get("urlMaxGb")) * 2 ** 30),
+      queue: {
+        runsPerUser: Number(form.get("runsPerUser")),
+        runsPerInstall: Number(form.get("runsPerInstall")),
+      },
     })
   }
 
@@ -530,6 +536,67 @@ export function SettingsPage() {
                     step="any"
                     required
                     defaultValue={+(data.uploadMaxBytes / 2 ** 30).toFixed(3)}
+                  />
+                </Row>
+                <Row
+                  label="Link video duration"
+                  hint="Max minutes for YouTube/link downloads"
+                  htmlFor="urlMaxDurationMin"
+                >
+                  <Input
+                    id="urlMaxDurationMin"
+                    name="urlMaxDurationMin"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    required
+                    defaultValue={data.urlMaxDurationMin}
+                  />
+                </Row>
+                <Row
+                  label="Link download limit"
+                  hint="GB per downloaded video"
+                  htmlFor="urlMaxGb"
+                >
+                  <Input
+                    id="urlMaxGb"
+                    name="urlMaxGb"
+                    type="number"
+                    min={0.001}
+                    max={100}
+                    step="any"
+                    required
+                    defaultValue={+(data.urlMaxBytes / 2 ** 30).toFixed(3)}
+                  />
+                </Row>
+                <Row
+                  label="Runs per user"
+                  hint="Active clip runs one user may have at once"
+                  htmlFor="runsPerUser"
+                >
+                  <Input
+                    id="runsPerUser"
+                    name="runsPerUser"
+                    type="number"
+                    min={1}
+                    max={50}
+                    required
+                    defaultValue={data.queue.runsPerUser}
+                  />
+                </Row>
+                <Row
+                  label="Runs per workspace"
+                  hint="Active clip runs in the workspace at once"
+                  htmlFor="runsPerInstall"
+                >
+                  <Input
+                    id="runsPerInstall"
+                    name="runsPerInstall"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    required
+                    defaultValue={data.queue.runsPerInstall}
                   />
                 </Row>
               </>

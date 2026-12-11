@@ -144,6 +144,17 @@ def auto(args: argparse.Namespace) -> int:
     return ExitCode.WARNINGS if res.warnings or len(ready) < len(res.clips) else ExitCode.OK
 
 
+def worker(args: argparse.Namespace) -> int:
+    from naraclipper.worker.loop import main as run
+
+    token = args.token or os.environ.get("NARACLIPPER_WORKER_TOKEN")
+    server = args.server or os.environ.get("NARACLIPPER_SERVER")
+    if not token or not server:
+        print("error: --server and --token (or NARACLIPPER_SERVER / NARACLIPPER_WORKER_TOKEN) are required")
+        return 1
+    return run(server, token, args.kinds, args.health_addr, args.grace)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="naraclipper", description="Turn long videos into vertical clips.")
     parser.add_argument("--version", action="version", version=f"naraclipper {__version__}")
@@ -189,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--max", type=float, default=60, help="max clip seconds")
         p.add_argument("--llm", help="claude[:model[@url]] | openai:model[@url]; default: offline heuristics")
         p.add_argument("--prompt", type=Path, help="replace the built-in moment prompt")
+    wk = sub.add_parser("worker", help="pull jobs from a Nara Clipper server (outbound HTTPS only)")
+    wk.add_argument("--server", help="server URL (default: NARACLIPPER_SERVER)")
+    wk.add_argument("--token", help="worker token ncw_... (default: NARACLIPPER_WORKER_TOKEN)")
+    wk.add_argument("--kinds", nargs="+", help="only these job kinds (default: all)")
+    wk.add_argument("--health-addr", help="serve GET /health here, e.g. 127.0.0.1:8090")
+    wk.add_argument("--grace", type=float, default=120, help="seconds a running job may finish after SIGTERM")
     args = parser.parse_args(argv)
     if args.command == "doctor":
         return doctor(args)
@@ -202,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
         return moments(args)
     if args.command == "auto":
         return auto(args)
+    if args.command == "worker":
+        return worker(args)
     parser.print_help()
     return 1
 

@@ -38,6 +38,16 @@ type Handler struct {
 	Integrations Integrations
 	// StorageUsage reports stored source bytes against the quota.
 	StorageUsage func(ctx context.Context) (any, error)
+	// Queue reports worker queue health (M5); nil leaves it out.
+	Queue func(ctx context.Context) (Queue, error)
+}
+
+// Queue is the worker queue as /metrics and /system/status show it.
+type Queue struct {
+	Jobs              map[string]map[string]int64 `json:"jobs"` // kind -> status -> count
+	OldestWaitSeconds int64                       `json:"oldestWaitSeconds"`
+	OnlineWorkers     int64                       `json:"onlineWorkers"`
+	Alarms            []string                    `json:"alarms"`
 }
 
 func (h Handler) PublicRoutes(r fiber.Router) {
@@ -79,9 +89,17 @@ func (h Handler) Routes(g rbac.Guarded) {
 			}
 			usage = u
 		}
+		var queue any
+		if h.Queue != nil {
+			q, err := h.Queue(c.UserContext())
+			if err != nil {
+				return err
+			}
+			queue = q
+		}
 		return httpx.OK(c, fiber.Map{
 			"version": version, "environment": h.Env, "uptimeSeconds": int(time.Since(application.Started).Seconds()),
-			"checks": fiber.Map{"database": db, "redis": redis}, "integrations": h.Integrations, "storage": usage,
+			"checks": fiber.Map{"database": db, "redis": redis}, "integrations": h.Integrations, "storage": usage, "queue": queue,
 		})
 	})
 }
@@ -104,6 +122,18 @@ func (h Handler) metrics(c *fiber.Ctx) error {
 	gauge("db_pool_acquired_conns", "Database connections in use.", st.AcquiredConns())
 	gauge("db_pool_idle_conns", "Idle database connections.", st.IdleConns())
 	gauge("db_pool_total_conns", "Open database connections.", st.TotalConns())
+	if h.Queue != nil {
+		if q, err := h.Queue(c.UserContext()); err == nil {
+			gauge("nara_workers_online", "Workers seen in the last minute.", q.OnlineWorkers)
+			gauge("nara_queue_oldest_wait_seconds", "Age of the oldest queued job.", q.OldestWaitSeconds)
+			b.WriteString("# HELP nara_jobs Live jobs by kind and status.\n# TYPE nara_jobs gauge\n")
+			for kind, m := range q.Jobs {
+				for status, n := range m {
+					fmt.Fprintf(&b, "nara_jobs{kind=%q,status=%q} %d\n", kind, status, n)
+				}
+			}
+		}
+	}
 	c.Set(fiber.HeaderContentType, "text/plain; version=0.0.4; charset=utf-8")
 	return c.SendString(b.String())
 }

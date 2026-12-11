@@ -25,6 +25,9 @@ var Resources = []string{
 	"apiKeys",
 	"sources",
 	"aiProviders",
+	"runs",
+	"workers",
+	"jobs",
 }
 
 type Permission struct {
@@ -48,6 +51,11 @@ var Permissions = []Permission{
 	{"sources", "view"},
 	{"sources", "create"},
 	{"aiProviders", "manage"},
+	{"runs", "view"},
+	{"runs", "create"},
+	{"workers", "manage"},
+	{"jobs", "view"},
+	{"jobs", "manage"},
 }
 
 func IsKnown(resource, action string) bool {

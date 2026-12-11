@@ -54,6 +54,7 @@ var kindStatus = map[kernel.Kind]int{
 	kernel.Conflict:        409,
 	kernel.TooLarge:        413,
 	kernel.Unavailable:     503,
+	kernel.Outdated:        426,
 }
 
 // IsUnique reports a unique violation, optionally on a constraint containing `on`.

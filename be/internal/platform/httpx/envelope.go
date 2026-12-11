@@ -107,6 +107,19 @@ var messageInd = map[string]string{
 	"SETUP_TOKEN_INVALID":          "Token pemasangan salah; salin dari log server",
 	"GOOGLE_SIGN_IN_DISABLED":      "Masuk dengan Google belum dikonfigurasi",
 	"GOOGLE_UNAVAILABLE":           "Masuk dengan Google sedang tidak tersedia",
+	"WORKER_UNAUTHORIZED":          "Token worker tidak ada atau tidak valid",
+	"WORKER_VERSION_UNSUPPORTED":   "Versi mesin atau skema resep worker tidak didukung; perbarui worker",
+	"WORKER_BUSY":                  "Worker masih memegang tugas lain",
+	"JOB_LEASE_LOST":               "Sewa tugas sudah tidak dipegang worker ini",
+	"WORKER_NOT_FOUND":             "Worker tidak ditemukan",
+	"JOB_NOT_FOUND":                "Tugas tidak ditemukan",
+	"JOB_STATE":                    "Tugas tidak bisa diubah pada status ini",
+	"JOB_OUTPUT_INVALID":           "Hasil atau berkas keluaran tugas tidak valid",
+	"RUN_NOT_FOUND":                "Proses klip tidak ditemukan",
+	"RUN_SOURCE_UNAVAILABLE":       "Sumber sudah diarsipkan atau gagal",
+	"RUN_FINISHED":                 "Proses klip sudah selesai",
+	"IDEMPOTENCY_KEY_REQUIRED":     "Header Idempotency-Key (8-100 karakter) wajib diisi",
+	"SHARED_WORKER_FORBIDDEN":      "Hanya Super Admin yang bisa membuat worker bersama",
 }
 
 func statusName(code int) string {

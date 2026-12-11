@@ -48,5 +48,20 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  worker:
+    # One CPU worker (PRD 4.15). Create its token under Workers in the dashboard, then set WORKER_TOKEN.
+    # GPU: build engine/Dockerfile.cuda and run it with `--gpus all` on any machine that reaches the API.
+    build: engine
+    environment:
+      NARACLIPPER_SERVER: http://api:3000
+      NARACLIPPER_WORKER_TOKEN: ${WORKER_TOKEN:-}
+    volumes: ["worker_data:/data"]
+    stop_grace_period: 130s # the worker finishes or releases its job within 120 s of SIGTERM
+    restart: unless-stopped
+    profiles: ["worker"]
+    depends_on:
+      api: { condition: service_healthy }
+
 volumes:
   postgres_data:
+  worker_data:

@@ -38,6 +38,15 @@ type Settings struct {
 	SourceRetentionDays int      `json:"sourceRetentionDays" validate:"min=1,max=3650"`
 	ResultRetentionDays int      `json:"resultRetentionDays" validate:"min=1,max=3650"`
 	UploadMaxBytes      int64    `json:"uploadMaxBytes" validate:"min=1048576,max=1099511627776"`
+	URLMaxDurationMin   int      `json:"urlMaxDurationMin" validate:"min=1,max=1440"`
+	URLMaxBytes         int64    `json:"urlMaxBytes" validate:"min=1048576,max=107374182400"`
+	Queue               Queue    `json:"queue"`
+}
+
+// Queue is the fair-queue limits (PRD 6.5 "Antrean adil").
+type Queue struct {
+	RunsPerUser    int `json:"runsPerUser" validate:"min=1,max=50"`
+	RunsPerInstall int `json:"runsPerInstall" validate:"min=1,max=1000"`
 }
 
 // Features are the PRD 4.18 feature flags.
@@ -48,7 +57,8 @@ type Features struct {
 
 func Defaults() Settings {
 	return Settings{AppName: "Rekanara", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true,
-		Features: Features{URLDownload: true, LLMMoments: true}, SourceRetentionDays: 30, ResultRetentionDays: 90, UploadMaxBytes: 10 << 30}
+		Features: Features{URLDownload: true, LLMMoments: true}, SourceRetentionDays: 30, ResultRetentionDays: 90, UploadMaxBytes: 10 << 30,
+		URLMaxDurationMin: 180, URLMaxBytes: 4 << 30, Queue: Queue{RunsPerUser: 2, RunsPerInstall: 20}}
 }
 
 // Normalize trims strings and turns empty optionals into null.
