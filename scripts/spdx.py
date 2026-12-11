@@ -14,12 +14,12 @@ SPDX = "SPDX-License-Identifier: AGPL-3.0-only"
 COPYRIGHT = "Copyright (c) 2026 Rekanara"
 COMMENT = {".go": "//", ".ts": "//", ".tsx": "//", ".js": "//", ".mjs": "//", ".py": "#", ".sh": "#"}
 # Generated or vendored files carry their generator's header instead.
-SKIP_PARTS = ("docs/", "node_modules/", "/dist/", "postgres/store/", "routeTree.gen.ts", "generated.ts", "generated.go", "generated.py")
+SKIP_PARTS = ("node_modules/", "/dist/", "postgres/store/", "routeTree.gen.ts", "generated.ts", "generated.go", "generated.py")
 
 
 def files() -> list[Path]:
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], capture_output=True, text=True, check=True).stdout
-    return [Path(p) for p in out.splitlines() if Path(p).suffix in COMMENT and not any(s in p for s in SKIP_PARTS) and Path(p).exists()]
+    return [Path(p) for p in out.splitlines() if Path(p).suffix in COMMENT and not p.startswith("docs/") and not any(s in p for s in SKIP_PARTS) and Path(p).exists()]
 
 
 def add_header(path: Path) -> None:
