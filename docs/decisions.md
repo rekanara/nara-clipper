@@ -105,3 +105,22 @@ Overlay (`watermark`, `title`) dan `hook` di resep belum dirender di M2; brand k
 ## D20 · Daftar lisensi yang diizinkan: MIT-CMU, HPND (M2)
 
 Pillow berlisensi MIT-CMU (varian HPND, permisif). Keduanya ditambahkan ke `scripts/check-licenses.py`.
+
+## D21 · Adapter LLM untuk momen (M3)
+
+`LlmAdapter` punya dua implementasi:
+
+- `claude`: lewat SDK resmi `anthropic` (MIT). Default `claude-opus-5-5`, structured output `output_config.format` (json_schema), effort `medium`, dan server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`). Model Claude saat ini tidak menerima `temperature`, jadi aturan PRD "temperature 0 + seed" dipenuhi lewat cache tahap: masukan sama → hasil sama.
+- `openai`: OpenAI-compatible lewat urllib (Ollama/vLLM/LM Studio/Groq/OpenRouter/OpenAI), dengan `temperature: 0` dan `seed: 7`.
+
+Tanpa `--llm`/`NARACLIPPER_LLM`, pemilihan momen memakai heuristik offline. Ini padanan flag `llm_moments` untuk CLI. Model mengembalikan rentang sebagai nomor kalimat, bukan ms, supaya rentang selalu ada di transkrip.
+
+## D22 · Reframe Fase 1 (M3)
+
+- **Wajah yang disorot:** wajah terbesar per adegan. Landmark mulut belum disimpan di analisis M1, sehingga pembicara aktif menunggu diarization di Fase 2.
+- **Prioritas:** aturan "wajah tidak terpotong > 10%" menang atas batas kecepatan geser. Di keluaran 9:16 (crop ±32% lebar sumber), aturan ini aktif sebelum zona mati 12% untuk deteksi lemah terlewati.
+- **Layout:** satu per klip, dipilih dari adegan dominan. Layar + wajah besar memakai `full_blur`, mengikuti PRD 6.4, bukan `crop_follow` seperti tertulis di plan A8.
+
+## D23 · OpenCV hanya dimuat di proses render (M3)
+
+`core.render` mengimpor `cv2` di dalam fungsi, sehingga `cv2` hanya termuat di proses render yang terisolasi. Akibatnya `naraclipper auto` bisa memuat PyAV (VAD faster-whisper) di proses utama tanpa bentrok FFmpeg ganda di macOS (lanjutan D15).

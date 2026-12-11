@@ -8,14 +8,19 @@ Exit codes (PRD 6.5): 0 ok, 1 usage or environment problem, 2 ok with warnings, 
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from naraclipper import __version__
 from naraclipper.core.errors import EngineError, ExitCode, exit_code
+
+if TYPE_CHECKING:
+    from naraclipper.core.moments.llm import LlmAdapter
 
 MIN_FFMPEG = 6
 
@@ -91,6 +96,62 @@ def render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _llm(spec: str | None) -> "LlmAdapter | None":
+    from naraclipper.core.moments.llm import from_spec
+
+    spec = spec or os.environ.get("NARACLIPPER_LLM")
+    return from_spec(spec) if spec else None  # no LLM configured: offline heuristics (decision M3 A2)
+
+
+def moments(args: argparse.Namespace) -> int:
+    from naraclipper.core.moments import Settings, pick
+
+    res = pick(
+        args.analysis, Settings(args.clips, round(args.min * 1000), round(args.max * 1000), args.prompt), _llm(args.llm)
+    )
+    args.out.write_text(json.dumps(res.to_json(), ensure_ascii=False, indent=1) + "\n")
+    for i, m in enumerate(res.moments, 1):
+        print(f"{i:2}. {m.start_ms / 1000:8.1f}-{m.end_ms / 1000:8.1f}s  {m.score:5.1f}  [{m.method}] {m.title}")
+    for w in res.warnings:
+        print(f"warning {w.code}: {w.message}")
+    return ExitCode.WARNINGS if res.warnings else ExitCode.OK
+
+
+def auto(args: argparse.Namespace) -> int:
+    from naraclipper.core.auto import Options, run
+
+    opts = Options(
+        clips=args.clips,
+        min_ms=round(args.min * 1000),
+        max_ms=round(args.max * 1000),
+        aspect=args.aspect,
+        style=args.style,
+        language=args.language,
+        whisper_model=args.model,
+        llm=_llm(args.llm),
+        prompt=args.prompt,
+        encoder=args.encoder,
+    )
+    try:
+        res = run(args.source, args.out, opts)
+    except EngineError as e:
+        print(json.dumps({"ok": False, "code": e.code, "message": e.message}) if args.json else f"error: {e}")
+        return exit_code(e.code)
+    if args.json:
+        print(json.dumps(res.to_json(), ensure_ascii=False))
+    else:
+        for c in res.clips:
+            where = c.video if c.status == "READY" else f"{c.code}: {c.message}"
+            print(f"{c.rank:2}. {c.score:5.1f} {c.start_ms / 1000:8.1f}s {c.status:6} {c.title}  -> {where}")
+        for w in res.warnings:
+            print(f"warning {w.code}: {w.message}")
+        print(f"result: {args.out / 'result.json'}")
+    ready = [c for c in res.clips if c.status == "READY"]
+    if res.clips and not ready:
+        return 1
+    return ExitCode.WARNINGS if res.warnings or len(ready) < len(res.clips) else ExitCode.OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="naraclipper", description="Turn long videos into vertical clips.")
     parser.add_argument("--version", action="version", version=f"naraclipper {__version__}")
@@ -116,6 +177,24 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--out", type=Path, required=True)
     rd.add_argument("--aspect", help="which output of the recipe; default: the first")
     rd.add_argument("--encoder", help="force an encoder (libx264, h264_videotoolbox, ...)")
+    mo = sub.add_parser("moments", help="ranked moments from an analysis dir")
+    mo.add_argument("analysis", type=Path)
+    mo.add_argument("--out", type=Path, required=True)
+    au = sub.add_parser("auto", help="one command: video -> folder of clips")
+    au.add_argument("source", type=Path)
+    au.add_argument("--out", type=Path, required=True)
+    au.add_argument("--aspect", default="9:16", choices=["9:16", "1:1", "16:9"])
+    au.add_argument("--style", default="karaoke-tebal", help="karaoke-tebal | bersih | kotak")
+    au.add_argument("--language", help="force one language (ISO 639-1)")
+    au.add_argument("--model", help="whisper model")
+    au.add_argument("--encoder", help="force an encoder")
+    au.add_argument("--json", action="store_true")
+    for p in (mo, au):
+        p.add_argument("--clips", type=int, default=10)
+        p.add_argument("--min", type=float, default=30, help="min clip seconds")
+        p.add_argument("--max", type=float, default=60, help="max clip seconds")
+        p.add_argument("--llm", help="claude[:model[@url]] | openai:model[@url]; default: offline heuristics")
+        p.add_argument("--prompt", type=Path, help="replace the built-in moment prompt")
     args = parser.parse_args(argv)
     if args.command == "doctor":
         return doctor()
@@ -125,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         return recipe_new(args)
     if args.command == "render":
         return render(args)
+    if args.command == "moments":
+        return moments(args)
+    if args.command == "auto":
+        return auto(args)
     parser.print_help()
     return 1
 

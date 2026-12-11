@@ -11,7 +11,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 
 ## Commands
 
-- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`. `uv run naraclipper analyze VIDEO --out DIR [--model tiny]`, `naraclipper recipe new DIR --start S --end S --out clip.json`, `naraclipper render clip.json --source DIR/work.mp4 --out clip.mp4` (+ `.srt`); caches: `NARACLIPPER_CACHE` (stages), `NARACLIPPER_MODELS` (models).
+- Engine (in `engine/`): `uv sync`, `uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest`; single test `uv run pytest tests/test_recipe.py -k name`. `uv run naraclipper analyze VIDEO --out DIR [--model tiny]`, `naraclipper recipe new DIR --start S --end S --out clip.json`, `naraclipper render clip.json --source DIR/work.mp4 --out clip.mp4` (+ `.srt`), `naraclipper moments DIR --out m.json`, `naraclipper auto VIDEO --out DIR [--llm claude|openai:MODEL@URL]` (no `--llm` = offline heuristics); caches: `NARACLIPPER_CACHE` (stages), `NARACLIPPER_MODELS` (models).
 - Repo (root): `make schema` / `make schema-check`, `scripts/spdx.py [--check]`, `scripts/check-licenses.py`, `scripts/build-fonts.sh` (rebuilds bundled OFL caption fonts).
 
 - BE (in `be/`): `make lint test`, `make test-e2e` (needs `postgres_test`), `make migrate`, `make seed`, `make gen`, `make dev` (air) / `make run`.

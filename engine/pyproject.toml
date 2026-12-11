@@ -6,6 +6,7 @@ readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "anthropic>=2.20.0",
   "faster-whisper>=1.2.1",
   "huggingface-hub>=2.7.0",
   "jsonschema>=4.23",

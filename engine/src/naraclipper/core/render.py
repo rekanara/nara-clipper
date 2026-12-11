@@ -19,7 +19,6 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, cast
 
-import cv2
 import numpy as np
 import numpy.typing as npt
 
@@ -103,6 +102,8 @@ def crop_rect(sw: int, sh: int, ow: int, oh: int, cx: float, cy: float, zoom: fl
 
 
 def _warp(src: Frame, x: float, y: float, w: float, ow: int, oh: int) -> Frame:
+    import cv2  # only in the isolated render process (OpenCV and PyAV clash in one process on macOS)
+
     s = ow / w
     m = np.array([[s, 0, -x * s], [0, s, -y * s]], dtype=np.float64)
     return cast(Frame, cv2.warpAffine(src, m, (ow, oh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
@@ -124,6 +125,8 @@ def _region(src: Frame, r: dict[str, float] | None) -> Frame:
 
 
 def compose(src: Frame, span: dict[str, Any] | None, cam: tuple[float, float, float], ow: int, oh: int) -> Frame:
+    import cv2  # only in the isolated render process (OpenCV and PyAV clash in one process on macOS)
+
     kind = span["type"] if span else "crop_follow"
     sh, sw = src.shape[:2]
     if kind == "full_blur":

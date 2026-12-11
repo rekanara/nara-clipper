@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rekanara.id/nara-clipper/schema/moments/v1.schema.json",
+  "title": "Moments",
+  "description": "Output of the `moments` stage (naraclipper moments). Engine artifact, not a server contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["moments", "warnings"],
+  "properties": {
+    "moments": {
+      "type": "array",
+      "description": "Ranked best first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "start_ms", "end_ms", "score", "reason", "quote", "title", "hashtags", "language", "method", "model"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^mom_" },
+          "start_ms": { "type": "integer", "minimum": 0 },
+          "end_ms": { "type": "integer", "minimum": 1 },
+          "score": { "type": "number", "minimum": 0, "maximum": 100 },
+          "reason": { "type": "string" },
+          "quote": { "type": "string" },
+          "title": { "type": "string" },
+          "hashtags": { "type": "array", "items": { "type": "string" } },
+          "language": { "type": "string", "description": "Dominant language of the range; empty when there is no speech" },
+          "method": { "enum": ["llm", "heuristic"] },
+          "model": { "type": ["string", "null"], "description": "LLM adapter name when method is llm" }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": { "code": { "type": "string" }, "message": { "type": "string" } }
+      }
+    }
+  }
+}
