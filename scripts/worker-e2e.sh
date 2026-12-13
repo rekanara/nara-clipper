@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Rekanara
 
-# M5 acceptance: a real worker finishes a clip run against a real server.
+# M5–M7 acceptance (PRD 8.3 E2E Fase 1): a real worker finishes clip runs against a real server,
+# survives being killed mid-job, and the offline CLI produces clips. See scripts/worker_e2e.py.
 # Builds and seeds the API on the test database, starts it with MinIO, then
 # runs scripts/worker_e2e.py. Needs postgres_test and MinIO running.
 #   scripts/worker-e2e.sh [VIDEO]                      worker as a local process

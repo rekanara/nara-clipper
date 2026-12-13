@@ -182,6 +182,11 @@ const OrphanAge = 24 * time.Hour
 // Prefix is where a workspace's source objects live.
 func Prefix(tenant string) string { return "sources/private/" + tenant + "/" }
 
+// ArtifactPrefixes hold worker outputs (jobs module) for one workspace.
+func ArtifactPrefixes(tenant string) []string {
+	return []string{"analysis/private/" + tenant + "/", "renders/private/" + tenant + "/"}
+}
+
 type Pending struct {
 	Key, UploadID string
 	Started       time.Time
@@ -201,6 +206,9 @@ type SweepRepository interface {
 	Archive(ctx context.Context, id string) error
 	// KeyInUse: a source row or an OPEN upload session references key.
 	KeyInUse(ctx context.Context, key string) (bool, error)
+	// ArtifactKnown: the analysis or run an analysis/ or renders/ key belongs
+	// to still exists (and a bundle ZIP is the run's current one).
+	ArtifactKnown(ctx context.Context, key string) (bool, error)
 	UsedBytes(ctx context.Context) (int64, error)
 }
 

@@ -7,12 +7,16 @@ Signs in, creates a worker token, uploads VIDEO through the resumable upload
 API, starts a run, launches the worker (local process or a container on its own
 network), waits for the run to finish and checks a rendered clip. Then asks for
 the ZIP (built by the worker) and checks its files, and reruns with another
-aspect and another duration, checking that the analysis is not redone.
+aspect and another duration, checking that the analysis is not redone. Then
+kills the worker (SIGKILL) while it holds a render job, starts it again and
+checks the run still finishes (PRD 8.2). Last, runs `naraclipper auto` offline
+on the same video with the models the worker already downloaded.
 
 Usage: python scripts/worker_e2e.py API_URL VIDEO [--docker IMAGE --host-addr IP]
 """
 
 import argparse
+import atexit
 import hashlib
 import io
 import json
@@ -74,20 +78,34 @@ def main() -> int:
     print(f"run {run['id']} {run['status']}", flush=True)
 
     cache = tempfile.mkdtemp(prefix="nc-e2e-")
+    model = os.environ.get("NARACLIPPER_WHISPER_MODEL", "tiny")
+    net = f"nc-e2e-{uuid.uuid4().hex[:6]}"
+    data_vol = net  # docker: models + HF cache shared by both worker runs and the offline CLI
     if a.docker:
-        net = f"nc-e2e-{uuid.uuid4().hex[:6]}"
         subprocess.run(["docker", "network", "create", net], check=True, capture_output=True)
+        atexit.register(lambda: [subprocess.run(["docker", k, "rm", net], capture_output=True) for k in ("network", "volume")])
         server = f"http://{a.host_addr}:{root.rsplit(':', 1)[1]}"
-        cmd = ["docker", "run", "--rm", "--name", net, "--network", net, "-e", f"NARACLIPPER_SERVER={server}",
-               "-e", f"NARACLIPPER_WORKER_TOKEN={worker_token}", "-e", "NARACLIPPER_WHISPER_MODEL=" + os.environ.get("NARACLIPPER_WHISPER_MODEL", "tiny"),
-               a.docker]  # fmt: skip
         print(f"worker: container on network {net}, no published ports, server {server}", flush=True)
-    else:
-        net = ""
-        env = {**os.environ, "NARACLIPPER_WORKER_TOKEN": worker_token, "NARACLIPPER_CACHE": cache}
-        env.setdefault("NARACLIPPER_WHISPER_MODEL", "tiny")
+
+    def start(n: int) -> subprocess.Popen[bytes]:
+        if a.docker:
+            cmd = ["docker", "run", "--rm", "--name", f"{net}-{n}", "--network", net, "-v", f"{data_vol}:/data",
+                   "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+                   "-e", f"NARACLIPPER_SERVER={server}", "-e", f"NARACLIPPER_WORKER_TOKEN={worker_token}",
+                   "-e", f"NARACLIPPER_WHISPER_MODEL={model}", a.docker]  # fmt: skip
+            return subprocess.Popen(cmd)  # noqa: S603
+        env = {**os.environ, "NARACLIPPER_WORKER_TOKEN": worker_token, "NARACLIPPER_CACHE": cache, "NARACLIPPER_WHISPER_MODEL": model}
         cmd = ["uv", "run", "--project", "engine", "naraclipper", "worker", "--server", root]
-    proc = subprocess.Popen(cmd, env=None if a.docker else env)  # noqa: S603
+        return subprocess.Popen(cmd, env=env, start_new_session=True)  # noqa: S603 - own group: kill uv and its child
+
+    def kill(p: subprocess.Popen[bytes], n: int) -> None:
+        if a.docker:
+            subprocess.run(["docker", "kill", f"{net}-{n}"], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.wait(timeout=60)
+
+    workers = [start(0)]
 
     terminal = ("DONE", "DONE_WITH_WARNINGS", "FAILED", "CANCELED")
 
@@ -101,8 +119,8 @@ def main() -> int:
                 print(f"  {seen} {v['progress']:.2f}", flush=True)
             if done(v):
                 return v
-            if proc.poll() is not None:
-                sys.exit(f"worker exited with {proc.returncode}")
+            if workers[-1].poll() is not None:
+                sys.exit(f"worker exited with {workers[-1].returncode}")
             time.sleep(2)
         sys.exit(f"timeout waiting for run {run_id}")
 
@@ -162,14 +180,58 @@ def main() -> int:
         after = analysis_jobs()
         print(f"analysis jobs before/after reruns: {before}/{after}")
         ok &= after == before
-    finally:
-        if a.docker:
-            subprocess.run(["docker", "stop", "-t", "130", net], capture_output=True)
-            subprocess.run(["docker", "network", "rm", net], capture_output=True)
+
+        # Worker dies mid-render, comes back: the lease expires, the job is requeued and the run still finishes.
+        r3 = data(api.post(f"/runs/{run['id']}/rerun", json={"aspect": "16:9"}, headers={"Idempotency-Key": uuid.uuid4().hex}))
+        deadline = time.time() + a.timeout
+        while time.time() < deadline:
+            held = api.get("/jobs", params={"runId": r3["id"], "kind": "render.final", "status": "RUNNING"}).json()["data"]
+            held = held or api.get("/jobs", params={"runId": r3["id"], "kind": "render.final", "status": "CLAIMED"}).json()["data"]
+            if held:
+                break
+            time.sleep(0.1)
         else:
-            proc.send_signal(signal.SIGTERM)
-        proc.wait(timeout=180)
-    print(f"worker exit {proc.returncode}; {'PASS' if ok else 'FAIL'}")
+            sys.exit("render job never started")
+        kill(workers[-1], len(workers) - 1)
+        print(f"killed worker holding {held[0]['id']} ({held[0]['status']}); restarting", flush=True)
+        workers.append(start(len(workers)))
+        finished(r3["id"])
+        jobs = api.get("/jobs", params={"runId": r3["id"], "kind": "render.final"}).json()["data"]
+        job = next(j for j in jobs if j["id"] == held[0]["id"])
+        print(f"  killed job: {job['status']} after {job['attempts']} attempts", flush=True)
+        ok &= job["status"] == "SUCCEEDED" and job["attempts"] >= 2
+    finally:
+        last = workers[-1]
+        if a.docker:
+            subprocess.run(["docker", "stop", "-t", "130", f"{net}-{len(workers) - 1}"], capture_output=True)
+        else:
+            os.killpg(last.pid, signal.SIGTERM)
+        last.wait(timeout=180)
+    print(f"worker exit {last.returncode}")
+
+    # Offline CLI (PRD 8.3): same video, models from the worker's cache, no network.
+    out = Path(tempfile.mkdtemp(prefix="nc-cli-"))
+    args = ["auto", "--clips", "2", "--min", "5", "--max", "20", "--model", model, "--json"]
+    if a.docker:
+        out.chmod(0o777)
+        cmd = ["docker", "run", "--rm", "--network", "none", "-e", "HF_HUB_OFFLINE=1", "-e", "NARACLIPPER_CACHE=/out/cache",
+               "-v", f"{data_vol}:/data", "-v", f"{a.video.resolve()}:/in/{a.video.name}:ro", "-v", f"{out}:/out",
+               "--entrypoint", "naraclipper", a.docker, *args, f"/in/{a.video.name}", "--out", "/out/clips"]  # fmt: skip
+        env = None
+    else:
+        cmd = ["uv", "run", "--project", "engine", "naraclipper", *args, str(a.video), "--out", str(out / "clips")]
+        env = {**os.environ, "HF_HUB_OFFLINE": "1", "NARACLIPPER_CACHE": str(out / "cache")}
+    cli = subprocess.run(cmd, env=env, capture_output=True, text=True)  # noqa: S603
+    try:
+        res = json.loads(cli.stdout.strip().splitlines()[-1])
+        ready = [c for c in res.get("clips", []) if c.get("status") == "READY"]
+    except (IndexError, json.JSONDecodeError):
+        ready = []
+    print(f"cli offline: exit {cli.returncode}, {len(ready)} ready clips", flush=True)
+    if not ready:
+        print(cli.stdout[-2000:], cli.stderr[-2000:], sep="\n")
+    ok &= bool(ready)
+    print("PASS" if ok else "FAIL")
     return 0 if ok else 1
 
 

@@ -1,0 +1,108 @@
+name: Release
+# Tag vX.Y.Z: build server/web/worker (CPU multi-arch, CUDA amd64), scan, SBOM, push to GHCR,
+# sign with cosign (keyless), publish the GitHub Release from CHANGELOG.md.
+# Manual run defaults to a dry run: build + scan + SBOM only, nothing pushed or signed.
+on:
+  push: { tags: ["v*.*.*"] }
+  workflow_dispatch:
+    inputs:
+      dry_run: { description: "Build and scan only", type: boolean, default: true }
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+env:
+  REGISTRY: ghcr.io/rekanara
+  PUBLISH: ${{ github.event_name == 'push' || !inputs.dry_run }}
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: nara-clipper-server, context: be, file: be/Dockerfile, platforms: "linux/amd64,linux/arm64", suffix: "", float: latest }
+          - { image: nara-clipper-web, context: fe, file: fe/apps/admin/Dockerfile, platforms: "linux/amd64,linux/arm64", suffix: "", float: latest }
+          - { image: nara-clipper-worker, context: engine, file: engine/Dockerfile, platforms: "linux/amd64,linux/arm64", suffix: "", float: latest }
+          - { image: nara-clipper-worker, context: engine, file: engine/Dockerfile.cuda, platforms: "linux/amd64", suffix: "-cuda", float: cuda }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version and tags
+        id: v
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.$GITHUB_RUN_NUMBER"; fi
+          ref="$REGISTRY/${{ matrix.image }}"
+          tags="$ref:$v${{ matrix.suffix }}"
+          # Floating tag (latest / cuda) only for stable releases.
+          case "$v" in *-*) ;; *) tags="$tags,$ref:${{ matrix.float }}" ;; esac
+          { echo "version=$v"; echo "ref=$ref:$v${{ matrix.suffix }}"; echo "tags=$tags"; } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      # Scan an amd64 build before anything is pushed.
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          pull: true
+          load: true
+          tags: ${{ steps.v.outputs.ref }}
+          cache-from: type=gha,scope=${{ matrix.image }}${{ matrix.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}${{ matrix.suffix }}
+      - name: Trivy
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --quiet
+          --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "${{ steps.v.outputs.ref }}"
+      - uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.v.outputs.ref }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.image }}${{ matrix.suffix }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/upload-artifact@v4
+        with: { name: "sbom-${{ matrix.image }}${{ matrix.suffix }}", path: "sbom-*.spdx.json" }
+      - if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - if: env.PUBLISH == 'true'
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: ${{ matrix.platforms }}
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          push: true
+          tags: ${{ steps.v.outputs.tags }}
+          cache-from: type=gha,scope=${{ matrix.image }}${{ matrix.suffix }}
+      - if: env.PUBLISH == 'true'
+        uses: sigstore/cosign-installer@v3
+      - name: Sign image and attach SBOM attestation
+        if: env.PUBLISH == 'true'
+        env: { IMAGE: "${{ env.REGISTRY }}/${{ matrix.image }}@${{ steps.push.outputs.digest }}" }
+        run: |
+          cosign sign --yes "$IMAGE"
+          cosign attest --yes --type spdxjson --predicate "sbom-${{ matrix.image }}${{ matrix.suffix }}.spdx.json" "$IMAGE"
+
+  release:
+    needs: images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "sbom-*", merge-multiple: true, path: sbom }
+      - name: Notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## \[/{p = index($0, "## [" v "]") == 1; next} p' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $v"; exit 1; }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --title "Nara Clipper $GITHUB_REF_NAME" --notes-file notes.md $pre sbom/*.spdx.json

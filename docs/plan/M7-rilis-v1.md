@@ -1,6 +1,6 @@
 # M7: Rilis v1.0
 
-Status: **asumsi menunggu konfirmasi** · Branch: `dev-zidanfath`
+Status: **asumsi dikonfirmasi 2026-12-13 (semua sesuai rekomendasi)** · Branch: `dev-zidanfath`
 
 ## 1. Tujuan & rujukan PRD
 
@@ -199,8 +199,59 @@ Skema resep tidak berubah. Kemungkinan tidak ada migrasi DB; bila penyapu yatim 
 
 ## 8. Konfirmasi
 
-_Menunggu._
+Dikonfirmasi 2026-12-13 lewat picker:
+- A1: Starlight, docs EN, beranda ID+EN, Pages nonaktif sampai repo publik.
+- A4: CLI `backup`/`restore --confirm` + backup otomatis sebelum migrate (simpan 5), jadwal via cron.
+- A5: URL worker 60 menit + terbit ulang lewat heartbeat; SSRF guard; hardening container worker.
+- A2, A3, A6–A10: sesuai rekomendasi. Tag `v1.0.0` dan merge ke `main` menunggu izin eksplisit.
 
 ## 9. Catatan eksekusi
 
-_Belum dimulai._
+Dikerjakan 2026-12-13 di `dev-zidanfath`. Tag `v1.0.0` dan merge ke `main` belum dibuat (menunggu izin).
+
+- **Backup/restore (D44):**
+  - `api backup|restore` dan backup otomatis sebelum `migrate`.
+  - Image server pindah ke Alpine + klien pg17, dengan `apk upgrade` dan cross-compile untuk arm64.
+  - Bukti: `TestBackupRestore` (Go, PG16), lalu `scripts/backup-restore-test.sh` dengan image sungguhan: PASS, restore ditolak tanpa `--confirm`.
+- **Keamanan:** detail di `docs/security-review-v1.md`.
+  - Diperbaiki:
+    - HIGH: X-Forwarded-For yang bisa dipalsukan;
+    - MEDIUM: batas percobaan TOTP (ada test);
+    - MEDIUM: CSP untuk origin storage (dirender dari `STORAGE_ORIGIN`);
+    - URL worker 60 menit (D45).
+  - SSRF sudah tertutup sejak M4. Temuan LOW dicatat sebagai diterima atau ditunda.
+- **Penyapu artefak yatim (D46):** `TestSweeper` diperluas.
+- **Versi (D47):** `VERSION` 1.0.0, `make version-check`, `EngineLine` naik ke 1.0. Analisis dari engine 0.1 tidak dipakai ulang.
+- **CI:**
+  - job `security`: govulncheck, pnpm audit, pip-audit, Trivy fs;
+  - job `images`: build 3 image, Trivy, backup-restore test;
+  - job `e2e-worker` dan `site`.
+- **Rilis:** `release.yml` (multi-arch, SBOM, cosign, Trivy, GitHub Release dari CHANGELOG, dry-run bawaan), `pages.yml` (manual saja), Dependabot.
+- **Compose produksi:**
+  - image GHCR, MinIO dengan profil `storage` + init bucket, service `backup`;
+  - worker diperketat: read-only, `cap_drop`, non-root;
+  - web pakai nginx-unprivileged (8080);
+  - `.env.example` di root.
+- **Situs:** `fe/apps/site` dengan Starlight (D48), 13 halaman, termasuk referensi skema resep.
+
+Verifikasi:
+- **Go:** lint, govulncheck bersih, semua test `-race` (PG16 + MinIO).
+- **Engine:** ruff, mypy, pytest 133.
+- **FE:** lint, typecheck, test (contracts 15, admin 22), build, build situs.
+- **Playwright:** 5/5.
+- **Repo:** spdx, lisensi, version-check, actionlint.
+- **Pemindaian image:** Trivy server/web/worker tanpa HIGH/CRITICAL yang bisa diperbaiki.
+- **Worker e2e nyata (image CPU 1.0.0, diperketat):**
+  - ZIP;
+  - rerun 1:1 dan 15–30 dtk tanpa analisis ulang (3/3);
+  - worker dibunuh lalu dinyalakan lagi, job SUCCEEDED pada percobaan ke-2;
+  - CLI offline menghasilkan 1 klip;
+  - hasil: PASS.
+
+Batasan yang diketahui:
+- Fixture e2e 6 detik tanpa ucapan. Repo tidak memuat video Indonesia berlisensi bebas. Akibatnya:
+  - kill terjadi saat job CLAIMED, belum benar-benar di tengah render;
+  - skenario 90 menit + 10 klip + worker GPU terpisah masih harus dijalankan manual sebelum tag.
+- Worker yang di-restart menunggu sewa lamanya habis (`WORKER_BUSY`, ±100 dtk) sebelum bisa klaim lagi. Hasilnya tetap benar. Pelepasan job saat register ulang ditunda karena terbentur RLS untuk worker bersama.
+- Push ke GHCR, cosign, dan attestation baru terbukti pada tag pertama. Build multi-arch dan CUDA belum dijalankan lokal.
+

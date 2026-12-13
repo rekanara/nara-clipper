@@ -21,10 +21,8 @@ jobs:
         # Service containers can't pass `server /data`, so run it directly.
         run: |
           docker run -d --name minio -p 9100:9000 -e MINIO_ROOT_USER=minio -e MINIO_ROOT_PASSWORD=minio12345 pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
-          for i in $(seq 30); do curl -sf localhost:9100/minio/health/live && exit 0; sleep 1; done; exit 1
+          for _ in $(seq 30); do curl -sf localhost:9100/minio/health/live && exit 0; sleep 1; done; exit 1
       - run: make lint
-      # Fails only on vulnerabilities our code actually calls.
-      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: make test-e2e
         env: { TEST_MINIO_ENDPOINT: "localhost:9100" }
       - run: make build
@@ -39,7 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --prod
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
   engine:
@@ -55,8 +52,6 @@ jobs:
       - run: uv run ruff check && uv run ruff format --check
       - run: uv run mypy
       - run: uv run pytest
-      - name: Build CPU worker image (no push)
-        run: docker build -t naraclipper-worker:ci .
 
   repo:
     # Recipe bindings in sync with schema/recipe, SPDX headers, dependency licenses.
@@ -103,3 +98,92 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-traces, path: fe/apps/e2e/test-results, retention-days: 7 }
+
+  security:
+    # Dependency and Dockerfile scans; HIGH/CRITICAL with a fix available fail the build.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: fe/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
+      # Fails only on vulnerabilities our code actually calls.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        working-directory: be
+      - run: pnpm audit --prod --audit-level high
+        working-directory: fe
+      - name: pip-audit (engine)
+        working-directory: engine
+        run: |
+          uv export --locked --no-hashes --no-dev --no-emit-project --format requirements-txt -q > "$RUNNER_TEMP/req.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip
+      - name: Trivy (lockfiles + Dockerfiles)
+        # The binary, not trivy-action: pinned image, no third-party action tags in the path.
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --quiet
+          --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
+
+  images:
+    # Release images build and scan clean; the server image passes backup/restore (PRD ops).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build --pull -t nara-clipper-server:local be
+          docker build --pull -t nara-clipper-web:local -f fe/apps/admin/Dockerfile fe
+          docker build --pull -t nara-clipper-worker:local engine
+      - name: Trivy (images)
+        run: |
+          for i in server web worker; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --quiet \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "nara-clipper-$i:local"
+          done
+      - run: scripts/backup-restore-test.sh
+        env: { IMAGE: "nara-clipper-server:local", SKIP_BUILD: "1" }
+
+  e2e-worker:
+    # PRD 8.3 "E2E Fase 1": real API + CPU worker container on its own network, short fixture,
+    # whisper tiny; ZIP, reruns without re-analysis, worker killed mid-render, offline CLI.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app_test }
+        ports: ["5436:5432"]
+        options: --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9100:9000 -e MINIO_ROOT_USER=minio -e MINIO_ROOT_PASSWORD=minio12345 pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for _ in $(seq 30); do curl -sf localhost:9100/minio/health/live && exit 0; sleep 1; done; exit 1
+      - run: docker build -t naraclipper-worker:ci engine
+      - run: uv sync --locked
+        working-directory: engine
+      - run: echo "HOST_ADDR=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+      - run: scripts/worker-e2e.sh
+        env: { WORKER_IMAGE: "naraclipper-worker:ci", API_LOG: "${{ runner.temp }}/api.log" }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: worker-e2e-api-log, path: "${{ runner.temp }}/api.log", retention-days: 7 }
+
+  site:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: fe } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: fe/package.json }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter site build

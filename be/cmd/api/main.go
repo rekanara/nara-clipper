@@ -6,11 +6,15 @@
 //	api                 serve (default)
 //	api migrate [cmd]   goose command, default "up"
 //	api seed            sync permissions, Super Admin role and user
+//	api backup --out F  pg_dump the database (custom format)
+//	api restore --in F --confirm   replace the database with a backup
 //	api healthcheck     exit 0 when the local server answers /health/live
 package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -83,13 +87,20 @@ func run() error {
 		if len(os.Args) > 2 {
 			goose = os.Args[2]
 		}
+		if goose == "up" {
+			if err := postgres.BackupBeforeMigrate(ctx, pool, cfg.DatabaseURL, cfg.BackupDir); err != nil {
+				return err
+			}
+		}
 		return postgres.Migrate(ctx, pool, goose, os.Args[min(3, len(os.Args)):]...)
+	case "backup", "restore":
+		return backupCmd(ctx, cmd, pool, cfg.DatabaseURL, os.Args[2:])
 	case "seed":
 		return seed(ctx, cfg, store.New(pool))
 	case "serve":
 		return serve(ctx, cfg, pool)
 	default:
-		return fmt.Errorf("unknown command %q (serve|migrate|seed)", cmd)
+		return fmt.Errorf("unknown command %q (serve|migrate|seed|backup|restore)", cmd)
 	}
 }
 
@@ -181,6 +192,46 @@ func seed(ctx context.Context, cfg config.Config, q *store.Queries) error {
 		return err
 	}
 	slog.Info("seed done", "permissions", len(policy.Permissions), "superAdmin", cfg.SuperAdminEmail)
+	return nil
+}
+
+// backupCmd runs on the server host only: shell access there is the Super
+// Admin boundary for restore (PRD Ops "restore hanya Super Admin").
+func backupCmd(ctx context.Context, cmd string, pool *pgxpool.Pool, dbURL string, args []string) error {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	out := fs.String("out", "", "archive to write")
+	in := fs.String("in", "", "archive to restore")
+	confirm := fs.Bool("confirm", false, "required: restore replaces every table")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if cmd == "backup" {
+		if *out == "" {
+			return errors.New("backup: --out FILE is required")
+		}
+		if err := postgres.Backup(ctx, dbURL, *out); err != nil {
+			return err
+		}
+		slog.Info("backup written", "file", *out)
+		return nil
+	}
+	if *in == "" || !*confirm {
+		return errors.New("restore: --in FILE and --confirm are required; it replaces all data")
+	}
+	if err := postgres.Restore(ctx, pool, dbURL, *in); err != nil {
+		return err
+	}
+	cur, latest, err := postgres.Versions(ctx, pool)
+	if err != nil {
+		return err
+	}
+	if cur > latest {
+		return fmt.Errorf("%w (backup v%d, binary v%d)", postgres.ErrNewerSchema, cur, latest)
+	}
+	slog.Info("restore done", "file", *in, "schema", cur, "pending", latest-cur)
+	if cur < latest {
+		slog.Warn("backup is from an older release; run `api migrate` next")
+	}
 	return nil
 }
 

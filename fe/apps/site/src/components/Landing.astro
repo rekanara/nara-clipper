@@ -1,0 +1,115 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import symbolDark from "../assets/nara-clipper-symbol-color-on-dark.svg";
+import symbolLight from "../assets/nara-clipper-symbol-color-on-light.svg";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const repo = "https://github.com/rekanara/nara-clipper";
+const copy = {
+  en: {
+    title: "Nara Clipper",
+    tagline: "Long video in, vertical clips out. Open source, self-hosted, built for clippers and clipping agencies.",
+    start: "Get started",
+    other: { label: "Bahasa Indonesia", href: `${base}/id/` },
+    featuresTitle: "What v1.0 does",
+    features: [
+      ["One click", "Upload a video or paste a YouTube link, keep the defaults, press Create clips. You can close the tab; progress is there when you come back."],
+      ["Clips that make sense", "Up to 10 clips of 30–60 s, cut on sentence boundaries, with the reason each moment was picked written as plain text."],
+      ["Word-by-word captions", "Three caption styles, Indonesian and English (also mixed in one video), plus an .srt per clip."],
+      ["Faces stay in frame", "Automatic reframe to 9:16, 1:1 or 16:9 follows the speaker."],
+      ["Your machines", "Run everything on one laptop, or a small server plus a GPU PC with no public IP. Video never passes through the API."],
+      ["Local AI path", "Whisper runs locally. Moments come from offline heuristics, Claude, or any OpenAI-compatible endpoint such as Ollama."],
+    ],
+    quickTitle: "Try it from the terminal",
+    quickNote: "Needs Python 3.12, uv and FFmpeg 6+. For the dashboard, see",
+    quickLink: "Single machine",
+    license: "AGPL-3.0. Source, issues and releases on GitHub.",
+  },
+  id: {
+    title: "Nara Clipper",
+    tagline: "Video panjang masuk, klip vertikal keluar. Open source, dipasang sendiri, dibuat untuk clipper dan agensi clipping.",
+    start: "Mulai (dokumentasi, EN)",
+    other: { label: "English", href: `${base}/` },
+    featuresTitle: "Yang dilakukan v1.0",
+    features: [
+      ["Satu klik", "Unggah video atau tempel tautan YouTube, pakai pengaturan bawaan, tekan Buat klip. Halaman boleh ditutup; progres tetap bisa dilihat lagi."],
+      ["Klip yang utuh", "Sampai 10 klip 30–60 dtk, dipotong di batas kalimat, dengan alasan pemilihan momen ditulis sebagai kalimat biasa."],
+      ["Caption kata per kata", "Tiga gaya caption, bahasa Indonesia dan Inggris (juga campuran dalam satu video), plus berkas .srt per klip."],
+      ["Wajah tetap di bingkai", "Reframe otomatis ke 9:16, 1:1, atau 16:9 mengikuti pembicara."],
+      ["Mesin Anda sendiri", "Jalankan semua di satu laptop, atau server kecil plus PC GPU tanpa IP publik. Byte video tidak pernah lewat API."],
+      ["AI lokal", "Whisper berjalan lokal. Momen dipilih dengan heuristik offline, Claude, atau endpoint kompatibel OpenAI seperti Ollama."],
+    ],
+    quickTitle: "Coba dari terminal",
+    quickNote: "Butuh Python 3.12, uv, dan FFmpeg 6+. Untuk dashboard, lihat",
+    quickLink: "Satu mesin",
+    license: "AGPL-3.0. Kode, issue, dan rilis ada di GitHub.",
+  },
+};
+const { lang } = Astro.props as { lang: "en" | "id" };
+const t = copy[lang];
+const cmd = `uv tool install "git+${repo}@v1.0.0#subdirectory=engine"\nnaraclipper auto podcast.mp4 --out clips`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: t.title,
+    description: t.tagline,
+    template: "splash",
+    hero: {
+      tagline: t.tagline,
+      image: { alt: "", dark: symbolDark, light: symbolLight },
+      actions: [
+        { text: t.start, link: `${base}/docs/getting-started/`, icon: "right-arrow" },
+        { text: "GitHub", link: repo, icon: "external", variant: "minimal" },
+        { text: t.other.label, link: t.other.href, variant: "minimal" },
+      ],
+    },
+  }}
+>
+  <h2>{t.featuresTitle}</h2>
+  <ul class="nc-features">
+    {t.features.map(([h, p]) => (
+      <li><strong>{h}</strong><p>{p}</p></li>
+    ))}
+  </ul>
+
+  <h2>{t.quickTitle}</h2>
+  <pre class="nc-cmd"><code>{cmd}</code></pre>
+  <p>{t.quickNote} <a href={`${base}/docs/single-machine/`}>{t.quickLink}</a>.</p>
+  <p>{t.license} <a href={repo}>{repo.replace("https://", "")}</a></p>
+</StarlightPage>
+
+<style>
+  .nc-features {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--nc-space-4);
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+  .nc-features li {
+    margin: 0;
+    background: var(--nc-surface);
+    border-radius: var(--nc-radius-card);
+    padding: 22px;
+  }
+  .nc-features strong {
+    font-family: var(--nc-font-display);
+    font-size: 1.125rem;
+    color: var(--nc-text);
+  }
+  .nc-features p {
+    margin-top: var(--nc-space-2);
+    color: var(--nc-text-muted);
+  }
+  .nc-cmd {
+    background: var(--nc-bg);
+    border: 1px solid var(--nc-line);
+    border-radius: 18px;
+    padding: var(--nc-space-4);
+    font: 13px/1.7 var(--nc-font-mono);
+    overflow-x: auto;
+  }
+</style>

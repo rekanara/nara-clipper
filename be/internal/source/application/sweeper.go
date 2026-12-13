@@ -134,6 +134,19 @@ func (s *Sweeper) tenant(ctx context.Context, r *SweepResult) error {
 		r.MultipartAborted++
 	}
 
+	if err := s.orphans(ctx, prefix, cutoff, s.Repo.KeyInUse, r); err != nil {
+		return err
+	}
+	for _, p := range domain.ArtifactPrefixes(kernel.TenantFrom(ctx)) {
+		if err := s.orphans(ctx, p, cutoff, s.Repo.ArtifactKnown, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// orphans removes objects under prefix older than cutoff that known rejects.
+func (s *Sweeper) orphans(ctx context.Context, prefix string, cutoff time.Time, known func(context.Context, string) (bool, error), r *SweepResult) error {
 	objects, err := s.Store.Objects(ctx, prefix)
 	if err != nil {
 		return err
@@ -142,7 +155,7 @@ func (s *Sweeper) tenant(ctx context.Context, r *SweepResult) error {
 		if o.Modified.After(cutoff) {
 			continue
 		}
-		if used, err := s.Repo.KeyInUse(ctx, o.Key); err != nil || used {
+		if used, err := known(ctx, o.Key); err != nil || used {
 			if err != nil {
 				return err
 			}

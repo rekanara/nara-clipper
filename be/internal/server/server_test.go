@@ -339,6 +339,15 @@ func TestRoleRequiredTwoFactorAndBackupCodes(t *testing.T) {
 	r = e.do("POST", "/auth/login", map[string]string{"email": "totp@test.local", "password": password})
 	expect(t, e.do("POST", "/auth/2fa/verify-backup", map[string]string{"challengeToken": r.data()["challengeToken"].(string), "backupCode": codes[0].(string)}), 401, "INVALID_TWO_FACTOR_CODE")
 
+	// A challenge dies after MaxCodeAttempts wrong codes, even before a right one.
+	r = e.do("POST", "/auth/login", map[string]string{"email": "totp@test.local", "password": password})
+	ch = r.data()["challengeToken"].(string)
+	for range policy.Security.MaxCodeAttempts {
+		expect(t, e.do("POST", "/auth/2fa/verify", map[string]string{"challengeToken": ch, "code": "000000"}), 401, "INVALID_TWO_FACTOR_CODE")
+	}
+	good, _ := totp.GenerateCode(d["manualKey"].(string), time.Now())
+	expect(t, e.do("POST", "/auth/2fa/verify", map[string]string{"challengeToken": ch, "code": good}), 401, "INVALID_TWO_FACTOR_CODE")
+
 	st := e.do("GET", "/account/two-factor", nil, bearer(tok))
 	expect(t, st, 200)
 	if st.data()["required"] != true || st.data()["backupCodesRemaining"].(float64) != 9 {

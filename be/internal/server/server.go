@@ -46,6 +46,8 @@ func New(d Deps) (*fiber.App, Background) {
 		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  120 * time.Second,
 		ProxyHeader:  proxyHeader(d.Cfg.TrustProxy),
+		// Without it c.IP() returns the raw header, whatever a client wrote.
+		EnableIPValidation: true,
 	})
 	f.Use(recoverPanic, requestID, accessLog(d.Cfg.LogLevel), helmet.New())
 	if !d.Cfg.Production() {

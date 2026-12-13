@@ -13,6 +13,7 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
 	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 type Repository struct{ DB *postgres.DB }
@@ -156,7 +157,7 @@ func (r Repository) IssueToken(ctx context.Context, userID, purpose, channel, ha
 }
 
 func (r Repository) FindToken(ctx context.Context, purpose, hash string) (domain.OneTimeToken, error) {
-	t, err := r.DB.Q(ctx).FindUserToken(ctx, store.FindUserTokenParams{TokenHash: hash, Purpose: purpose})
+	t, err := r.DB.Q(ctx).FindUserToken(ctx, store.FindUserTokenParams{TokenHash: hash, Purpose: purpose, Attempts: int32(policy.Security.MaxCodeAttempts)})
 	return domain.OneTimeToken{ID: t.ID, UserID: t.UserID, TokenHash: t.TokenHash}, postgres.Err(err)
 }
 

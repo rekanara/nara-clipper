@@ -158,7 +158,7 @@ export const en: Record<MessageKey, string> = {
   "workers.tokenOnce": "Copy this command now. The token is shown only once.",
   "workers.install": "Install",
   "workers.installHint":
-    'Run on the worker machine after installing naraclipper. Replace the token with one from "Add worker".',
+    'Run on a worker PC with Docker and an NVIDIA GPU. No GPU: drop --gpus all and use the latest tag. No Docker: naraclipper worker --server URL --token TOKEN. Replace the token with one from "Add worker".',
   "workers.copy": "Copy command",
   "workers.copied": "Command copied",
   "workers.status.ONLINE": "Online",

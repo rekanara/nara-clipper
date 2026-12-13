@@ -66,7 +66,7 @@ VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: FindUserToken :one
 SELECT * FROM user_token
-WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now();
+WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now() AND attempts < $3;
 
 -- name: LatestOtp :one
 SELECT * FROM user_token

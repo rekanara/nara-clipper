@@ -159,7 +159,7 @@ export const id = {
     "Salin perintah ini sekarang. Tokennya hanya ditampilkan sekali.",
   "workers.install": "Cara memasang",
   "workers.installHint":
-    'Jalankan di mesin worker setelah memasang naraclipper. Ganti token dengan token dari "Tambah worker".',
+    'Jalankan di PC worker yang punya Docker dan GPU NVIDIA. Tanpa GPU: hapus --gpus all dan pakai tag latest. Tanpa Docker: naraclipper worker --server URL --token TOKEN. Ganti token dengan token dari "Tambah worker".',
   "workers.copy": "Salin perintah",
   "workers.copied": "Perintah disalin",
   "workers.status.ONLINE": "Online",

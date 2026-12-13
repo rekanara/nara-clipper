@@ -9,7 +9,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
@@ -189,6 +192,29 @@ func (r Repository) KeyInUse(ctx context.Context, key string) (bool, error) {
 			return used, err
 		}
 		return q.UploadKeyKnown(ctx, key)
+	})
+}
+
+func (r Repository) ArtifactKnown(ctx context.Context, key string) (bool, error) {
+	// analysis|renders / private / tenant / owner id / ...
+	parts := strings.Split(key, "/")
+	if len(parts) < 5 {
+		return true, nil // not a layout we wrote: leave it alone
+	}
+	return postgres.Run(ctx, r.DB, func(ctx context.Context, q *store.Queries) (bool, error) {
+		if parts[0] == "analysis" {
+			return q.AnalysisKnown(ctx, parts[3])
+		}
+		run, err := q.RunBundleKey(ctx, parts[3])
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		} else if err != nil {
+			return false, err
+		}
+		if strings.HasPrefix(parts[4], "bundle-") { // superseded ZIPs are orphans
+			return run.BundleKey != nil && *run.BundleKey == key, nil
+		}
+		return true, nil
 	})
 }
 

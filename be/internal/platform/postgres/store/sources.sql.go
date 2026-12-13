@@ -20,6 +20,17 @@ func (q *Queries) AdvisoryXactLock(ctx context.Context, pgAdvisoryXactLock int64
 	return err
 }
 
+const analysisKnown = `-- name: AnalysisKnown :one
+SELECT EXISTS (SELECT 1 FROM analysis WHERE id = $1)
+`
+
+func (q *Queries) AnalysisKnown(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, analysisKnown, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const archiveSource = `-- name: ArchiveSource :exec
 UPDATE source SET status = 'ARCHIVED', storage_key = NULL, updated_at = now() WHERE id = $1
 `
@@ -411,6 +422,23 @@ func (q *Queries) ListWorkspaceIDs(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const runBundleKey = `-- name: RunBundleKey :one
+SELECT true AS found, bundle_key FROM clip_run WHERE id = $1
+`
+
+type RunBundleKeyRow struct {
+	Found     bool
+	BundleKey *string
+}
+
+// found=false: the run is gone; bundle_key: the ZIP the run still points at.
+func (q *Queries) RunBundleKey(ctx context.Context, id string) (RunBundleKeyRow, error) {
+	row := q.db.QueryRow(ctx, runBundleKey, id)
+	var i RunBundleKeyRow
+	err := row.Scan(&i.Found, &i.BundleKey)
+	return i, err
 }
 
 const setUploadStatus = `-- name: SetUploadStatus :execrows

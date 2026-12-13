@@ -23,7 +23,10 @@ import (
 // ReapLockKey keeps the lease reaper and run admission tick to one instance.
 const ReapLockKey = 0x6e617261_0003 // "nara" 3
 
-const urlTTL = 2 * time.Hour // signed URLs outlive a lease; a lost lease still fails at complete
+// urlTTL follows PRD 6.7 (worker downloads 60 min). Inputs are fetched right
+// after claim and upload URLs are minted on demand (POST /jobs/:id/uploads)
+// once the stage is done, so a long render never holds an expired URL.
+const urlTTL = time.Hour
 
 type Service struct {
 	Repo   domain.Repository

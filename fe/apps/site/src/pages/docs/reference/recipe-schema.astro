@@ -1,0 +1,85 @@
+---
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+// Built from schema/recipe/v1.schema.json at build time, so the reference never drifts from the contract.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import schema from "../../../../../../../schema/recipe/v1.schema.json";
+
+type Node = Record<string, any>;
+const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const ref = (r: string) => {
+  const name = r.split("/").pop()!;
+  return `<a href="#${name.toLowerCase()}"><code>${esc(name)}</code></a>`;
+};
+
+// One line per node: its type (with links to $defs) followed by its constraints.
+function type(n: Node): string {
+  if (n.$ref) return ref(n.$ref);
+  if ("const" in n) return `<code>${esc(JSON.stringify(n.const))}</code>`;
+  if (n.enum) return n.enum.map((v: unknown) => `<code>${esc(JSON.stringify(v))}</code>`).join(" | ");
+  if (n.type === "array") return `array of ${n.items ? type(n.items) : "any"}`;
+  if (n.type === "object" && n.additionalProperties && typeof n.additionalProperties === "object")
+    return `map ${n.propertyNames ? type(n.propertyNames) : "string"} → ${type(n.additionalProperties)}`;
+  return [n.type ?? "any"].flat().map((t: string) => `<code>${esc(t)}</code>`).join(" | ");
+}
+function rules(n: Node): string {
+  const r: string[] = [];
+  for (const [k, label] of [
+    ["minimum", "≥"], ["exclusiveMinimum", ">"], ["maximum", "≤"], ["exclusiveMaximum", "<"],
+    ["minLength", "min length"], ["maxLength", "max length"], ["minItems", "min items"], ["pattern", "pattern"],
+  ] as const)
+    if (k in n) r.push(`${label} ${esc(n[k])}`);
+  return r.join(", ");
+}
+function rows(n: Node) {
+  const req = new Set<string>(n.required ?? []);
+  return Object.entries<Node>(n.properties ?? {}).map(([name, p]) => ({
+    name, required: req.has(name), type: type(p), rules: rules(p), description: esc(p.description ?? ""),
+  }));
+}
+const s = schema as Node;
+const defs = Object.entries<Node>(s.$defs);
+const headings = [
+  { depth: 2, slug: "clipRecipe".toLowerCase(), text: s.title },
+  ...defs.map(([name]) => ({ depth: 3, slug: name.toLowerCase(), text: name })),
+];
+---
+
+<StarlightPage frontmatter={{ title: "Recipe schema", description: "Generated reference for the ClipRecipe JSON Schema v1." }} headings={headings}>
+  <p>
+    A <strong>clip recipe</strong> is the only contract between the server and the engine: rendering is a function of the recipe and the source file.
+    This page is generated from <a href="https://github.com/rekanara/nara-clipper/blob/main/schema/recipe/v1.schema.json"><code>schema/recipe/v1.schema.json</code></a>
+    (<code>{s.$id}</code>). Python, Go and TypeScript types are generated from the same file. Valid and invalid examples are in <code>schema/recipe/examples/</code>.
+  </p>
+
+  <h2 id="cliprecipe">{s.title}</h2>
+  <p>{s.description}</p>
+  <table>
+    <thead><tr><th>Field</th><th>Type</th><th>Rules</th><th>Description</th></tr></thead>
+    <tbody>
+      {rows(s).map((r) => (
+        <tr><td><code>{r.name}</code>{r.required && " *"}</td><td set:html={r.type} /><td set:html={r.rules} /><td set:html={r.description} /></tr>
+      ))}
+    </tbody>
+  </table>
+  <p><code>*</code> required.</p>
+
+  {defs.map(([name, d]) => (
+    <Fragment>
+      <h3 id={name.toLowerCase()}>{name}</h3>
+      {d.description && <p>{d.description}</p>}
+      {d.properties ? (
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Rules</th><th>Description</th></tr></thead>
+          <tbody>
+            {rows(d).map((r) => (
+              <tr><td><code>{r.name}</code>{r.required && " *"}</td><td set:html={r.type} /><td set:html={r.rules} /><td set:html={r.description} /></tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p>Type: <span set:html={type(d)} />{rules(d) && <Fragment set:html={`; ${rules(d)}`} />}</p>
+      )}
+    </Fragment>
+  ))}
+</StarlightPage>

@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Server, engine, worker images and dashboard share one version (`VERSION`).
+
+## [1.0.0] - unreleased
+
+First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or paste a YouTube link, get vertical clips, download them.
+
+### Engine and CLI (`naraclipper`)
+- `analyze`: normalized work copy, word-level transcript (faster-whisper, Indonesian/English mix), scenes, face tracks, audio signals; cached per stage.
+- Moment selection with an LLM (Claude or any OpenAI-compatible endpoint) or offline heuristics; clips never cut mid-sentence; titles and hashtags.
+- Automatic reframe that follows faces, basic layouts, 9:16 / 1:1 / 4:5 / 16:9.
+- `ClipRecipe` v1: versioned JSON Schema, the only contract between server and engine; generated Pydantic, Go and TypeScript types.
+- Deterministic FFmpeg render: word-by-word captions (three presets, bundled OFL fonts), two-pass loudness, platform presets, GPU encode with CPU fallback, SRT export.
+- `auto` runs the whole pipeline offline; `doctor` checks the machine; `worker` pulls jobs from a server.
+
+### Server and dashboard
+- Go modular monolith; every table has `tenant_id` with Postgres row-level security.
+- Resumable multipart uploads straight to S3-compatible storage; video bytes never pass through the API.
+- YouTube links with rights confirmation, size/duration limits, and a sandboxed download on the worker.
+- Postgres job queue with leases, retries, cancel, fair admission, version checks; worker API with tokens, no public IP needed on the worker.
+- One-click flow: live progress (SSE with polling fallback), results with player, MP4 and ZIP (MP4 + SRT + recipe) downloads, retry a failed clip, rerun with other settings without re-transcribing, delete, history.
+- Indonesian and English interface, dark (default) and light theme.
+- Setup wizard, optional Google sign-in, AI provider settings with encrypted keys, storage sweeper and retention, orphan artifact cleanup.
+
+### Operations
+- Images: `ghcr.io/rekanara/nara-clipper-server`, `-web`, `-worker` (CPU, and `-cuda`), signed with cosign, with SBOMs.
+- `api backup` / `api restore --confirm`; automatic backup before `api migrate` when migrations are pending.
+- Dependency and image scanning in CI; end-to-end test with a real CPU worker.
+- Project site and docs (install, single machine, server + GPU worker, configuration, backup, recipe schema reference).

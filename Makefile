@@ -5,7 +5,7 @@
 SCHEMA := schema/recipe/v1.schema.json
 GO_JSONSCHEMA := github.com/atombender/go-jsonschema@v0.20.0
 
-.PHONY: schema schema-check
+.PHONY: schema schema-check version-check
 
 schema:
 	cp $(SCHEMA) engine/src/naraclipper/core/recipe/v1.schema.json
@@ -21,3 +21,12 @@ schema:
 # CI: fail when committed bindings drift from the schema.
 schema-check: schema
 	git diff --exit-code -- engine/src/naraclipper/core/recipe be/internal/recipe fe/packages/contracts/src/recipe.generated.ts
+
+# One release version (VERSION) across engine, admin and the API spec.
+version-check:
+	@v=$$(cat VERSION); \
+	grep -q "^version = \"$$v\"" engine/pyproject.toml && \
+	grep -q "__version__ = \"$$v\"" engine/src/naraclipper/__init__.py && \
+	grep -q "\"version\": \"$$v\"" fe/apps/admin/package.json && \
+	grep -q "\"version\": \"$$v\"" be/internal/platform/docs/openapi.json || \
+	{ echo "version drift: VERSION=$$v"; exit 1; }

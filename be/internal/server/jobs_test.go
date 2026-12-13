@@ -32,7 +32,7 @@ var (
 )
 
 var goodCaps = map[string]any{
-	"engine_version": "0.1.0", "schema_versions": []int{1}, "gpu": false, "vram_gb": 0, "encoders": []string{"libx264"}, "models": []string{},
+	"engine_version": "1.0.0", "schema_versions": []int{1}, "gpu": false, "vram_gb": 0, "encoders": []string{"libx264"}, "models": []string{},
 	"kinds": []string{"source.download", "media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align", "moments.suggest", "render.final", "bundle.zip"},
 }
 
@@ -180,7 +180,7 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 	old["schema_versions"] = []int{0}
 	r = e.wdo("/register", tok, old)
 	expect(t, r, 426, "WORKER_VERSION_UNSUPPORTED")
-	if !strings.Contains(r.Raw2(), "minimum engine 0.1.0") {
+	if !strings.Contains(r.Raw2(), "minimum engine 1.0.0") {
 		t.Fatalf("minimum version message: %s", r.Raw)
 	}
 	old["schema_versions"], old["engine_version"] = []int{1}, "0.2.0"
@@ -191,7 +191,7 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 	}
 	r = e.do("GET", "/workers", nil, bearer(admin))
 	expect(t, r, 200)
-	if !strings.Contains(string(r.Raw), `"status":"ONLINE"`) || !strings.Contains(string(r.Raw), `"engineVersion":"0.1.0"`) {
+	if !strings.Contains(string(r.Raw), `"status":"ONLINE"`) || !strings.Contains(string(r.Raw), `"engineVersion":"1.0.0"`) {
 		t.Fatalf("workers: %s", r.Raw)
 	}
 	// Only a Super Admin makes a shared worker.

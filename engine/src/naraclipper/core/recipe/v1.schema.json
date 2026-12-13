@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/rekanara/nara-clipper/schema/recipe/v1.schema.json",
   "title": "ClipRecipe",
-  "description": "One clip, fully described. Render = f(recipe, source file). Segment times are source milliseconds; everything else is clip milliseconds. Skeleton for M0: field shapes follow PRD 5.2, full rules land in M2.",
+  "description": "One clip, fully described. Render = f(recipe, source file). Segment times are source milliseconds; everything else is clip milliseconds. Field shapes follow PRD 5.2; rules JSON Schema cannot express (segment order, caption word order, preset limits) are checked by the engine and server validators.",
   "type": "object",
   "additionalProperties": false,
   "required": [

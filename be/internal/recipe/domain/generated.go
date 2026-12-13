@@ -55,8 +55,9 @@ type Captions struct {
 }
 
 // One clip, fully described. Render = f(recipe, source file). Segment times are
-// source milliseconds; everything else is clip milliseconds. Skeleton for M0:
-// field shapes follow PRD 5.2, full rules land in M2.
+// source milliseconds; everything else is clip milliseconds. Field shapes follow
+// PRD 5.2; rules JSON Schema cannot express (segment order, caption word order,
+// preset limits) are checked by the engine and server validators.
 type ClipRecipe struct {
 	// Audio corresponds to the JSON schema field "audio".
 	Audio *Audio `json:"audio,omitempty"`

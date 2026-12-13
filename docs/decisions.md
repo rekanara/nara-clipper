@@ -268,3 +268,50 @@ Hapus per klip tidak ada di Fase 1.
 `clipDefaults` (10 klip, 30–60 dtk, 9:16, `karaoke-tebal`, bahasa otomatis) disimpan di Settings dan menggantikan konstanta domain. Field yang tidak dikirim `POST /runs` memakai bawaan ini, sedangkan `rerun` memakai pengaturan run asal. `language: "auto"` sama dengan null.
 
 Agar setiap peran bisa mengisi form, `clipDefaults` dan flag `urlDownload` juga dikembalikan oleh `/settings/public`. Tiga preset gaya caption memakai nama mesin: `karaoke-tebal`, `kotak`, dan `bersih` ("minimal" di PRD).
+
+## D44 · Backup & restore (M7)
+
+- `api backup --out FILE` menjalankan `pg_dump --format=custom`. Berkas ditulis ke `.part` dulu, lalu di-rename.
+- `api restore --in FILE --confirm` mengalirkan `pg_restore` (mode skrip) ke `psql --single-transaction`, dengan awalan `DROP SCHEMA public CASCADE; CREATE SCHEMA public`:
+  - restore bersifat atomik, jadi tabel yang dibuat setelah backup tidak tertinggal;
+  - role `nara_app` (tingkat cluster, tidak ikut dump) dibuat lebih dulu;
+  - baris `SET transaction_timeout` dibuang dari pembuka skrip, karena pg 17+ mencetaknya dan Postgres 16 menolaknya;
+  - bila dump berasal dari rilis lebih baru, perintah selesai dengan error; bila lebih lama, muncul peringatan untuk menjalankan `migrate`.
+- Backup otomatis sebelum migrasi: `api migrate` mem-backup ke `BACKUP_DIR` bila ada migrasi tertunda pada skema yang sudah berisi, dan menyimpan 5 backup terakhir. `BACKUP_DIR` kosong mematikannya.
+- Restore hanya lewat shell server. Akses shell = Super Admin (PRD Ops). Tidak ada tombol restore di dashboard. Jadwal backup memakai cron host.
+- Image server pindah dari distroless ke `alpine:3.22` + `postgresql17-client` (non-root 65532). Selisih dengan boilerplate ini memang diperlukan, karena distroless tidak punya `pg_dump`.
+
+## D45 · URL bertanda tangan untuk worker 60 menit (M7)
+
+`urlTTL` turun dari 2 jam ke 60 menit sesuai PRD §6.7. Tidak perlu terbit ulang lewat heartbeat:
+- input diunduh tepat setelah klaim;
+- URL unggah dibuat sesuai permintaan (`POST /worker/v1/jobs/:id/uploads`) setelah tahap selesai;
+- S3 hanya memeriksa masa berlaku saat permintaan dimulai.
+
+Jadi render yang lama tidak pernah memegang URL kedaluwarsa.
+
+## D46 · Penyapu artefak yatim (M7)
+
+Sweeper penyimpanan (M4) kini juga memeriksa `analysis/private/<tenant>/` dan `renders/private/<tenant>/`. Objek yang lebih tua dari 24 jam dihapus bila:
+- analisis atau run pemiliknya sudah tidak ada, atau
+- objek itu ZIP `bundle-*.zip` yang bukan `bundle_key` run saat ini.
+
+Kunci yang formatnya tidak dikenal dibiarkan.
+
+## D47 · Versi tunggal & rilis (M7)
+
+- Berkas `VERSION` di root adalah versi tunggal untuk engine, admin, spesifikasi OpenAPI, dan image. Konsistensinya dicek `make version-check`.
+- Image ada di GHCR (`nara-clipper-server|web|worker`, tag `<v>`, `<v>-cuda`). Tag mengambang `latest` dan `cuda` hanya untuk rilis stabil.
+- Setiap rilis disertai SBOM SPDX, tanda tangan cosign keyless, dan pemindaian Trivy.
+- Perintah pasang worker di dashboard memakai `nara-clipper-worker:cuda` (PRD §8.2: server tanpa GPU + worker GPU).
+- Engine belum dipublikasikan ke PyPI; CLI dipasang dengan `uv tool install git+…#subdirectory=engine`.
+- Tag `v1.0.0` dan merge ke `main` menunggu izin eksplisit pemilik.
+
+## D48 · Situs proyek (M7)
+
+`fe/apps/site` dibangun dengan Astro + Starlight:
+- docs berbahasa Inggris, beranda dalam ID + EN;
+- referensi skema resep dibuat saat build dari `schema/recipe/v1.schema.json`;
+- token `--nc-*` dipakai lewat `nc-tokens.css`.
+
+Workflow GitHub Pages sudah disiapkan tetapi hanya `workflow_dispatch` sampai repo publik.

@@ -16,9 +16,10 @@ import { workersApi } from "@/features/workers/api"
 import { errorText, fmtDateTime, useLocale, useT } from "@/i18n"
 import { useAuth } from "@/lib/auth-context"
 
-// The worker reaches the server at the address the browser uses.
+// The worker reaches the server at the address the browser uses. GPU image by
+// default (PRD 8.2: CPU server + GPU worker); the hint covers CPU and the CLI.
 const command = (token: string) =>
-  `naraclipper worker --server ${window.location.origin} --token ${token}`
+  `docker run -d --restart unless-stopped --gpus all -e NARACLIPPER_SERVER=${window.location.origin} -e NARACLIPPER_WORKER_TOKEN=${token} ghcr.io/rekanara/nara-clipper-worker:cuda`
 
 function CommandBlock({ token, shown }: { token: string; shown: string }) {
   const t = useT()

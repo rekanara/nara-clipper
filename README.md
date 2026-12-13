@@ -2,12 +2,12 @@
 
 Open source (AGPL-3.0) clip engine for clippers and clipping agencies: upload a long video or paste a YouTube link, press one button, download vertical clips with word-by-word captions. Self-hostable, with a local path for every AI step.
 
-Status: **Phase 1 in progress** (milestone M0, repo foundation). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
+Status: **v1.0 release candidate** (Phase 1, the clip engine). Install guides and the recipe schema reference are in the project site ([`fe/apps/site`](fe/apps/site), `pnpm --filter site dev`); changes in [`CHANGELOG.md`](CHANGELOG.md). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
 
 ```
 engine/          Python 3.12 package `naraclipper`: core (analysis, recipe, render), worker, CLI
 be/              Server: Go 1.26, Fiber v2, pgx + sqlc, goose migrations
-fe/              Dashboard: pnpm workspace, apps/admin (Vite SPA), packages/ui (shadcn), packages/contracts
+fe/              Dashboard and site: pnpm workspace, apps/admin (Vite SPA), apps/site (Astro docs), packages/ui (shadcn), packages/contracts
 schema/recipe/   Clip recipe JSON Schema, source of the Python/Go/TS types (`make schema`)
 fixtures/        Small offline test media and the Indonesian test set
 eval/            Golden set manifest for the quality metrics
@@ -100,7 +100,7 @@ Add `"@app/ui": "workspace:*"` (and `@astrojs/react` for React islands), import 
 - Run `api migrate` before serving traffic; `api seed` after changing the permission catalog.
 - Replace every placeholder from `.env.example` (`JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`, MinIO keys). With `APP_ENV=production` the API refuses to boot while the JWT secret or pepper still contains `change-me`, or `APP_ENCRYPTION_KEYS` is still the example key.
 - Turn on required 2FA for the Super Admin role after the first sign-in.
-- Optional production stack: `docker-compose.prod.yml` serves the SPA and proxies `/api` to the API.
+- Production stack: `docker-compose.prod.yml` (public GHCR images; MinIO under profile `storage`, worker under profile `worker`). Set `BACKUP_DIR` so `api migrate` backs up first; schedule `api backup` with cron.
 
 ## License
 

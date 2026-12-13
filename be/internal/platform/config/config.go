@@ -51,6 +51,7 @@ type Config struct {
 
 	// Nara Clipper.
 	EncryptionKeys       string // APP_ENCRYPTION_KEYS, see crypto.ParseKeyring
+	BackupDir            string // BACKUP_DIR: migrate backs up here first; empty = no automatic backup
 	GoogleClientID       string
 	GoogleClientSecret   string
 	GoogleIssuer         string
@@ -129,6 +130,7 @@ func Load() (Config, error) {
 		SentryDSN:                  str("SENTRY_DSN", ""),
 		SentryEnvironment:          str("SENTRY_ENVIRONMENT", ""),
 		EncryptionKeys:             required("APP_ENCRYPTION_KEYS"),
+		BackupDir:                  str("BACKUP_DIR", ""),
 		GoogleClientID:             str("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret:         str("GOOGLE_CLIENT_SECRET", ""),
 		GoogleIssuer:               strings.TrimRight(str("GOOGLE_ISSUER", "https://accounts.google.com"), "/"),

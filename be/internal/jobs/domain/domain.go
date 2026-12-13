@@ -18,7 +18,7 @@ import (
 
 // EngineLine is the engine version family this server speaks to; analyses
 // are keyed by it. Pre-1.0, a minor bump may change stage artifacts.
-const EngineLine = "0.1"
+const EngineLine = "1.0"
 
 // SchemaVersions are the recipe schema versions the server stores.
 var SchemaVersions = []int{1}
@@ -140,7 +140,7 @@ var (
 	ErrClipNotRetryable   = kernel.E(kernel.Conflict, "CLIP_NOT_RETRYABLE", "Only a failed clip with a valid recipe can be retried")
 )
 
-// SupportedEngine accepts any 0.1.x engine (same EngineLine).
+// SupportedEngine accepts any 1.0.x engine (same EngineLine).
 func SupportedEngine(v string) bool {
 	parts := strings.SplitN(strings.TrimPrefix(v, "v"), ".", 3)
 	if len(parts) < 2 {

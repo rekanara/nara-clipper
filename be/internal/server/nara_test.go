@@ -314,12 +314,22 @@ func TestSweeper(t *testing.T) {
 		return r.data()["source"].(map[string]any)["id"].(string), key
 	}
 	oldID, oldKey := mkSource()
-	_, keepKey := mkSource()
+	keepID, keepKey := mkSource()
 	_, err = e.pool.Exec(ctx, `UPDATE source SET expires_at = now() - interval '1 minute' WHERE id = $1`, oldID)
 	must(t, err)
 	// An object nothing references.
 	orphan := domain.Prefix(kernel.DefaultTenant) + "2026/01/orphan.mp4"
 	must(t, store.Put(ctx, orphan, []byte("x"), "video/mp4"))
+	// Worker artifacts: an analysis that exists stays; a deleted analysis or
+	// run, and a superseded ZIP, are orphans.
+	tnt := kernel.DefaultTenant
+	_, err = e.pool.Exec(ctx, `INSERT INTO analysis (id, tenant_id, source_id, engine_version) VALUES ('an-keep', $1, $2, 'x')`, tnt, keepID)
+	must(t, err)
+	artKeep := "analysis/private/" + tnt + "/an-keep/transcript.json"
+	artGone := []string{"analysis/private/" + tnt + "/an-gone/transcript.json", "renders/private/" + tnt + "/run-gone/clip/clip.mp4"}
+	for _, k := range append([]string{artKeep}, artGone...) {
+		must(t, store.Put(ctx, k, []byte("x"), "application/octet-stream"))
+	}
 
 	// Another instance holds the lock: this one skips.
 	conn, err := e.pool.Acquire(ctx)
@@ -359,6 +369,14 @@ func TestSweeper(t *testing.T) {
 	}
 	if _, err := store.Stat(ctx, keepKey); err != nil {
 		t.Fatalf("referenced object must stay: %v", err)
+	}
+	if _, err := store.Stat(ctx, artKeep); err != nil {
+		t.Fatalf("artifact of a live analysis must stay: %v", err)
+	}
+	for _, k := range artGone {
+		if _, err := store.Stat(ctx, k); err == nil {
+			t.Fatalf("orphan artifact %s must be deleted", k)
+		}
 	}
 	// MinIO lists multipart uploads only by exact key, so check the stale one.
 	pending, err := store.PendingMultiparts(ctx, staleKey)

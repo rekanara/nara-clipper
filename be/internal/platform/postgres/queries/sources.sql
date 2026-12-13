@@ -75,3 +75,10 @@ SELECT EXISTS (SELECT 1 FROM "user" WHERE deleted_at IS NULL);
 
 -- name: AdvisoryXactLock :exec
 SELECT pg_advisory_xact_lock($1);
+
+-- name: AnalysisKnown :one
+SELECT EXISTS (SELECT 1 FROM analysis WHERE id = $1);
+
+-- name: RunBundleKey :one
+-- found=false: the run is gone; bundle_key: the ZIP the run still points at.
+SELECT true AS found, bundle_key FROM clip_run WHERE id = $1;

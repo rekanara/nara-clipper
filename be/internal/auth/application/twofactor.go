@@ -51,6 +51,9 @@ func (s *Service) VerifyTwoFactor(ctx context.Context, challengeToken, code stri
 	}
 	secret, err := s.Crypto.Decrypt(tf.SecretEncrypted)
 	if err != nil || !s.OTP.Validate(code, secret) {
+		// Each miss counts; the challenge dies after MaxCodeAttempts, so a
+		// leaked password alone cannot brute-force the 6-digit code.
+		_ = s.Repo.BumpAttempts(ctx, tok.ID)
 		return nil, domain.ErrInvalidTOTP
 	}
 	var codes []string
