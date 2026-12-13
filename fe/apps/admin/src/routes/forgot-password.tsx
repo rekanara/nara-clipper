@@ -51,7 +51,7 @@ function ForgotPasswordPage() {
         <p className="text-center text-sm">
           <Link
             to="/login"
-            className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            className="text-muted-foreground underline-offset-4 hover:text-mint-text hover:underline"
           >
             Back to sign in
           </Link>
@@ -64,7 +64,7 @@ function ForgotPasswordPage() {
             role="status"
             className="flex items-start gap-3 rounded-lg border bg-muted/40 p-4 text-sm"
           >
-            <MailCheckIcon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <MailCheckIcon className="mt-0.5 size-5 shrink-0 text-mint-text" />
             <p>
               If <span className="font-medium">{sentTo}</span> has an account,
               we've sent a reset link. It expires in{" "}

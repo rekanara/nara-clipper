@@ -299,6 +299,8 @@ func (s *Service) apply(ctx context.Context, j domain.Job, raw json.RawMessage) 
 		return s.moments(ctx, j, raw)
 	case domain.KindRender:
 		return s.rendered(ctx, j, raw)
+	case domain.KindBundle:
+		return s.bundled(ctx, j)
 	}
 	var r stageResult
 	if err := decode(raw, &r); err != nil {
@@ -623,6 +625,8 @@ func (s *Service) dependentsFailed(ctx context.Context, j domain.Job, code, msg 
 			return err
 		}
 		return s.finishIfDone(ctx, clip.RunID)
+	case domain.KindBundle: // the user can ask for the ZIP again
+		return nil
 	default:
 		a, err := s.analysisFor(ctx, j)
 		if err != nil {

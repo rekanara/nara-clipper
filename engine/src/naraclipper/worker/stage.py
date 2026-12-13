@@ -26,6 +26,7 @@ KINDS = [
     "analysis.align",
     "moments.suggest",
     "render.final",
+    "bundle.zip",
 ]
 FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
 
@@ -92,12 +93,26 @@ def llm(spec: dict[str, Any] | None) -> Any:
     return Claude(spec.get("model") or CLAUDE_MODEL, spec.get("base_url"), api_key=spec.get("api_key"))
 
 
+def _kept(c: dict[str, Any], language: str) -> Any:
+    from naraclipper.core import moments
+
+    start, end = int(c["start_ms"]), int(c["end_ms"])
+    return moments.Moment(
+        id=f"m-{start}-{end}", start_ms=start, end_ms=end, score=float(c.get("score", 0)), reason=c.get("reason", ""),
+        quote="", title=c.get("title", ""), hashtags=list(c.get("hashtags") or []), language=language,
+        method=c.get("method", "heuristic"),
+    )  # fmt: skip
+
+
 def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     from naraclipper.core import moments
     from naraclipper.core.recipe.build import build
 
     settings = moments.Settings(int(p.get("clips", 10)), int(p.get("min_ms", 30_000)), int(p.get("max_ms", 60_000)))
-    picked = moments.pick(i, settings, llm(p.get("llm")))
+    if p.get("candidates"):  # rerun with only a new aspect or style: keep the moments (decision M6 A7)
+        picked = moments.Result([_kept(c, p.get("language") or "") for c in p["candidates"]])
+    else:
+        picked = moments.pick(i, settings, llm(p.get("llm")))
     clips = []
     for rank, m in enumerate(picked.moments, 1):
         recipe, warns = build(
@@ -132,6 +147,22 @@ def render(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     return {"duration_ms": dur, "size_bytes": (o / "clip.mp4").stat().st_size, "warnings": []}
 
 
+def bundle(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    """ZIP of every ready clip: MP4 + SRT from the inputs, recipe JSON from the params (PRD 6.5)."""
+    import zipfile
+
+    recipes: dict[str, Any] = p.get("recipes") or {}
+    names = sorted(f.name for f in i.iterdir() if f.suffix in (".mp4", ".srt"))
+    if not names:
+        raise EngineError(Code.RENDER_FAILED, "no clips to bundle", retryable=False)
+    with zipfile.ZipFile(o / "bundle.zip", "w") as z:
+        for n in names:  # video is already compressed
+            z.write(i / n, n, compress_type=zipfile.ZIP_STORED)
+        for n, r in sorted(recipes.items()):
+            z.writestr(Path(n).name, json.dumps(r, ensure_ascii=False, indent=2), compress_type=zipfile.ZIP_DEFLATED)
+    return {"files": len(names) + len(recipes), "size_bytes": (o / "bundle.zip").stat().st_size}
+
+
 HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "source.download": download,
     "media.prepare": prepare,
@@ -140,6 +171,7 @@ HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "analysis.align": align,
     "moments.suggest": suggest,
     "render.final": render,
+    "bundle.zip": bundle,
 }
 
 

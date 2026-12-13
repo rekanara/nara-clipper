@@ -55,6 +55,7 @@ export interface ApiRequestOptions<TResponse, TBody> {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   body?: TBody
   accessToken?: string | null
+  headers?: Record<string, string>
   schema?: { parse: (data: unknown) => TResponse }
 }
 
@@ -73,6 +74,7 @@ async function send(
       ...(options.accessToken
         ? { Authorization: `Bearer ${options.accessToken}` }
         : {}),
+      ...options.headers,
     },
     body: !options.body
       ? undefined

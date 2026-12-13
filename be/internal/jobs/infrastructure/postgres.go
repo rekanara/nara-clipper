@@ -62,7 +62,8 @@ func toRun(r store.ClipRun) domain.Run {
 	var st domain.Settings
 	_ = json.Unmarshal(r.Settings, &st)
 	return domain.Run{ID: r.ID, OwnerID: r.OwnerID, SourceID: r.SourceID, AnalysisID: r.AnalysisID, IdempotencyKey: r.IdempotencyKey, Settings: st,
-		Status: r.Status, Warnings: warnings(r.Warnings), Error: r.Error, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
+		Status: r.Status, Warnings: warnings(r.Warnings), Error: r.Error, CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		ParentRunID: r.ParentRunID, BundleHash: r.BundleHash, BundleKey: r.BundleKey, BundleAt: r.BundleAt}
 }
 
 func toClip(c store.RunClip) domain.Clip {
@@ -320,6 +321,11 @@ func (r Repository) EnsureAnalysis(ctx context.Context, sourceID string) (domain
 	return toAnalysis(row), postgres.Err(err)
 }
 
+func (r Repository) Analysis(ctx context.Context, id string) (domain.Analysis, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.Analysis, error) { return q.GetAnalysis(ctx, id) })
+	return toAnalysis(row), postgres.Err(err)
+}
+
 func (r Repository) LockAnalysis(ctx context.Context, id string) (domain.Analysis, error) {
 	row, err := run(ctx, r, func(q *store.Queries) (store.Analysis, error) { return q.LockAnalysis(ctx, id) })
 	return toAnalysis(row), postgres.Err(err)
@@ -343,7 +349,7 @@ func (r Repository) CreateRun(ctx context.Context, x domain.Run) (domain.Run, bo
 	created := true
 	row, err := run(ctx, r, func(q *store.Queries) (store.ClipRun, error) {
 		row, err := q.InsertRun(ctx, store.InsertRunParams{ID: x.ID, TenantID: kernel.TenantFrom(ctx), OwnerID: x.OwnerID, SourceID: x.SourceID,
-			IdempotencyKey: x.IdempotencyKey, Settings: jsonOf(x.Settings)})
+			IdempotencyKey: x.IdempotencyKey, Settings: jsonOf(x.Settings), ParentRunID: x.ParentRunID})
 		if errors.Is(postgres.Err(err), kernel.ErrNotFound) { // ON CONFLICT DO NOTHING: the key was used
 			created = false
 			return q.RunByKey(ctx, store.RunByKeyParams{OwnerID: x.OwnerID, IdempotencyKey: x.IdempotencyKey})
@@ -369,7 +375,8 @@ func (r Repository) UpdateRun(ctx context.Context, x domain.Run) error {
 	}
 	return exec(ctx, r, func(q *store.Queries) error {
 		return q.UpdateRun(ctx, store.UpdateRunParams{ID: x.ID, Status: x.Status, AnalysisID: x.AnalysisID, SourceID: x.SourceID,
-			Warnings: jsonOf(x.Warnings), Error: x.Error, StartedAt: x.StartedAt, FinishedAt: x.FinishedAt})
+			Warnings: jsonOf(x.Warnings), Error: x.Error, StartedAt: x.StartedAt, FinishedAt: x.FinishedAt,
+			BundleHash: x.BundleHash, BundleKey: x.BundleKey, BundleAt: x.BundleAt})
 	})
 }
 
@@ -393,17 +400,40 @@ func (r Repository) ActiveRunIDs(ctx context.Context, analysisID, sourceID *stri
 	})
 }
 
-func (r Repository) Runs(ctx context.Context, ownerID string, limit, offset int32) ([]domain.Run, int64, error) {
+func (r Repository) Runs(ctx context.Context, ownerID string, statuses []string, limit, offset int32) ([]domain.RunSummary, int64, error) {
 	var total int64
-	rows, err := run(ctx, r, func(q *store.Queries) ([]store.ClipRun, error) {
+	rows, err := run(ctx, r, func(q *store.Queries) ([]store.ListRunsRow, error) {
 		var err error
-		if total, err = q.CountRuns(ctx, ownerID); err != nil {
+		if total, err = q.CountRuns(ctx, store.CountRunsParams{OwnerID: ownerID, Statuses: statuses}); err != nil {
 			return nil, err
 		}
-		return q.ListRuns(ctx, store.ListRunsParams{OwnerID: ownerID, Lim: limit, Off: offset})
+		return q.ListRuns(ctx, store.ListRunsParams{OwnerID: ownerID, Statuses: statuses, Lim: limit, Off: offset})
 	})
-	out, err := mapped(rows, err, toRun)
+	out, err := mapped(rows, err, func(x store.ListRunsRow) domain.RunSummary {
+		return domain.RunSummary{Run: toRun(x.ClipRun), SourceName: x.SourceName, SourceKind: x.SourceKind,
+			SourceDurationMs: x.SourceDurationMs, ClipsReady: x.ClipsReady, ClipsTotal: x.ClipsTotal}
+	})
 	return out, total, err
+}
+
+func (r Repository) DeleteRun(ctx context.Context, id string) error {
+	return exec(ctx, r, func(q *store.Queries) error { return q.DeleteRun(ctx, id) })
+}
+
+func (r Repository) ExpiredBundles(ctx context.Context, before time.Time) ([]domain.ExpiredBundle, error) {
+	rows, err := run(ctx, r, func(q *store.Queries) ([]store.ExpiredBundlesRow, error) { return q.ExpiredBundles(ctx, &before) })
+	return mapped(rows, err, func(x store.ExpiredBundlesRow) domain.ExpiredBundle {
+		return domain.ExpiredBundle{RunID: x.ID, Key: *x.BundleKey}
+	})
+}
+
+func (r Repository) ClearBundle(ctx context.Context, runID string) error {
+	return exec(ctx, r, func(q *store.Queries) error { return q.ClearBundle(ctx, runID) })
+}
+
+func (r Repository) JobByDedup(ctx context.Context, key string) (domain.Job, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.Job, error) { return q.JobByDedup(ctx, &key) })
+	return toJob(row), postgres.Err(err)
 }
 
 func (r Repository) InsertClip(ctx context.Context, c domain.Clip) error {
@@ -448,7 +478,8 @@ func (r Repository) PendingEvents(ctx context.Context) (int, error) {
 }
 
 func toSource(s store.Source) domain.Source {
-	return domain.Source{ID: s.ID, OwnerID: s.OwnerID, Kind: s.Kind, Status: s.Status, URL: s.Url, StorageKey: s.StorageKey}
+	return domain.Source{ID: s.ID, OwnerID: s.OwnerID, Kind: s.Kind, Status: s.Status, URL: s.Url, StorageKey: s.StorageKey,
+		Filename: s.Filename, DurationMs: s.DurationMs}
 }
 
 func (r Repository) Source(ctx context.Context, id string) (domain.Source, error) {

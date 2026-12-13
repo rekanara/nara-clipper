@@ -228,3 +228,43 @@ govulncheck menemukan GO-2026-7049/7051/7052 di stdlib 1.26.11 dan `x/net` 0.61,
 - Job yang masih antre langsung menjadi CANCELED. Job yang sedang jalan mendapat `cancel_requested`, dan heartbeat mengembalikan `cancel: true`.
 - Run selesai menjadi CANCELED setelah tidak ada job aktif. `complete` yang datang terlambat ditolak dengan 409 `JOB_LEASE_LOST` dan hasilnya dibuang.
 - Analisis yang hanya dipakai run itu ikut dibatalkan. Akibatnya, run baru pada sumber yang sama dalam sekitar 10 dtk setelah pembatalan bisa gagal; cukup ulangi run-nya.
+
+## D39 · Progres langsung lewat SSE + LISTEN/NOTIFY (M6)
+
+- Trigger `nara_run_notify` (migrasi 00005) memanggil `pg_notify('nara_run', …)` setiap ada perubahan di `clip_run`, `run_clip` dan `jobs`. Job tahap analisis yang tidak terikat run mengirim `a:<analysis_id>`.
+- Setiap instance API memegang satu koneksi `LISTEN` (`jobs/infrastructure.Hub`), bukan satu per klien.
+- `GET /runs/:id/events` mengirim `RunView` lengkap saat tersambung dan setelah setiap perubahan, paling sering 1× per detik, dengan `: ping` tiap 15 detik.
+- Stream ditutup sendiri setelah ±50 detik, karena `WriteTimeout` server 60 detik juga berlaku untuk stream. Klien menyambung ulang dan langsung menerima keadaan terkini, jadi tidak ada event yang hilang. Saat server mati, Hub menutup semua stream.
+- Dashboard memakai `fetch` + `ReadableStream` karena `EventSource` tidak bisa mengirim bearer token. Bila stream gagal tiga kali, dashboard beralih ke polling.
+
+## D40 · ZIP oleh worker, di-cache per hash klip (M6)
+
+- `bundle_hash` = sha256 atas (id klip, kunci video, resep) dari semua klip `READY`.
+- `POST /runs/:id/bundle` membalas `200 READY` + URL bila ZIP dengan hash itu sudah ada. Bila belum, server membuat job `bundle.zip` (dedup per hash) dan membalas `202 PENDING`.
+- Worker mengemas `clip-NN.mp4`, `clip-NN.srt` dan `clip-NN.recipe.json`. Video disimpan apa adanya (`STORED`) karena sudah terkompresi.
+- ZIP dihapus reaper setelah 7 hari atau saat run dihapus. Klip yang diulang mengubah hash, sehingga ZIP lama tidak dipakai lagi.
+
+## D41 · Ulangi dengan pengaturan lain (M6)
+
+- `POST /runs/:id/rerun` membuat run baru dengan `parent_run_id`, di sumber dan analisis yang sama, sehingga transkrip dan analisis tidak pernah diulang.
+- Bila jumlah, durasi dan bahasa sama (yang berubah hanya rasio atau gaya caption), `moments.suggest` menerima `candidates` dari run asal. Mesin melewati pemilihan momen dan pemanggilan LLM, lalu hanya membangun ulang resep.
+- Resep tetap dibuat mesin, bukan ditambal server, karena crop reframe bergantung pada jejak wajah.
+- Ulangi klip (`POST /run-clips/:id/retry`) dan rerun membuka kembali run tanpa melewati penerimaan antrean adil. ponytail: batas antrean bisa terlewati sedikit; ikutkan ke `admit` bila ternyata disalahgunakan.
+
+## D42 · Hapus proses (M6)
+
+`DELETE /runs/:id` hanya untuk run yang sudah selesai atau masih `QUEUED` tanpa job aktif; selain itu dibalas `409 RUN_ACTIVE`.
+
+Yang terjadi saat hapus:
+- baris run dan klip dihapus, beserta job-nya (cascade);
+- objek MP4, SRT dan ZIP dihapus dari storage;
+- run turunan tetap ada, dengan `parent_run_id` menjadi NULL;
+- sumber dan analisis tetap ada.
+
+Hapus per klip tidak ada di Fase 1.
+
+## D43 · Bawaan klip di Settings (M6)
+
+`clipDefaults` (10 klip, 30–60 dtk, 9:16, `karaoke-tebal`, bahasa otomatis) disimpan di Settings dan menggantikan konstanta domain. Field yang tidak dikirim `POST /runs` memakai bawaan ini, sedangkan `rerun` memakai pengaturan run asal. `language: "auto"` sama dengan null.
+
+Agar setiap peran bisa mengisi form, `clipDefaults` dan flag `urlDownload` juga dikembalikan oleh `/settings/public`. Tiga preset gaya caption memakai nama mesin: `karaoke-tebal`, `kotak`, dan `bersih` ("minimal" di PRD).

@@ -105,6 +105,52 @@ def test_stage_maps_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert stage.run(_job(tmp_path, "analysis.align", {"model": "tiny"}))["error"]["code"] == "INTERNAL"
 
 
+def test_bundle_zips_clips_and_recipes(tmp_path: Path) -> None:
+    import zipfile
+
+    wd = _job(tmp_path, "bundle.zip", {"hash": "h", "recipes": {"clip-01.recipe.json": {"schema_version": 1}}})
+    (wd / "in" / "clip-01.mp4").write_bytes(b"video")
+    (wd / "in" / "clip-01.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nhai\n")
+    out = stage.run(wd)["result"]
+    assert out["files"] == 3
+    with zipfile.ZipFile(wd / "out" / "bundle.zip") as z:
+        assert sorted(z.namelist()) == ["clip-01.mp4", "clip-01.recipe.json", "clip-01.srt"]
+        assert json.loads(z.read("clip-01.recipe.json")) == {"schema_version": 1}
+    (tmp_path / "empty").mkdir()
+    assert stage.run(_job(tmp_path / "empty", "bundle.zip"))["error"]["code"] == "E_RENDER_FAILED"
+
+
+def test_suggest_with_candidates_skips_selection(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from naraclipper.core import moments
+    from naraclipper.core.recipe import build as builder
+
+    def no_pick(*_: Any, **__: Any) -> Any:
+        raise AssertionError("moments must not be picked again")
+
+    built: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(moments, "pick", no_pick)
+
+    def fake_build(i: Path, segs: Any, aspect: str, style: str, **kw: Any) -> Any:
+        built.append((segs, aspect, style))
+        return {"r": 1}, []
+
+    monkeypatch.setattr(builder, "build", fake_build)
+    cand = {
+        "start_ms": 1000,
+        "end_ms": 31_000,
+        "score": 0.8,
+        "title": "T",
+        "reason": "R",
+        "hashtags": [],
+        "method": "llm",
+    }
+    params = {"aspect": "1:1", "style": "kotak", "candidates": [cand]}
+    out = stage.run(_job(tmp_path, "moments.suggest", params))["result"]
+    assert built == [([{"start_ms": 1000, "end_ms": 31_000}], "1:1", "kotak")]
+    c = out["clips"][0]
+    assert (c["start_ms"], c["end_ms"], c["title"], c["method"], c["recipe"]) == (1000, 31_000, "T", "llm", {"r": 1})
+
+
 # --- worker loop against a fake server ---------------------------------------------------------------
 
 

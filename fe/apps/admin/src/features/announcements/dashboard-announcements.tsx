@@ -35,7 +35,7 @@ export function DashboardAnnouncements() {
         {can("announcements", "manage") && (
           <Link
             to="/admin/administration/announcements"
-            className="text-sm font-semibold text-primary hover:underline"
+            className="text-sm font-semibold text-mint-text hover:underline"
           >
             Manage
           </Link>

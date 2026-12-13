@@ -1,6 +1,6 @@
 # M6: Alur satu klik
 
-Status: **menunggu konfirmasi asumsi** · Branch: `dev-zidanfath`
+Status: **asumsi dikonfirmasi 2026-12-13 (semua sesuai rekomendasi)** · Branch: `dev-zidanfath`
 
 ## 1. Tujuan & rujukan PRD
 
@@ -192,8 +192,35 @@ Hasil yang tidak dipakai (satu klip) tidak dihapus terpisah di M6; cukup tidak d
 
 ## 8. Konfirmasi
 
-_(diisi setelah konfirmasi)_
+2026-12-13, lewat picker di chat:
+- A3: clipper + shell dulu, kamus sendiri.
+- A2: tema global + localStorage.
+- A7: pakai kandidat lama.
+- Lainnya: konfirmasi semua.
 
 ## 9. Catatan eksekusi
 
-_(diisi setelah eksekusi)_
+2026-12-13.
+
+- **Server:**
+  - Migrasi `00005`: `parent_run_id`, kolom bundle, trigger `nara_run_notify`.
+  - `jobs/infrastructure.Hub` (satu `LISTEN` per instance), SSE `GET /runs/:id/events`.
+  - Endpoint baru: `GET /runs/:id/clips`, `POST /runs/:id/rerun`, `DELETE /runs/:id`, `POST /runs/:id/bundle`, `POST /run-clips/:id/retry`.
+  - `GET /runs?status=` mengembalikan ringkasan (nama sumber, durasi, jumlah klip); `RunView.stages`/`bundle`.
+  - `clipDefaults` di Settings dan `/settings/public`; job kind `bundle.zip`; reaper menghapus ZIP berumur 7 hari.
+- **Engine:** stage `bundle.zip`; `moments.suggest` dengan `candidates` melewati pemilihan momen.
+- **Dashboard:**
+  - Token `--nc-*` + Outfit secara global, tema gelap/terang (localStorage), i18n ID/EN (kamus bertipe, `Intl`).
+  - Shell baru: enam menu clipper + grup Admin.
+  - Layar Buat klip, Proses/Hasil (`/app/runs/$id`), Riwayat, Worker, Pengaturan; klien SSE fetch-stream dengan polling sebagai cadangan.
+- **Bukti:**
+  - Go: `TestRunResults`. Mencakup SSE (termasuk instance kedua lewat NOTIFY), ZIP (dedup, payload, READY), filter riwayat, retry klip (juga penolakan `RECIPE_INVALID`), rerun dengan kandidat (tanpa LLM) dan dengan durasi baru (tanpa analisis ulang), hapus (objek storage hilang, `RUN_ACTIVE`), bawaan Settings, `/settings/public`. Suite penuh lulus dengan `-race`.
+  - Engine: `test_bundle_zips_clips_and_recipes`, `test_suggest_with_candidates_skips_selection`.
+  - Worker nyata (`scripts/worker-e2e.sh`): klip 1080x1920; isi ZIP `clip-01.{mp4,srt,recipe.json}`; rerun 1:1 menghasilkan klip 1080x1080 dengan momen yang sama; rerun 15–30 dtk; jumlah job analisis tetap 3/3; worker exit 0.
+  - Vitest (parser SSE, pemetaan status, kamus) dan Playwright 5/5.
+- **Penyimpangan:** D39–D43. Tema dan bahasa disimpan di localStorage (A2). Halaman admin boilerplate tetap berbahasa Inggris sampai M7 (A3).
+- **Ditunda:**
+  - AI provider hanya ditautkan dari Pengaturan clipper, belum ditanam;
+  - penyapu artefak yatim (M7);
+  - retry dan rerun belum melewati penerimaan antrean adil;
+  - nama image worker publik untuk perintah pasang (M7).

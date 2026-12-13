@@ -10,6 +10,10 @@ const password = process.env.SUPER_ADMIN_PASSWORD ?? "Smoke12345!"
 
 // Every page moved into features/ during the refactor, with its heading.
 const pages: [path: string, heading: string][] = [
+  ["/app/new", "Create clips"],
+  ["/app/runs", "History"],
+  ["/app/workers", "Workers"],
+  ["/app/settings", "Settings"],
   ["/admin/dashboard", "Dashboard"],
   ["/admin/administration/users", "Users"],
   ["/admin/administration/roles", "Roles"],
@@ -54,7 +58,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Email").fill(email)
   await page.getByLabel("Password").fill(password)
   await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(page).toHaveURL(/\/admin\/dashboard/)
+  await expect(page).toHaveURL(/\/app\/new/)
 }
 
 test("sign in, session survives reload, every page renders, sign out", async ({
@@ -66,7 +70,20 @@ test("sign in, session survives reload, every page renders, sign out", async ({
   // The access token lives in memory; a reload must restore the session
   // through the refresh cookie (path /api/v1/auth, same origin via proxy).
   await page.reload()
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Create clips" })
+  ).toBeVisible()
+
+  // The UI follows the browser (en) until the user switches; the choice sticks.
+  await page.getByRole("button", { name: "Language" }).click()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Buat klip" })
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Buat klip" })
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Bahasa" }).click()
 
   for (const [path, heading] of pages) {
     await page.goto(path)
@@ -133,6 +150,48 @@ test("add a worker; its token is shown once", async ({ page }) => {
   await expect(dialog.getByLabel("Copy this token now")).toHaveValue(/^ncw_/)
   await dialog.getByRole("button", { name: "Done" }).click()
   await expect(page.getByRole("cell", { name })).toBeVisible()
+
+  expect(problems).toEqual([])
+})
+
+test("Create clips starts from the defaults; a link needs the rights box", async ({
+  page,
+}) => {
+  const problems = watch(page)
+  await signIn(page)
+
+  // PRD 4.18 install defaults: 9:16, 30–60 s, 10 clips, bold karaoke.
+  await expect(page.getByRole("button", { name: "9:16" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await expect(page.getByRole("button", { name: "30–60 sec" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await expect(
+    page.getByRole("button", { name: /Bold karaoke/ })
+  ).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "More" }).click()
+  await expect(page.getByText("11", { exact: true })).toBeVisible()
+
+  const submit = page.getByRole("button", { name: "Create clips" })
+  await expect(submit).toBeDisabled()
+  await page
+    .getByLabel("Or paste a YouTube link")
+    .fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+  await expect(submit).toBeDisabled()
+  await page.getByLabel(/I own or have permission/).check()
+  await expect(submit).toBeEnabled()
+
+  await page.getByRole("link", { name: "History" }).first().click()
+  await expect(
+    page.getByRole("heading", { level: 1, name: "History" })
+  ).toBeVisible()
+  await expect(page.getByRole("button", { name: "All" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
 
   expect(problems).toEqual([])
 })

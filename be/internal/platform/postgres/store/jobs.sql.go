@@ -142,6 +142,15 @@ func (q *Queries) ClaimJob(ctx context.Context, arg ClaimJobParams) (Job, error)
 	return i, err
 }
 
+const clearBundle = `-- name: ClearBundle :exec
+UPDATE clip_run SET bundle_hash = NULL, bundle_key = NULL, bundle_at = NULL WHERE id = $1
+`
+
+func (q *Queries) ClearBundle(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, clearBundle, id)
+	return err
+}
+
 const clearWorkerJob = `-- name: ClearWorkerJob :exec
 UPDATE worker SET job_id = NULL, job_tenant_id = NULL WHERE job_id = $1
 `
@@ -198,11 +207,17 @@ func (q *Queries) CountOnlineWorkers(ctx context.Context) (int64, error) {
 }
 
 const countRuns = `-- name: CountRuns :one
-SELECT count(*) FROM clip_run WHERE owner_id = $1
+SELECT count(*) FROM clip_run
+WHERE owner_id = $1 AND ($2::text[] IS NULL OR status = ANY($2::text[]))
 `
 
-func (q *Queries) CountRuns(ctx context.Context, ownerID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countRuns, ownerID)
+type CountRunsParams struct {
+	OwnerID  string
+	Statuses []string
+}
+
+func (q *Queries) CountRuns(ctx context.Context, arg CountRunsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRuns, arg.OwnerID, arg.Statuses)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -252,6 +267,15 @@ func (q *Queries) CreateWorker(ctx context.Context, arg CreateWorkerParams) (Wor
 	return i, err
 }
 
+const deleteRun = `-- name: DeleteRun :exec
+DELETE FROM clip_run WHERE id = $1
+`
+
+func (q *Queries) DeleteRun(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteRun, id)
+	return err
+}
+
 const deleteWorker = `-- name: DeleteWorker :one
 DELETE FROM worker WHERE id = $1 AND (tenant_id IS NULL OR tenant_id = $2) RETURNING id, tenant_id, name, token_hash, capabilities, engine_version, status, last_seen_at, job_id, job_tenant_id, created_by, created_at
 `
@@ -279,6 +303,35 @@ func (q *Queries) DeleteWorker(ctx context.Context, arg DeleteWorkerParams) (Wor
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const expiredBundles = `-- name: ExpiredBundles :many
+SELECT id, bundle_key FROM clip_run WHERE bundle_at < $1 AND bundle_key IS NOT NULL LIMIT 500
+`
+
+type ExpiredBundlesRow struct {
+	ID        string
+	BundleKey *string
+}
+
+func (q *Queries) ExpiredBundles(ctx context.Context, bundleAt *time.Time) ([]ExpiredBundlesRow, error) {
+	rows, err := q.db.Query(ctx, expiredBundles, bundleAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpiredBundlesRow
+	for rows.Next() {
+		var i ExpiredBundlesRow
+		if err := rows.Scan(&i.ID, &i.BundleKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const expiredLeases = `-- name: ExpiredLeases :many
@@ -356,6 +409,31 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) error {
 	return err
 }
 
+const getAnalysis = `-- name: GetAnalysis :one
+SELECT id, tenant_id, source_id, engine_version, status, chunks, spans, duration_ms, language, warnings, error, created_at, updated_at FROM analysis WHERE id = $1
+`
+
+func (q *Queries) GetAnalysis(ctx context.Context, id string) (Analysis, error) {
+	row := q.db.QueryRow(ctx, getAnalysis, id)
+	var i Analysis
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SourceID,
+		&i.EngineVersion,
+		&i.Status,
+		&i.Chunks,
+		&i.Spans,
+		&i.DurationMs,
+		&i.Language,
+		&i.Warnings,
+		&i.Error,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getJob = `-- name: GetJob :one
 SELECT id, tenant_id, kind, params, priority, status, worker_id, lease_until, run_after, attempts, max_attempts, cancel_requested, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key, progress, error_code, error, result, created_at, started_at, finished_at FROM jobs WHERE id = $1
 `
@@ -394,7 +472,7 @@ func (q *Queries) GetJob(ctx context.Context, id string) (Job, error) {
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at FROM clip_run WHERE id = $1
+SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at, parent_run_id, bundle_hash, bundle_key, bundle_at FROM clip_run WHERE id = $1
 `
 
 func (q *Queries) GetRun(ctx context.Context, id string) (ClipRun, error) {
@@ -414,6 +492,10 @@ func (q *Queries) GetRun(ctx context.Context, id string) (ClipRun, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.ParentRunID,
+		&i.BundleHash,
+		&i.BundleKey,
+		&i.BundleAt,
 	)
 	return i, err
 }
@@ -586,9 +668,9 @@ func (q *Queries) InsertOutbox(ctx context.Context, arg InsertOutboxParams) erro
 }
 
 const insertRun = `-- name: InsertRun :one
-INSERT INTO clip_run (id, tenant_id, owner_id, source_id, idempotency_key, settings) VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO clip_run (id, tenant_id, owner_id, source_id, idempotency_key, settings, parent_run_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (owner_id, idempotency_key) DO NOTHING
-RETURNING id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at
+RETURNING id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at, parent_run_id, bundle_hash, bundle_key, bundle_at
 `
 
 type InsertRunParams struct {
@@ -598,6 +680,7 @@ type InsertRunParams struct {
 	SourceID       string
 	IdempotencyKey string
 	Settings       json.RawMessage
+	ParentRunID    *string
 }
 
 func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (ClipRun, error) {
@@ -608,6 +691,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (ClipRun, 
 		arg.SourceID,
 		arg.IdempotencyKey,
 		arg.Settings,
+		arg.ParentRunID,
 	)
 	var i ClipRun
 	err := row.Scan(
@@ -624,6 +708,10 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (ClipRun, 
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.ParentRunID,
+		&i.BundleHash,
+		&i.BundleKey,
+		&i.BundleAt,
 	)
 	return i, err
 }
@@ -670,6 +758,43 @@ func (q *Queries) InsertRunClip(ctx context.Context, arg InsertRunClipParams) er
 		arg.Warnings,
 	)
 	return err
+}
+
+const jobByDedup = `-- name: JobByDedup :one
+SELECT id, tenant_id, kind, params, priority, status, worker_id, lease_until, run_after, attempts, max_attempts, cancel_requested, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key, progress, error_code, error, result, created_at, started_at, finished_at FROM jobs WHERE dedup_key = $1 ORDER BY created_at DESC LIMIT 1
+`
+
+func (q *Queries) JobByDedup(ctx context.Context, dedupKey *string) (Job, error) {
+	row := q.db.QueryRow(ctx, jobByDedup, dedupKey)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.Params,
+		&i.Priority,
+		&i.Status,
+		&i.WorkerID,
+		&i.LeaseUntil,
+		&i.RunAfter,
+		&i.Attempts,
+		&i.MaxAttempts,
+		&i.CancelRequested,
+		&i.RunID,
+		&i.AnalysisID,
+		&i.SourceID,
+		&i.ClipID,
+		&i.ChunkIndex,
+		&i.DedupKey,
+		&i.Progress,
+		&i.ErrorCode,
+		&i.Error,
+		&i.Result,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const listJobs = `-- name: ListJobs :many
@@ -784,38 +909,67 @@ func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, er
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at FROM clip_run WHERE owner_id = $1 ORDER BY created_at DESC LIMIT $3 OFFSET $2
+SELECT r.id, r.tenant_id, r.owner_id, r.source_id, r.analysis_id, r.idempotency_key, r.settings, r.status, r.warnings, r.error, r.created_at, r.started_at, r.finished_at, r.parent_run_id, r.bundle_hash, r.bundle_key, r.bundle_at, s.filename AS source_name, s.kind AS source_kind, s.duration_ms AS source_duration_ms,
+    (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id AND c.status = 'READY')::int AS clips_ready,
+    (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id)::int AS clips_total
+FROM clip_run r JOIN source s ON s.id = r.source_id
+WHERE r.owner_id = $1 AND ($2::text[] IS NULL OR r.status = ANY($2::text[]))
+ORDER BY r.created_at DESC LIMIT $4 OFFSET $3
 `
 
 type ListRunsParams struct {
-	OwnerID string
-	Off     int32
-	Lim     int32
+	OwnerID  string
+	Statuses []string
+	Off      int32
+	Lim      int32
 }
 
-func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ClipRun, error) {
-	rows, err := q.db.Query(ctx, listRuns, arg.OwnerID, arg.Off, arg.Lim)
+type ListRunsRow struct {
+	ClipRun          ClipRun
+	SourceName       *string
+	SourceKind       string
+	SourceDurationMs *int64
+	ClipsReady       int32
+	ClipsTotal       int32
+}
+
+func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsRow, error) {
+	rows, err := q.db.Query(ctx, listRuns,
+		arg.OwnerID,
+		arg.Statuses,
+		arg.Off,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ClipRun
+	var items []ListRunsRow
 	for rows.Next() {
-		var i ClipRun
+		var i ListRunsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.OwnerID,
-			&i.SourceID,
-			&i.AnalysisID,
-			&i.IdempotencyKey,
-			&i.Settings,
-			&i.Status,
-			&i.Warnings,
-			&i.Error,
-			&i.CreatedAt,
-			&i.StartedAt,
-			&i.FinishedAt,
+			&i.ClipRun.ID,
+			&i.ClipRun.TenantID,
+			&i.ClipRun.OwnerID,
+			&i.ClipRun.SourceID,
+			&i.ClipRun.AnalysisID,
+			&i.ClipRun.IdempotencyKey,
+			&i.ClipRun.Settings,
+			&i.ClipRun.Status,
+			&i.ClipRun.Warnings,
+			&i.ClipRun.Error,
+			&i.ClipRun.CreatedAt,
+			&i.ClipRun.StartedAt,
+			&i.ClipRun.FinishedAt,
+			&i.ClipRun.ParentRunID,
+			&i.ClipRun.BundleHash,
+			&i.ClipRun.BundleKey,
+			&i.ClipRun.BundleAt,
+			&i.SourceName,
+			&i.SourceKind,
+			&i.SourceDurationMs,
+			&i.ClipsReady,
+			&i.ClipsTotal,
 		); err != nil {
 			return nil, err
 		}
@@ -957,7 +1111,7 @@ func (q *Queries) LockJob(ctx context.Context, id string) (Job, error) {
 }
 
 const lockRun = `-- name: LockRun :one
-SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at FROM clip_run WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at, parent_run_id, bundle_hash, bundle_key, bundle_at FROM clip_run WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockRun(ctx context.Context, id string) (ClipRun, error) {
@@ -977,6 +1131,10 @@ func (q *Queries) LockRun(ctx context.Context, id string) (ClipRun, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.ParentRunID,
+		&i.BundleHash,
+		&i.BundleKey,
+		&i.BundleAt,
 	)
 	return i, err
 }
@@ -1106,7 +1264,7 @@ func (q *Queries) QueueStats(ctx context.Context) ([]QueueStatsRow, error) {
 }
 
 const queuedRuns = `-- name: QueuedRuns :many
-SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at FROM clip_run WHERE status = 'QUEUED' ORDER BY created_at LIMIT 500
+SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at, parent_run_id, bundle_hash, bundle_key, bundle_at FROM clip_run WHERE status = 'QUEUED' ORDER BY created_at LIMIT 500
 `
 
 func (q *Queries) QueuedRuns(ctx context.Context) ([]ClipRun, error) {
@@ -1132,6 +1290,10 @@ func (q *Queries) QueuedRuns(ctx context.Context) ([]ClipRun, error) {
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.ParentRunID,
+			&i.BundleHash,
+			&i.BundleKey,
+			&i.BundleAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1226,7 +1388,7 @@ func (q *Queries) ResetJob(ctx context.Context, id string) error {
 }
 
 const runByKey = `-- name: RunByKey :one
-SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at FROM clip_run WHERE owner_id = $1 AND idempotency_key = $2
+SELECT id, tenant_id, owner_id, source_id, analysis_id, idempotency_key, settings, status, warnings, error, created_at, started_at, finished_at, parent_run_id, bundle_hash, bundle_key, bundle_at FROM clip_run WHERE owner_id = $1 AND idempotency_key = $2
 `
 
 type RunByKeyParams struct {
@@ -1251,6 +1413,10 @@ func (q *Queries) RunByKey(ctx context.Context, arg RunByKeyParams) (ClipRun, er
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.ParentRunID,
+		&i.BundleHash,
+		&i.BundleKey,
+		&i.BundleAt,
 	)
 	return i, err
 }
@@ -1469,8 +1635,9 @@ func (q *Queries) UpdateAnalysis(ctx context.Context, arg UpdateAnalysisParams) 
 
 const updateRun = `-- name: UpdateRun :exec
 UPDATE clip_run SET status = $1, analysis_id = $2, source_id = $3, warnings = $4,
-    error = $5, started_at = $6, finished_at = $7
-WHERE id = $8
+    error = $5, started_at = $6, finished_at = $7,
+    bundle_hash = $8, bundle_key = $9, bundle_at = $10
+WHERE id = $11
 `
 
 type UpdateRunParams struct {
@@ -1481,6 +1648,9 @@ type UpdateRunParams struct {
 	Error      *string
 	StartedAt  *time.Time
 	FinishedAt *time.Time
+	BundleHash *string
+	BundleKey  *string
+	BundleAt   *time.Time
 	ID         string
 }
 
@@ -1493,6 +1663,9 @@ func (q *Queries) UpdateRun(ctx context.Context, arg UpdateRunParams) error {
 		arg.Error,
 		arg.StartedAt,
 		arg.FinishedAt,
+		arg.BundleHash,
+		arg.BundleKey,
+		arg.BundleAt,
 		arg.ID,
 	)
 	return err

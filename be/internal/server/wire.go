@@ -130,6 +130,7 @@ type Background struct {
 	Sweeper *sourceapp.Sweeper
 	Setup   *setupapp.Service
 	Jobs    *jobsapp.Service
+	Events  *jobsinfra.Hub
 	Lock    func(ctx context.Context, key int64, fn func(ctx context.Context) error) (bool, error)
 }
 
@@ -139,6 +140,7 @@ func (b Background) Run(ctx context.Context) {
 	wg.Go(func() { b.System.RunDaily(ctx) })
 	wg.Go(func() { b.Sweeper.Run(ctx, 15*time.Minute) })
 	wg.Go(func() { b.Jobs.Loop(ctx, 15*time.Second, b.Lock) })
+	wg.Go(func() { b.Events.Run(ctx) })
 	wg.Wait()
 }
 
@@ -187,12 +189,15 @@ func wire(d Deps) (handlers, Background) {
 	if d.Files != nil {
 		jobsStore = jobsinfra.Storage{Store: d.Files}
 	}
+	hub := jobsinfra.NewHub(d.Pool)
 	ai := &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor}
 	jobs := &jobsapp.Service{
 		Repo: jobsinfra.Repository{DB: db}, Tx: db, Store: jobsStore, Audit: auditor, Token: crypto.RandomToken,
 		Limits: func(ctx context.Context) jobsdomain.Limits {
 			v, _ := settings.Get(ctx)
-			return jobsdomain.Limits{RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
+			cd := v.ClipDefaults
+			return jobsdomain.Limits{Defaults: jobsdomain.Settings{Clips: cd.Clips, MinMs: cd.MinMs, MaxMs: cd.MaxMs, Aspect: cd.Aspect, Style: cd.Style, Language: cd.Language},
+				RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
 				URLMaxSeconds: v.URLMaxDurationMin * 60, URLMaxBytes: v.URLMaxBytes, LLMMoments: v.Features.LLMMoments}
 		},
 		LLM: func(ctx context.Context) (*jobsdomain.LLM, error) {
@@ -289,8 +294,8 @@ func wire(d Deps) (handlers, Background) {
 		sources: sourcehttp.Handler{Svc: sources},
 		ai:      aihttp.Handler{Svc: ai},
 		setup:   setuphttp.Handler{Svc: setup},
-		jobs:    jobshttp.Handler{Svc: jobs},
-	}, Background{System: system, Sweeper: sweeper, Setup: setup, Jobs: jobs, Lock: db.TryLock}
+		jobs:    jobshttp.Handler{Svc: jobs, Events: hub},
+	}, Background{System: system, Sweeper: sweeper, Setup: setup, Jobs: jobs, Events: hub, Lock: db.TryLock}
 }
 
 func httpxPtr(s string) *string {

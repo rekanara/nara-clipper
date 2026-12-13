@@ -118,6 +118,10 @@ var messageInd = map[string]string{
 	"RUN_NOT_FOUND":                "Proses klip tidak ditemukan",
 	"RUN_SOURCE_UNAVAILABLE":       "Sumber sudah diarsipkan atau gagal",
 	"RUN_FINISHED":                 "Proses klip sudah selesai",
+	"RUN_ACTIVE":                   "Batalkan proses klip sebelum menghapusnya",
+	"BUNDLE_NOT_READY":             "Belum ada klip selesai untuk dimasukkan ke ZIP",
+	"CLIP_NOT_FOUND":               "Klip tidak ditemukan",
+	"CLIP_NOT_RETRYABLE":           "Hanya klip gagal dengan resep valid yang bisa diulang",
 	"IDEMPOTENCY_KEY_REQUIRED":     "Header Idempotency-Key (8-100 karakter) wajib diisi",
 	"SHARED_WORKER_FORBIDDEN":      "Hanya Super Admin yang bisa membuat worker bersama",
 }

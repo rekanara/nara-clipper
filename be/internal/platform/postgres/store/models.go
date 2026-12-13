@@ -101,6 +101,10 @@ type ClipRun struct {
 	CreatedAt      time.Time
 	StartedAt      *time.Time
 	FinishedAt     *time.Time
+	ParentRunID    *string
+	BundleHash     *string
+	BundleKey      *string
+	BundleAt       *time.Time
 }
 
 type FcmDevice struct {

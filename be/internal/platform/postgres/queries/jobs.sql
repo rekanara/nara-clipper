@@ -128,6 +128,9 @@ SELECT * FROM analysis WHERE source_id = $1 AND engine_version = $2 FOR UPDATE;
 -- name: LockAnalysis :one
 SELECT * FROM analysis WHERE id = $1 FOR UPDATE;
 
+-- name: GetAnalysis :one
+SELECT * FROM analysis WHERE id = $1;
+
 -- name: UpdateAnalysis :exec
 UPDATE analysis SET status = sqlc.arg(status), chunks = sqlc.narg(chunks), spans = sqlc.narg(spans), duration_ms = sqlc.narg(duration_ms), language = sqlc.narg(language),
     warnings = sqlc.arg(warnings), error = sqlc.narg(error), updated_at = now()
@@ -137,7 +140,7 @@ WHERE id = sqlc.arg(id);
 SELECT id FROM analysis WHERE source_id = $1 AND status = 'RUNNING';
 
 -- name: InsertRun :one
-INSERT INTO clip_run (id, tenant_id, owner_id, source_id, idempotency_key, settings) VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO clip_run (id, tenant_id, owner_id, source_id, idempotency_key, settings, parent_run_id) VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (owner_id, idempotency_key) DO NOTHING
 RETURNING *;
 
@@ -152,7 +155,8 @@ SELECT * FROM clip_run WHERE id = $1 FOR UPDATE;
 
 -- name: UpdateRun :exec
 UPDATE clip_run SET status = sqlc.arg(status), analysis_id = sqlc.narg(analysis_id), source_id = sqlc.arg(source_id), warnings = sqlc.arg(warnings),
-    error = sqlc.narg(error), started_at = sqlc.narg(started_at), finished_at = sqlc.narg(finished_at)
+    error = sqlc.narg(error), started_at = sqlc.narg(started_at), finished_at = sqlc.narg(finished_at),
+    bundle_hash = sqlc.narg(bundle_hash), bundle_key = sqlc.narg(bundle_key), bundle_at = sqlc.narg(bundle_at)
 WHERE id = sqlc.arg(id);
 
 -- name: QueuedRuns :many
@@ -168,10 +172,28 @@ WHERE status IN ('PREPARING', 'TRANSCRIBING', 'ANALYZING', 'SELECTING', 'RENDERI
   AND (analysis_id = sqlc.narg(analysis_id) OR source_id = sqlc.narg(source_id));
 
 -- name: ListRuns :many
-SELECT * FROM clip_run WHERE owner_id = $1 ORDER BY created_at DESC LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
+SELECT sqlc.embed(r), s.filename AS source_name, s.kind AS source_kind, s.duration_ms AS source_duration_ms,
+    (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id AND c.status = 'READY')::int AS clips_ready,
+    (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id)::int AS clips_total
+FROM clip_run r JOIN source s ON s.id = r.source_id
+WHERE r.owner_id = sqlc.arg(owner_id) AND (sqlc.narg(statuses)::text[] IS NULL OR r.status = ANY(sqlc.narg(statuses)::text[]))
+ORDER BY r.created_at DESC LIMIT sqlc.arg(lim) OFFSET sqlc.arg(off);
 
 -- name: CountRuns :one
-SELECT count(*) FROM clip_run WHERE owner_id = $1;
+SELECT count(*) FROM clip_run
+WHERE owner_id = sqlc.arg(owner_id) AND (sqlc.narg(statuses)::text[] IS NULL OR status = ANY(sqlc.narg(statuses)::text[]));
+
+-- name: DeleteRun :exec
+DELETE FROM clip_run WHERE id = $1;
+
+-- name: ExpiredBundles :many
+SELECT id, bundle_key FROM clip_run WHERE bundle_at < $1 AND bundle_key IS NOT NULL LIMIT 500;
+
+-- name: ClearBundle :exec
+UPDATE clip_run SET bundle_hash = NULL, bundle_key = NULL, bundle_at = NULL WHERE id = $1;
+
+-- name: JobByDedup :one
+SELECT * FROM jobs WHERE dedup_key = $1 ORDER BY created_at DESC LIMIT 1;
 
 -- name: InsertRunClip :exec
 INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings)

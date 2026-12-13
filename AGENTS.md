@@ -17,7 +17,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 - BE (in `be/`): `make lint test`, `make test-e2e` (needs `postgres_test`), `make migrate`, `make seed`, `make gen`, `make dev` (air) / `make run`.
 - FE (in `fe/`): `pnpm lint && pnpm typecheck && pnpm test && pnpm build`; single app `pnpm --filter admin <script>`.
 - Browser e2e: `scripts/e2e.sh` (Playwright in `fe/apps/e2e`; builds the API, seeds `postgres_test`, runs the admin preview). First run: `pnpm --filter e2e exec playwright install chromium`.
-- Worker e2e: `DATABASE_URL=… MINIO_ENDPOINT=… [WORKER_IMAGE=img HOST_ADDR=ip] scripts/worker-e2e.sh [VIDEO]` (real API + engine worker, one run, ffprobes clip 1; `HOST_ADDR` runs the worker image on an isolated docker network).
+- Worker e2e: `DATABASE_URL=… MINIO_ENDPOINT=… [WORKER_IMAGE=img HOST_ADDR=ip] scripts/worker-e2e.sh [VIDEO]` (real API + engine worker: one run, ffprobes clip 1, ZIP contents, reruns with another aspect/duration without re-analysis; `HOST_ADDR` runs the worker image on an isolated docker network).
 - Smoke: `scripts/smoke.sh` (`API_BASE_URL`, `SUPER_ADMIN_*`; the user must not need 2FA).
 
 ## Backend rules
@@ -34,7 +34,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 - Multi-step writes go through `kernel.Tx.Do`. Mutations call `kernel.Auditor.Record(ctx, action, entityType, id, before, after)` explicitly (secrets redacted). The caller is `kernel.PrincipalFrom(ctx)`.
 - Role permissions cache in Redis `role-permissions:<roleId>` 60s; call `rbac.Invalidate` on change. Redis optional (nil client = in-memory limiter, no cache).
 - Passwords: argon2id PHC, node-argon2 compatible (Nest hashes still verify). 2FA secrets AES-GCM keyed by `REFRESH_TOKEN_PEPPER`.
-- Worker queue (`internal/jobs`): worker API on `/worker/v1` (token auth, own rate limit, not under `/api/v1`); jobs are stages with `dedup_key`; `reconcile` advances an analysis; the reaper `Jobs.Loop` runs every 15 s under an advisory lock. Contract in `docs/plan/M5-worker-antrean.md` §6.1.
+- Worker queue (`internal/jobs`): worker API on `/worker/v1` (token auth, own rate limit, not under `/api/v1`); jobs are stages with `dedup_key`; `reconcile` advances an analysis; the reaper `Jobs.Loop` runs every 15 s under an advisory lock. Contract in `docs/plan/M5-worker-antrean.md` §6.1. Live progress: triggers `pg_notify('nara_run', …)` on run/clip/job changes, one `LISTEN` per instance (`jobs/infrastructure.Hub`), SSE `GET /runs/:id/events` closes after ~50 s (server WriteTimeout) and the client reconnects.
 - Tests: e2e in `internal/server/server_test.go` via `fiber.App.Test` against real Postgres; extend the TRUNCATE list when adding tables.
 
 ## Frontend rules

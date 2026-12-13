@@ -16,6 +16,10 @@ import (
 // CreateRun starts one clip run per idempotency key and owner (PRD 6.5): a
 // double click or a resend returns the run made the first time.
 func (s *Service) CreateRun(ctx context.Context, sourceID, key string, st domain.Settings) (domain.Run, bool, error) {
+	return s.createRun(ctx, sourceID, key, st, nil)
+}
+
+func (s *Service) createRun(ctx context.Context, sourceID, key string, st domain.Settings, parent *string) (domain.Run, bool, error) {
 	if len(key) < 8 || len(key) > 100 {
 		return domain.Run{}, false, domain.ErrIdempotencyKey
 	}
@@ -33,7 +37,7 @@ func (s *Service) CreateRun(ctx context.Context, sourceID, key string, st domain
 			return domain.ErrRunSource
 		}
 		run, created, err = s.Repo.CreateRun(ctx, domain.Run{
-			ID: kernel.NewID(), OwnerID: me, SourceID: src.ID, IdempotencyKey: key, Settings: st, Status: domain.RunQueued,
+			ID: kernel.NewID(), OwnerID: me, SourceID: src.ID, IdempotencyKey: key, Settings: st, Status: domain.RunQueued, ParentRunID: parent,
 		})
 		if err != nil || !created {
 			return err
@@ -58,8 +62,8 @@ func (s *Service) ownRun(ctx context.Context, id string) (domain.Run, error) {
 	return run, err
 }
 
-func (s *Service) Runs(ctx context.Context, limit, offset int32) ([]domain.Run, int64, error) {
-	return s.Repo.Runs(ctx, kernel.PrincipalFrom(ctx).ID, limit, offset)
+func (s *Service) Runs(ctx context.Context, statuses []string, limit, offset int32) ([]domain.RunSummary, int64, error) {
+	return s.Repo.Runs(ctx, kernel.PrincipalFrom(ctx).ID, statuses, limit, offset)
 }
 
 // ClipView is a clip with signed download links once rendered.
@@ -69,10 +73,30 @@ type ClipView struct {
 	SrtURL   *string `json:"srtUrl"`
 }
 
+// Stage is one of the five steps the dashboard shows (DESIGN 1.2).
+type Stage struct {
+	Key      string  `json:"key"`
+	Status   string  `json:"status"` // done | running | waiting
+	Progress float64 `json:"progress"`
+	Done     int     `json:"done"`
+	Total    int     `json:"total"`
+}
+
+// BundleView is the state of a run's ZIP (PRD 6.5 "Unduhan ZIP").
+type BundleView struct {
+	Status string  `json:"status"` // NONE | PENDING | READY | FAILED
+	URL    *string `json:"url"`
+}
+
 type RunView struct {
 	domain.Run
-	Progress float64    `json:"progress"`
-	Clips    []ClipView `json:"clips"`
+	SourceName       *string    `json:"sourceName"`
+	SourceKind       string     `json:"sourceKind"`
+	SourceDurationMs *int64     `json:"sourceDurationMs"`
+	Progress         float64    `json:"progress"`
+	Stages           []Stage    `json:"stages"`
+	Clips            []ClipView `json:"clips"`
+	Bundle           BundleView `json:"bundle"`
 }
 
 // Stage weights for run progress (plan M5 §6.1).
@@ -84,60 +108,111 @@ const (
 	wRender     = 0.25
 )
 
+const downloadTTL = time.Hour
+
+func (s *Service) clipViews(ctx context.Context, clips []domain.Clip) ([]ClipView, error) {
+	out := make([]ClipView, 0, len(clips))
+	for _, c := range clips {
+		cv := ClipView{Clip: c}
+		if s.Store != nil && c.Status == domain.ClipReady && c.VideoKey != nil && c.SrtKey != nil {
+			video, err1 := s.Store.GetURL(ctx, *c.VideoKey, downloadTTL)
+			srt, err2 := s.Store.GetURL(ctx, *c.SrtKey, downloadTTL)
+			if err := errors.Join(err1, err2); err != nil {
+				return out, err
+			}
+			cv.VideoURL, cv.SrtURL = &video, &srt
+		}
+		out = append(out, cv)
+	}
+	return out, nil
+}
+
 func (s *Service) Run(ctx context.Context, id string) (RunView, error) {
 	run, err := s.ownRun(ctx, id)
 	if err != nil {
 		return RunView{}, err
 	}
-	v := RunView{Run: run, Clips: []ClipView{}}
+	v := RunView{Run: run}
+	src, err := s.Repo.Source(ctx, run.SourceID)
+	if err != nil {
+		return v, err
+	}
+	v.SourceName, v.SourceKind, v.SourceDurationMs = src.Filename, src.Kind, src.DurationMs
 	clips, err := s.Repo.Clips(ctx, id)
 	if err != nil {
 		return v, err
 	}
-	for _, c := range clips {
-		cv := ClipView{Clip: c}
-		if s.Store != nil && c.Status == domain.ClipReady && c.VideoKey != nil && c.SrtKey != nil {
-			video, err1 := s.Store.GetURL(ctx, *c.VideoKey, time.Hour)
-			srt, err2 := s.Store.GetURL(ctx, *c.SrtKey, time.Hour)
-			if err := errors.Join(err1, err2); err != nil {
-				return v, err
-			}
-			cv.VideoURL, cv.SrtURL = &video, &srt
-		}
-		v.Clips = append(v.Clips, cv)
+	if v.Clips, err = s.clipViews(ctx, clips); err != nil {
+		return v, err
 	}
-	v.Progress, err = s.progress(ctx, run, clips)
+	if v.Progress, v.Stages, err = s.progress(ctx, run, clips); err != nil {
+		return v, err
+	}
+	v.Bundle, err = s.bundleView(ctx, run, clips)
 	return v, err
 }
 
-func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.Clip) (float64, error) {
-	if run.Status == domain.RunDone || run.Status == domain.RunDoneWarnings {
-		return 1, nil
+// RunClips is GET /runs/:id/clips (PRD 6.7).
+func (s *Service) RunClips(ctx context.Context, id string) ([]ClipView, error) {
+	if _, err := s.ownRun(ctx, id); err != nil {
+		return nil, err
 	}
-	if run.AnalysisID == nil {
-		return 0, nil
-	}
-	jobs, err := s.Repo.StageJobs(ctx, &run.ID, run.AnalysisID)
+	clips, err := s.Repo.Clips(ctx, id)
 	if err != nil {
-		return 0, err
+		return nil, err
+	}
+	return s.clipViews(ctx, clips)
+}
+
+func stageOf(key string, p float64, running bool, done, total int) Stage {
+	st := Stage{Key: key, Progress: min(max(p, 0), 1), Done: done, Total: total, Status: "waiting"}
+	switch {
+	case st.Progress >= 1:
+		st.Status = "done"
+	case running:
+		st.Status = "running"
+	}
+	return st
+}
+
+func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.Clip) (float64, []Stage, error) {
+	rendered := 0
+	for _, c := range clips {
+		if c.Status == domain.ClipReady || c.Status == domain.ClipFailed {
+			rendered++
+		}
+	}
+	render := 0.0
+	if len(clips) > 0 {
+		render = float64(rendered) / float64(len(clips))
+	}
+	if run.Status == domain.RunDone || run.Status == domain.RunDoneWarnings {
+		return 1, []Stage{stageOf("prepare", 1, false, 0, 0), stageOf("transcribe", 1, false, 0, 0), stageOf("analyze", 1, false, 0, 0),
+			stageOf("select", 1, false, 0, 0), stageOf("render", 1, false, rendered, len(clips))}, nil
 	}
 	got := map[string]float64{}
 	chunks := map[int32]float64{}
-	for _, j := range jobs {
-		p := float64(j.Progress)
-		if j.Status == domain.JobSucceeded {
-			p = 1
+	var a domain.Analysis
+	if run.AnalysisID != nil {
+		jobs, err := s.Repo.StageJobs(ctx, &run.ID, run.AnalysisID)
+		if err != nil {
+			return 0, nil, err
 		}
-		switch {
-		case j.Kind == domain.KindTranscribe && j.ChunkIndex != nil:
-			chunks[*j.ChunkIndex] = p
-		case j.Kind != domain.KindRender:
-			got[j.Kind] = max(got[j.Kind], p)
+		for _, j := range jobs {
+			p := float64(j.Progress)
+			if j.Status == domain.JobSucceeded {
+				p = 1
+			}
+			switch {
+			case j.Kind == domain.KindTranscribe && j.ChunkIndex != nil:
+				chunks[*j.ChunkIndex] = p
+			case j.Kind != domain.KindRender:
+				got[j.Kind] = max(got[j.Kind], p)
+			}
 		}
-	}
-	a, err := s.Repo.LockAnalysis(ctx, *run.AnalysisID)
-	if err != nil {
-		return 0, err
+		if a, err = s.Repo.Analysis(ctx, *run.AnalysisID); err != nil {
+			return 0, nil, err
+		}
 	}
 	analyzed := a.Status == domain.AnalysisReady
 	stage := func(kind string) float64 {
@@ -146,31 +221,39 @@ func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.C
 		}
 		return got[kind]
 	}
-	trans := 0.0
+	trans, transDone, transTotal := 0.0, 0, 0
+	if a.Chunks != nil {
+		transTotal = int(*a.Chunks)
+	}
 	switch {
 	case analyzed || (a.Chunks != nil && *a.Chunks == 0):
-		trans = 1
+		trans, transDone = 1, transTotal
 	case a.Chunks != nil:
 		for _, p := range chunks {
 			trans += p
+			if p >= 1 {
+				transDone++
+			}
 		}
 		trans /= float64(*a.Chunks)
 	}
-	render := 0.0
-	for _, c := range clips {
-		if c.Status == domain.ClipReady || c.Status == domain.ClipFailed {
-			render++
-		}
-	}
+	sel := got[domain.KindMoments]
 	if len(clips) > 0 {
-		render /= float64(len(clips))
+		sel = 1
 	}
-	p := wPrepare*stage(domain.KindPrepare) + wTranscribe*trans + wAnalyze*(stage(domain.KindAlign)+stage(domain.KindVision))/2 +
-		wSelect*got[domain.KindMoments] + wRender*render
+	analyze := (stage(domain.KindAlign) + stage(domain.KindVision)) / 2
+	p := wPrepare*stage(domain.KindPrepare) + wTranscribe*trans + wAnalyze*analyze + wSelect*sel + wRender*render
 	if run.Status == domain.RunRendering {
 		p = max(p, 1-wRender+wRender*render)
 	}
-	return min(p, 0.99), nil
+	stages := []Stage{
+		stageOf("prepare", stage(domain.KindPrepare), run.Status == domain.RunPreparing || run.Status == domain.RunQueued, 0, 0),
+		stageOf("transcribe", trans, run.Status == domain.RunTranscribing, transDone, transTotal),
+		stageOf("analyze", analyze, run.Status == domain.RunAnalyzing || (run.Status == domain.RunTranscribing && analyze > 0), 0, 0),
+		stageOf("select", sel, run.Status == domain.RunSelecting, 0, 0),
+		stageOf("render", render, run.Status == domain.RunRendering, rendered, len(clips)),
+	}
+	return min(p, 0.99), stages, nil
 }
 
 // CancelRun stops a run (PRD 6.5): queued jobs end now, running ones are told

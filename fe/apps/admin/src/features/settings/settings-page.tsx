@@ -4,7 +4,11 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { formatDuration, SECURITY_POLICY } from "@app/contracts"
+import {
+  DEFAULT_RUN_SETTINGS,
+  formatDuration,
+  SECURITY_POLICY,
+} from "@app/contracts"
 import { Button } from "@app/ui/components/button"
 import { Checkbox } from "@app/ui/components/checkbox"
 import {
@@ -136,6 +140,8 @@ export function SettingsPage() {
         runsPerUser: Number(form.get("runsPerUser")),
         runsPerInstall: Number(form.get("runsPerInstall")),
       },
+      // Edited on /app/settings; keep it as stored.
+      clipDefaults: settings.data?.clipDefaults ?? DEFAULT_RUN_SETTINGS,
     })
   }
 

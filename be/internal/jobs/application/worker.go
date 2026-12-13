@@ -251,7 +251,15 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 			}
 		}
 		st := run.Settings
-		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "language": st.Language, "llm": llm}
+		cands, err := s.candidates(ctx, run)
+		if err != nil {
+			return nil, err
+		}
+		if cands != nil {
+			llm = nil // the parent's moments are kept; no model call (decision M6 A7)
+		}
+		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "language": st.Language,
+			"llm": llm, "candidates": cands}
 	case domain.KindRender:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)
 		if err != nil {
@@ -270,6 +278,10 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 			return nil, err
 		}
 		c.Params = map[string]any{"recipe": clip.Recipe, "encoder": nil}
+	case domain.KindBundle:
+		if err := s.bundlePayload(ctx, j, c); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, fmt.Errorf("unknown kind %s", j.Kind)
 	}
@@ -328,6 +340,10 @@ func outputKey(t string, j domain.Job, run *domain.Run, name string) string {
 	case domain.KindRender:
 		if name == "clip.mp4" || name == "clip.srt" {
 			return renderKey(t, run.ID, *j.ClipID, name)
+		}
+	case domain.KindBundle:
+		if h := jobHash(j); name == "bundle.zip" && h != "" {
+			return bundleKey(t, *j.RunID, h)
 		}
 	}
 	return ""
@@ -497,6 +513,9 @@ func (s *Service) Tick(ctx context.Context) error {
 				}
 			}
 			if err := s.admit(ctx); err != nil {
+				return err
+			}
+			if err := s.sweepBundles(ctx); err != nil {
 				return err
 			}
 			n, err := s.Repo.PendingEvents(ctx)

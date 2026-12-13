@@ -32,9 +32,13 @@ const (
 	KindAlign      = "analysis.align"
 	KindMoments    = "moments.suggest"
 	KindRender     = "render.final"
+	KindBundle     = "bundle.zip"
 )
 
-var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender}
+var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle}
+
+// BundleTTL is how long a run's ZIP is kept (PRD 6.5 "Siklus penyimpanan").
+const BundleTTL = 7 * 24 * time.Hour
 
 // Job statuses (PRD 3).
 const (
@@ -130,6 +134,10 @@ var (
 	ErrRunFinished        = kernel.E(kernel.Conflict, "RUN_FINISHED", "Clip run has already finished")
 	ErrIdempotencyKey     = kernel.E(kernel.Invalid, "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header (8-100 characters) is required")
 	ErrSharedWorker       = kernel.E(kernel.Forbidden, "SHARED_WORKER_FORBIDDEN", "Only a Super Admin can create a shared worker")
+	ErrRunActive          = kernel.E(kernel.Conflict, "RUN_ACTIVE", "Cancel the clip run before deleting it")
+	ErrBundleNotReady     = kernel.E(kernel.Conflict, "BUNDLE_NOT_READY", "The run has no finished clips to put in a ZIP yet")
+	ErrClipNotFound       = kernel.E(kernel.NotFound, "CLIP_NOT_FOUND", "Clip not found")
+	ErrClipNotRetryable   = kernel.E(kernel.Conflict, "CLIP_NOT_RETRYABLE", "Only a failed clip with a valid recipe can be retried")
 )
 
 // SupportedEngine accepts any 0.1.x engine (same EngineLine).
@@ -274,6 +282,26 @@ type Run struct {
 	CreatedAt      time.Time  `json:"createdAt"`
 	StartedAt      *time.Time `json:"startedAt"`
 	FinishedAt     *time.Time `json:"finishedAt"`
+	ParentRunID    *string    `json:"parentRunId"`
+	BundleHash     *string    `json:"-"`
+	BundleKey      *string    `json:"-"`
+	BundleAt       *time.Time `json:"-"`
+}
+
+// RunSummary is a run as listed in the history (PRD 4.6 "Riwayat proses").
+type RunSummary struct {
+	Run
+	SourceName       *string `json:"sourceName"`
+	SourceKind       string  `json:"sourceKind"`
+	SourceDurationMs *int64  `json:"sourceDurationMs"`
+	ClipsReady       int32   `json:"clipsReady"`
+	ClipsTotal       int32   `json:"clipsTotal"`
+}
+
+// ExpiredBundle is a run ZIP past BundleTTL.
+type ExpiredBundle struct {
+	RunID string
+	Key   string
 }
 
 type Clip struct {
@@ -305,6 +333,8 @@ type Source struct {
 	Status     string
 	URL        *string
 	StorageKey *string
+	Filename   *string
+	DurationMs *int64
 }
 
 // Downloaded is a finished source.download.
@@ -367,6 +397,7 @@ type Repository interface {
 	QueueStats(ctx context.Context) (map[string]map[string]int64, *time.Time, error)
 
 	EnsureAnalysis(ctx context.Context, sourceID string) (Analysis, error) // locked
+	Analysis(ctx context.Context, id string) (Analysis, error)
 	LockAnalysis(ctx context.Context, id string) (Analysis, error)
 	UpdateAnalysis(ctx context.Context, a Analysis) error
 	RunningAnalysesOn(ctx context.Context, sourceID string) ([]string, error)
@@ -378,7 +409,11 @@ type Repository interface {
 	QueuedRuns(ctx context.Context) ([]Run, error)
 	ActiveRunsByOwner(ctx context.Context) (map[string]int, error)
 	ActiveRunIDs(ctx context.Context, analysisID, sourceID *string) ([]string, error)
-	Runs(ctx context.Context, ownerID string, limit, offset int32) ([]Run, int64, error)
+	Runs(ctx context.Context, ownerID string, statuses []string, limit, offset int32) ([]RunSummary, int64, error)
+	DeleteRun(ctx context.Context, id string) error
+	ExpiredBundles(ctx context.Context, before time.Time) ([]ExpiredBundle, error)
+	ClearBundle(ctx context.Context, runID string) error
+	JobByDedup(ctx context.Context, key string) (Job, error)
 
 	InsertClip(ctx context.Context, c Clip) error
 	Clips(ctx context.Context, runID string) ([]Clip, error)
@@ -412,6 +447,7 @@ type LLM struct {
 
 // Limits are installation settings the queue reads (decision M5 A5, A8).
 type Limits struct {
+	Defaults       Settings
 	RunsPerUser    int
 	RunsPerInstall int
 	URLMaxSeconds  int

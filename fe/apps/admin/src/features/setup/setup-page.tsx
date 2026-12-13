@@ -76,7 +76,7 @@ export function SetupPage() {
           {Object.entries(status.data.checks).map(([name, check]) => (
             <li key={name} className="flex gap-2">
               {check.ok ? (
-                <CheckCircle2Icon className="size-4 shrink-0 text-primary" />
+                <CheckCircle2Icon className="size-4 shrink-0 text-mint-text" />
               ) : (
                 <CircleAlertIcon className="size-4 shrink-0 text-destructive" />
               )}

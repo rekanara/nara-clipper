@@ -25,7 +25,8 @@ func (h Handler) PublicRoutes(r fiber.Router) {
 		if err != nil {
 			return err
 		}
-		return httpx.OK(c, fiber.Map{"appName": v.AppName, "tagline": v.Tagline, "logoUrl": v.LogoURL, "bannerUrl": v.BannerURL, "supportEmail": v.SupportEmail, "loginNotice": v.LoginNotice})
+		return httpx.OK(c, fiber.Map{"appName": v.AppName, "tagline": v.Tagline, "logoUrl": v.LogoURL, "bannerUrl": v.BannerURL, "supportEmail": v.SupportEmail, "loginNotice": v.LoginNotice,
+			"clipDefaults": v.ClipDefaults, "urlDownload": v.Features.URLDownload})
 	})
 }
 

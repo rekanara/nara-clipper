@@ -237,6 +237,23 @@ export const AppSettingsSchema = z.object({
       runsPerInstall: z.number().int().min(1).max(1000).default(20),
     })
     .default({ runsPerUser: 2, runsPerInstall: 20 }),
+  clipDefaults: z
+    .object({
+      clips: z.number().int().min(1).max(30),
+      minMs: z.number().int().min(5000).max(180_000),
+      maxMs: z.number().int().min(5000).max(180_000),
+      aspect: z.enum(["9:16", "1:1", "16:9", "4:5"]),
+      style: z.string().min(1).max(60),
+      language: z.string().min(2).max(10).nullable(),
+    })
+    .default({
+      clips: 10,
+      minMs: 30_000,
+      maxMs: 60_000,
+      aspect: "9:16",
+      style: "karaoke-tebal",
+      language: null,
+    }),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
 
@@ -249,7 +266,8 @@ export type PublicAppSettings = Pick<
   | "bannerUrl"
   | "loginNotice"
   | "supportEmail"
->
+  | "clipDefaults"
+> & { urlDownload: boolean }
 
 export const WebhookEventQuerySchema = PaginationQuerySchema.extend({
   provider: z.string().trim().max(50).optional(),

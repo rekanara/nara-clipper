@@ -69,3 +69,124 @@ export interface JobResponse {
   startedAt: string | null
   finishedAt: string | null
 }
+
+/** Caption presets of the engine (core/captions STYLES). */
+export const CAPTION_STYLES = ["karaoke-tebal", "bersih", "kotak"] as const
+export const ASPECTS = ["9:16", "1:1", "16:9", "4:5"] as const
+
+export interface RunSettings {
+  clips: number
+  minMs: number
+  maxMs: number
+  aspect: (typeof ASPECTS)[number]
+  style: string
+  /** null = detect automatically */
+  language: string | null
+}
+export type ClipDefaults = RunSettings
+
+/** PRD 4.0 defaults, used when the install's defaults are not readable. */
+export const DEFAULT_RUN_SETTINGS: RunSettings = {
+  clips: 10,
+  minMs: 30_000,
+  maxMs: 60_000,
+  aspect: "9:16",
+  style: "karaoke-tebal",
+  language: null,
+}
+
+/** Settings sent to POST /runs and /runs/:id/rerun; "auto" clears the language. */
+export type RunSettingsRequest = Partial<
+  Omit<RunSettings, "language"> & { language: string }
+>
+export type RunCreateRequest = RunSettingsRequest & { sourceId: string }
+
+export const RUN_STATUSES = [
+  "QUEUED",
+  "PREPARING",
+  "TRANSCRIBING",
+  "ANALYZING",
+  "SELECTING",
+  "RENDERING",
+  "DONE",
+  "DONE_WITH_WARNINGS",
+  "FAILED",
+  "CANCELING",
+  "CANCELED",
+] as const
+export type RunStatus = (typeof RUN_STATUSES)[number]
+export type RunGroup = "active" | "done" | "failed" | "canceled"
+
+export interface RunWarning {
+  code: string
+  message: string
+}
+
+export interface RunResponse {
+  id: string
+  ownerId: string
+  sourceId: string
+  analysisId: string | null
+  settings: RunSettings
+  status: RunStatus
+  warnings: RunWarning[]
+  error: string | null
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  parentRunId: string | null
+}
+
+export interface RunSummary extends RunResponse {
+  sourceName: string | null
+  sourceKind: "UPLOAD" | "URL"
+  sourceDurationMs: number | null
+  clipsReady: number
+  clipsTotal: number
+}
+
+export type StageKey =
+  "prepare" | "transcribe" | "analyze" | "select" | "render"
+
+export interface StageView {
+  key: StageKey
+  status: "done" | "running" | "waiting"
+  progress: number
+  done: number
+  total: number
+}
+
+export interface ClipView {
+  id: string
+  rank: number
+  startMs: number
+  endMs: number
+  score: number
+  title: string
+  reason: string
+  hashtags: string[]
+  method: string
+  recipe: unknown
+  status: "PENDING" | "RENDERING" | "READY" | "FAILED"
+  durationMs: number | null
+  sizeBytes: number | null
+  warnings: RunWarning[]
+  error: string | null
+  videoUrl: string | null
+  srtUrl: string | null
+}
+
+export interface BundleView {
+  status: "NONE" | "PENDING" | "READY" | "FAILED"
+  url: string | null
+}
+
+export interface RunView extends RunResponse {
+  sourceName: string | null
+  sourceKind: "UPLOAD" | "URL"
+  sourceDurationMs: number | null
+  progress: number
+  stages: StageView[]
+  clips: ClipView[]
+  bundle: BundleView
+}

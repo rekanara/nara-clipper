@@ -78,7 +78,7 @@ export function AuthLayout({
               Need help? Contact{" "}
               <a
                 href={`mailto:${supportEmail}`}
-                className="font-semibold text-primary hover:underline"
+                className="font-semibold text-mint-text hover:underline"
               >
                 {supportEmail}
               </a>

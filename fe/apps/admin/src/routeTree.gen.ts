@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -20,6 +21,9 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AdminAccountRouteImport } from './routes/admin.account'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AppNewRouteImport } from './routes/app.new'
+import { Route as AppSettingsRouteImport } from './routes/app.settings'
+import { Route as AppWorkersRouteImport } from './routes/app.workers'
 import { Route as AdminAdministrationAiProviderRouteImport } from './routes/admin.administration.ai-provider'
 import { Route as AdminAdministrationAnnouncementsRouteImport } from './routes/admin.administration.announcements'
 import { Route as AdminAdministrationApiKeysRouteImport } from './routes/admin.administration.api-keys'
@@ -32,6 +36,8 @@ import { Route as AdminAdministrationSystemRouteImport } from './routes/admin.ad
 import { Route as AdminAdministrationUsersRouteImport } from './routes/admin.administration.users'
 import { Route as AdminAdministrationWebhooksRouteImport } from './routes/admin.administration.webhooks'
 import { Route as AdminAdministrationWorkersRouteImport } from './routes/admin.administration.workers'
+import { Route as AppRunsIndexRouteImport } from './routes/app.runs.index'
+import { Route as AppRunsIdRouteImport } from './routes/app.runs.$id'
 import { Route as AdminAdministrationRolesRoleIdRouteImport } from './routes/admin.administration.roles_.$roleId'
 import { Route as AdminAdministrationUsersUserIdRouteImport } from './routes/admin.administration.users_.$userId'
 
@@ -48,6 +54,11 @@ const AcceptInviteRoute = AcceptInviteRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -89,6 +100,21 @@ const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
   getParentRoute: () => AdminRoute,
+} as any)
+const AppNewRoute = AppNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWorkersRoute = AppWorkersRouteImport.update({
+  id: '/workers',
+  path: '/workers',
+  getParentRoute: () => AppRoute,
 } as any)
 const AdminAdministrationAiProviderRoute =
   AdminAdministrationAiProviderRouteImport.update({
@@ -161,6 +187,16 @@ const AdminAdministrationWorkersRoute =
     path: '/administration/workers',
     getParentRoute: () => AdminRoute,
   } as any)
+const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
+  id: '/runs/',
+  path: '/runs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsIdRoute = AppRunsIdRouteImport.update({
+  id: '/runs/$id',
+  path: '/runs/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AdminAdministrationRolesRoleIdRoute =
   AdminAdministrationRolesRoleIdRouteImport.update({
     id: '/administration/roles_/$roleId',
@@ -178,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/admin': typeof AdminRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -186,6 +223,9 @@ export interface FileRoutesByFullPath {
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/app/new': typeof AppNewRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/app/workers': typeof AppWorkersRoute
   '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
@@ -198,6 +238,8 @@ export interface FileRoutesByFullPath {
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
   '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
+  '/app/runs/$id': typeof AppRunsIdRoute
+  '/app/runs/': typeof AppRunsIndexRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -205,6 +247,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/admin': typeof AdminRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -213,6 +256,9 @@ export interface FileRoutesByTo {
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/app/new': typeof AppNewRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/app/workers': typeof AppWorkersRoute
   '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
@@ -225,6 +271,8 @@ export interface FileRoutesByTo {
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
   '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
+  '/app/runs/$id': typeof AppRunsIdRoute
+  '/app/runs': typeof AppRunsIndexRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -233,6 +281,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/admin': typeof AdminRouteWithChildren
+  '/app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -241,6 +290,9 @@ export interface FileRoutesById {
   '/admin/account': typeof AdminAccountRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/notifications': typeof AdminNotificationsRoute
+  '/app/new': typeof AppNewRoute
+  '/app/settings': typeof AppSettingsRoute
+  '/app/workers': typeof AppWorkersRoute
   '/admin/administration/ai-provider': typeof AdminAdministrationAiProviderRoute
   '/admin/administration/announcements': typeof AdminAdministrationAnnouncementsRoute
   '/admin/administration/api-keys': typeof AdminAdministrationApiKeysRoute
@@ -253,6 +305,8 @@ export interface FileRoutesById {
   '/admin/administration/users': typeof AdminAdministrationUsersRoute
   '/admin/administration/webhooks': typeof AdminAdministrationWebhooksRoute
   '/admin/administration/workers': typeof AdminAdministrationWorkersRoute
+  '/app/runs/$id': typeof AppRunsIdRoute
+  '/app/runs/': typeof AppRunsIndexRoute
   '/admin/administration/roles_/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users_/$userId': typeof AdminAdministrationUsersUserIdRoute
 }
@@ -262,6 +316,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/admin'
+    | '/app'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -270,6 +325,9 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/app/new'
+    | '/app/settings'
+    | '/app/workers'
     | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
@@ -282,6 +340,8 @@ export interface FileRouteTypes {
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
     | '/admin/administration/workers'
+    | '/app/runs/$id'
+    | '/app/runs/'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
   fileRoutesByTo: FileRoutesByTo
@@ -289,6 +349,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/admin'
+    | '/app'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -297,6 +358,9 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/app/new'
+    | '/app/settings'
+    | '/app/workers'
     | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
@@ -309,6 +373,8 @@ export interface FileRouteTypes {
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
     | '/admin/administration/workers'
+    | '/app/runs/$id'
+    | '/app/runs'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
   id:
@@ -316,6 +382,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/admin'
+    | '/app'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -324,6 +391,9 @@ export interface FileRouteTypes {
     | '/admin/account'
     | '/admin/dashboard'
     | '/admin/notifications'
+    | '/app/new'
+    | '/app/settings'
+    | '/app/workers'
     | '/admin/administration/ai-provider'
     | '/admin/administration/announcements'
     | '/admin/administration/api-keys'
@@ -336,6 +406,8 @@ export interface FileRouteTypes {
     | '/admin/administration/users'
     | '/admin/administration/webhooks'
     | '/admin/administration/workers'
+    | '/app/runs/$id'
+    | '/app/runs/'
     | '/admin/administration/roles_/$roleId'
     | '/admin/administration/users_/$userId'
   fileRoutesById: FileRoutesById
@@ -344,6 +416,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcceptInviteRoute: typeof AcceptInviteRoute
   AdminRoute: typeof AdminRouteWithChildren
+  AppRoute: typeof AppRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -372,6 +445,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -429,6 +509,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof AdminNotificationsRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/app/new': {
+      id: '/app/new'
+      path: '/new'
+      fullPath: '/app/new'
+      preLoaderRoute: typeof AppNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/settings': {
+      id: '/app/settings'
+      path: '/settings'
+      fullPath: '/app/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/workers': {
+      id: '/app/workers'
+      path: '/workers'
+      fullPath: '/app/workers'
+      preLoaderRoute: typeof AppWorkersRouteImport
+      parentRoute: typeof AppRoute
     }
     '/admin/administration/ai-provider': {
       id: '/admin/administration/ai-provider'
@@ -514,6 +615,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdministrationWorkersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/app/runs/': {
+      id: '/app/runs/'
+      path: '/runs'
+      fullPath: '/app/runs/'
+      preLoaderRoute: typeof AppRunsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/runs/$id': {
+      id: '/app/runs/$id'
+      path: '/runs/$id'
+      fullPath: '/app/runs/$id'
+      preLoaderRoute: typeof AppRunsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/admin/administration/roles_/$roleId': {
       id: '/admin/administration/roles_/$roleId'
       path: '/administration/roles/$roleId'
@@ -573,10 +688,29 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface AppRouteChildren {
+  AppNewRoute: typeof AppNewRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppWorkersRoute: typeof AppWorkersRoute
+  AppRunsIdRoute: typeof AppRunsIdRoute
+  AppRunsIndexRoute: typeof AppRunsIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppNewRoute: AppNewRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppWorkersRoute: AppWorkersRoute,
+  AppRunsIdRoute: AppRunsIdRoute,
+  AppRunsIndexRoute: AppRunsIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcceptInviteRoute: AcceptInviteRoute,
   AdminRoute: AdminRouteWithChildren,
+  AppRoute: AppRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,

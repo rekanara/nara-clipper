@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Rekanara
 
-"""Drive one clip run through a real server and a real worker (M5 acceptance).
+"""Drive clip runs through a real server and a real worker (M5 + M6 acceptance).
 
 Signs in, creates a worker token, uploads VIDEO through the resumable upload
 API, starts a run, launches the worker (local process or a container on its own
-network), waits for the run to finish and checks a rendered clip.
+network), waits for the run to finish and checks a rendered clip. Then asks for
+the ZIP (built by the worker) and checks its files, and reruns with another
+aspect and another duration, checking that the analysis is not redone.
 
 Usage: python scripts/worker_e2e.py API_URL VIDEO [--docker IMAGE --host-addr IP]
 """
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import signal
@@ -20,6 +23,8 @@ import sys
 import tempfile
 import time
 import uuid
+import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -84,19 +89,79 @@ def main() -> int:
         cmd = ["uv", "run", "--project", "engine", "naraclipper", "worker", "--server", root]
     proc = subprocess.Popen(cmd, env=None if a.docker else env)  # noqa: S603
 
-    seen, v = "", {}
-    try:
+    terminal = ("DONE", "DONE_WITH_WARNINGS", "FAILED", "CANCELED")
+
+    def wait(run_id: str, done: Callable[[dict], bool]) -> dict:
+        seen, v = "", {}
         deadline = time.time() + a.timeout
         while time.time() < deadline:
-            v = data(api.get(f"/runs/{run['id']}"))
+            v = data(api.get(f"/runs/{run_id}"))
             if v["status"] != seen:
                 seen = v["status"]
                 print(f"  {seen} {v['progress']:.2f}", flush=True)
-            if v["status"] in ("DONE", "DONE_WITH_WARNINGS", "FAILED", "CANCELED"):
-                break
+            if done(v):
+                return v
             if proc.poll() is not None:
                 sys.exit(f"worker exited with {proc.returncode}")
             time.sleep(2)
+        sys.exit(f"timeout waiting for run {run_id}")
+
+    def finished(run_id: str) -> dict:
+        v = wait(run_id, lambda v: v["status"] in terminal)
+        print(json.dumps({k: v.get(k) for k in ("status", "warnings", "error")}, ensure_ascii=False))
+        if v["status"] not in ("DONE", "DONE_WITH_WARNINGS") or not any(c["status"] == "READY" for c in v["clips"]):
+            sys.exit("run did not produce a ready clip")
+        return v
+
+    def analysis_jobs() -> int:
+        kinds = ("media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align")
+        return sum(int(api.get("/jobs", params={"kind": k, "limit": 1}).json()["meta"]["total"]) for k in kinds)
+
+    def probe(url: str) -> dict:
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+            f.write(httpx.get(url).raise_for_status().content)
+            f.flush()
+            out = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", f.name], capture_output=True, check=True)
+        return json.loads(out.stdout)
+
+    ok = True
+    try:
+        v = finished(run["id"])
+        ready = [c for c in v["clips"] if c["status"] == "READY"]
+        p = probe(ready[0]["videoUrl"])
+        video = next(s for s in p["streams"] if s["codec_type"] == "video")
+        print(f"clip 1: {video['width']}x{video['height']} {video['codec_name']}, {len(ready)} ready of {len(v['clips'])}")
+        ok &= (video["width"], video["height"]) == (1080, 1920)
+
+        # ZIP built by the worker (PRD 6.5): MP4 + SRT + recipe per ready clip.
+        r = api.post(f"/runs/{run['id']}/bundle")
+        print(f"bundle: {r.status_code} {data(r)['status']}", flush=True)
+        b = wait(run["id"], lambda v: v["bundle"]["status"] in ("READY", "FAILED"))["bundle"]
+        if b["status"] != "READY":
+            sys.exit("bundle failed")
+        with zipfile.ZipFile(io.BytesIO(httpx.get(b["url"]).raise_for_status().content)) as z:
+            names = sorted(z.namelist())
+        want = sorted(f"clip-{c['rank']:02d}.{ext}" for c in ready for ext in ("mp4", "srt", "recipe.json"))
+        print(f"zip: {names}")
+        ok &= names == want
+
+        # Rerun: other aspect keeps the moments, other duration picks again; no new analysis either way.
+        before = analysis_jobs()
+        for body in ({"aspect": "1:1"}, {"minMs": 15000, "maxMs": 30000}):
+            r2 = data(api.post(f"/runs/{run['id']}/rerun", json=body, headers={"Idempotency-Key": uuid.uuid4().hex}))
+            print(f"rerun {body}: {r2['id']} {r2['status']}", flush=True)
+            v2 = finished(r2["id"])
+            c = next(c for c in v2["clips"] if c["status"] == "READY")
+            vs = next(s for s in probe(c["videoUrl"])["streams"] if s["codec_type"] == "video")
+            dur = c["durationMs"] / 1000
+            print(f"  clip: {vs['width']}x{vs['height']}, {dur:.1f}s", flush=True)
+            if "aspect" in body:
+                ok &= vs["width"] == vs["height"] and [x["startMs"] for x in v2["clips"]] == [x["startMs"] for x in v["clips"]]
+            else:
+                ok &= dur <= 30.5
+        after = analysis_jobs()
+        print(f"analysis jobs before/after reruns: {before}/{after}")
+        ok &= after == before
     finally:
         if a.docker:
             subprocess.run(["docker", "stop", "-t", "130", net], capture_output=True)
@@ -104,17 +169,8 @@ def main() -> int:
         else:
             proc.send_signal(signal.SIGTERM)
         proc.wait(timeout=180)
-    print(json.dumps({k: v.get(k) for k in ("status", "warnings", "error")}, ensure_ascii=False))
-    ready = [c for c in v.get("clips", []) if c["status"] == "READY"]
-    if v.get("status") not in ("DONE", "DONE_WITH_WARNINGS") or not ready:
-        sys.exit("run did not produce a ready clip")
-    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
-        f.write(httpx.get(ready[0]["videoUrl"]).raise_for_status().content)
-        f.flush()
-        probe = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", f.name], capture_output=True, check=True).stdout)
-    video = next(s for s in probe["streams"] if s["codec_type"] == "video")
-    print(f"clip 1: {video['width']}x{video['height']} {video['codec_name']}, {len(ready)} ready of {len(v['clips'])}; worker exit {proc.returncode}")
-    return 0 if (video["width"], video["height"]) == (1080, 1920) else 1
+    print(f"worker exit {proc.returncode}; {'PASS' if ok else 'FAIL'}")
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

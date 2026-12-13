@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
+import { createFileRoute } from "@tanstack/react-router"
+import { AppShell, requireSession } from "@/features/shell/app-shell"
+
+export const Route = createFileRoute("/app")({
+  beforeLoad: requireSession,
+  component: AppShell,
+})
