@@ -2,7 +2,7 @@
 
 Open source (AGPL-3.0) clip engine for clippers and clipping agencies: upload a long video or paste a YouTube link, press one button, download vertical clips with word-by-word captions. Self-hostable, with a local path for every AI step.
 
-Status: **v1.0 release candidate** (Phase 1, the clip engine). Install guides and the recipe schema reference are in the project site, a separate static repo: [rekanara/nara-clipper-site](https://github.com/rekanara/nara-clipper-site); changes in [`CHANGELOG.md`](CHANGELOG.md). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
+Status: **v1.0** (Phase 1, the clip engine; see Known limitations in the changelog). Install guides and the recipe schema reference are in the project site, a separate static repo: [rekanara/nara-clipper-site](https://github.com/rekanara/nara-clipper-site); changes in [`CHANGELOG.md`](CHANGELOG.md). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
 
 ```
 engine/          Python 3.12 package `naraclipper`: core (analysis, recipe, render), worker, CLI
