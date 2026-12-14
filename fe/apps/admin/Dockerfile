@@ -1,5 +1,5 @@
 # Build context is fe/ (the workspace root): docker build -f apps/admin/Dockerfile fe
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 RUN corepack enable
 WORKDIR /app
 COPY . .
