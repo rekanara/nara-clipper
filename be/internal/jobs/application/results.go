@@ -261,7 +261,7 @@ func (s *Service) candidates(ctx context.Context, run domain.Run) ([]map[string]
 	out := make([]map[string]any, 0, len(clips))
 	for _, c := range clips {
 		out = append(out, map[string]any{"start_ms": c.StartMs, "end_ms": c.EndMs, "score": c.Score, "title": c.Title,
-			"reason": c.Reason, "hashtags": c.Hashtags, "method": c.Method})
+			"reason": c.Reason, "hashtags": c.Hashtags, "method": c.Method, "model": c.Model})
 	}
 	return out, nil
 }

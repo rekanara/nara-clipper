@@ -198,8 +198,8 @@ UPDATE clip_run SET bundle_hash = NULL, bundle_key = NULL, bundle_at = NULL WHER
 SELECT * FROM jobs WHERE dedup_key = $1 ORDER BY created_at DESC LIMIT 1;
 
 -- name: InsertRunClip :exec
-INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);
+INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
 
 -- name: ListRunClips :many
 SELECT * FROM run_clip WHERE run_id = $1 ORDER BY rank;

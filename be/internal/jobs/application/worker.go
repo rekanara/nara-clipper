@@ -34,8 +34,13 @@ type Service struct {
 	Store  domain.Storage // nil: storage not configured, claims answer 503
 	Audit  kernel.Auditor
 	Limits func(ctx context.Context) domain.Limits
-	// LLM resolves the workspace provider with its decrypted key; nil = heuristics.
-	LLM func(ctx context.Context) (*domain.LLM, error)
+	// LLM resolves the workspace model chain with decrypted keys, in the
+	// order to try (decision D50); empty = heuristics.
+	LLM func(ctx context.Context) ([]domain.LLM, error)
+	// Ping resolves the connection a llm.ping job checks; PingDone stores
+	// the result on it (ai module).
+	Ping     func(ctx context.Context, connectionID string) (domain.LLM, error)
+	PingDone func(ctx context.Context, connectionID string, r domain.PingResult) error
 	// ValidateRecipe checks a recipe against the JSON Schema.
 	ValidateRecipe func(raw []byte) error
 	// Token returns a random URL-safe string of n bytes.
@@ -247,22 +252,21 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		if _, err := analysis("media.json", "transcript.json", "signals.json", "scenes.json", "faces.json"); err != nil {
 			return nil, err
 		}
-		var llm *domain.LLM
-		if s.LLM != nil && s.Limits(ctx).LLMMoments {
-			if llm, err = s.LLM(ctx); err != nil {
-				return nil, err
-			}
-		}
 		st := run.Settings
 		cands, err := s.candidates(ctx, run)
 		if err != nil {
 			return nil, err
 		}
-		if cands != nil {
-			llm = nil // the parent's moments are kept; no model call (decision M6 A7)
+		// With the parent's moments kept there is no model call (decision M6 A7),
+		// so the chain is not built and the round robin does not move.
+		var llm []domain.LLM
+		if cands == nil && s.LLM != nil && s.Limits(ctx).LLMMoments {
+			if llm, err = s.LLM(ctx); err != nil {
+				return nil, err
+			}
 		}
 		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "language": st.Language,
-			"llm": llm, "candidates": cands}
+			"llms": llm, "candidates": cands}
 	case domain.KindRender:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)
 		if err != nil {
@@ -285,6 +289,12 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		if err := s.bundlePayload(ctx, j, c); err != nil {
 			return nil, err
 		}
+	case domain.KindPing:
+		spec, err := s.Ping(ctx, pingConnection(j))
+		if err != nil {
+			return nil, err
+		}
+		c.Params = map[string]any{"llm": spec}
 	default:
 		return nil, fmt.Errorf("unknown kind %s", j.Kind)
 	}
@@ -539,4 +549,27 @@ func deref(p *string) string {
 		return ""
 	}
 	return *p
+}
+
+// EnqueuePing queues a connection test (decision D50). No dedup key: each
+// request is its own check.
+func (s *Service) EnqueuePing(ctx context.Context, connectionID string) error {
+	_, err := s.Repo.Enqueue(ctx, domain.NewJob{Kind: domain.KindPing, Params: map[string]any{"connection_id": connectionID}, Priority: 10})
+	return err
+}
+
+func pingConnection(j domain.Job) string {
+	var p struct {
+		ConnectionID string `json:"connection_id"`
+	}
+	_ = json.Unmarshal(j.Params, &p)
+	return p.ConnectionID
+}
+
+// pinged hands a test result to the ai module.
+func (s *Service) pinged(ctx context.Context, j domain.Job, r domain.PingResult) error {
+	if s.PingDone == nil {
+		return nil
+	}
+	return s.PingDone(ctx, pingConnection(j), r)
 }

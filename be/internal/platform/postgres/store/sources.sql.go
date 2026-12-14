@@ -7,7 +7,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 )
 
@@ -255,25 +254,6 @@ func (q *Queries) ExpiredUploads(ctx context.Context) ([]UploadSession, error) {
 		return nil, err
 	}
 	return items, nil
-}
-
-const getAIProvider = `-- name: GetAIProvider :one
-SELECT tenant_id, protocol, base_url, api_key_enc, api_key_hint, models, updated_at FROM ai_provider WHERE tenant_id = $1
-`
-
-func (q *Queries) GetAIProvider(ctx context.Context, tenantID string) (AiProvider, error) {
-	row := q.db.QueryRow(ctx, getAIProvider, tenantID)
-	var i AiProvider
-	err := row.Scan(
-		&i.TenantID,
-		&i.Protocol,
-		&i.BaseUrl,
-		&i.ApiKeyEnc,
-		&i.ApiKeyHint,
-		&i.Models,
-		&i.UpdatedAt,
-	)
-	return i, err
 }
 
 const getSource = `-- name: GetSource :one
@@ -549,43 +529,4 @@ func (q *Queries) UploadKeyKnown(ctx context.Context, storageKey string) (bool, 
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
-}
-
-const upsertAIProvider = `-- name: UpsertAIProvider :one
-INSERT INTO ai_provider (tenant_id, protocol, base_url, api_key_enc, api_key_hint, models, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
-ON CONFLICT (tenant_id) DO UPDATE SET protocol = EXCLUDED.protocol, base_url = EXCLUDED.base_url,
-    api_key_enc = EXCLUDED.api_key_enc, api_key_hint = EXCLUDED.api_key_hint, models = EXCLUDED.models, updated_at = now()
-RETURNING tenant_id, protocol, base_url, api_key_enc, api_key_hint, models, updated_at
-`
-
-type UpsertAIProviderParams struct {
-	TenantID   string
-	Protocol   string
-	BaseUrl    *string
-	ApiKeyEnc  *string
-	ApiKeyHint *string
-	Models     json.RawMessage
-}
-
-func (q *Queries) UpsertAIProvider(ctx context.Context, arg UpsertAIProviderParams) (AiProvider, error) {
-	row := q.db.QueryRow(ctx, upsertAIProvider,
-		arg.TenantID,
-		arg.Protocol,
-		arg.BaseUrl,
-		arg.ApiKeyEnc,
-		arg.ApiKeyHint,
-		arg.Models,
-	)
-	var i AiProvider
-	err := row.Scan(
-		&i.TenantID,
-		&i.Protocol,
-		&i.BaseUrl,
-		&i.ApiKeyEnc,
-		&i.ApiKeyHint,
-		&i.Models,
-		&i.UpdatedAt,
-	)
-	return i, err
 }

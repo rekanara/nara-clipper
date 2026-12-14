@@ -60,16 +60,6 @@ SELECT EXISTS (SELECT 1 FROM source WHERE storage_key = $1);
 -- name: StorageUsedBytes :one
 SELECT coalesce(sum(size_bytes), 0)::bigint FROM source WHERE storage_key IS NOT NULL;
 
--- name: GetAIProvider :one
-SELECT * FROM ai_provider WHERE tenant_id = $1;
-
--- name: UpsertAIProvider :one
-INSERT INTO ai_provider (tenant_id, protocol, base_url, api_key_enc, api_key_hint, models, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, now())
-ON CONFLICT (tenant_id) DO UPDATE SET protocol = EXCLUDED.protocol, base_url = EXCLUDED.base_url,
-    api_key_enc = EXCLUDED.api_key_enc, api_key_hint = EXCLUDED.api_key_hint, models = EXCLUDED.models, updated_at = now()
-RETURNING *;
-
 -- name: HasUsers :one
 SELECT EXISTS (SELECT 1 FROM "user" WHERE deleted_at IS NULL);
 

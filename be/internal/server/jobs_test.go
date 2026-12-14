@@ -33,7 +33,7 @@ var (
 
 var goodCaps = map[string]any{
 	"engine_version": "1.0.0", "schema_versions": []int{1}, "gpu": false, "vram_gb": 0, "encoders": []string{"libx264"}, "models": []string{},
-	"kinds": []string{"source.download", "media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align", "moments.suggest", "render.final", "bundle.zip"},
+	"kinds": []string{"source.download", "media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align", "moments.suggest", "render.final", "bundle.zip", "llm.ping"},
 }
 
 // wdo calls the worker API with a worker token.
@@ -104,7 +104,7 @@ func (e *env) work(tok string, job map[string]any) {
 		result = map[string]any{"language": "id"}
 	case "moments.suggest":
 		clip := func(rank int, rec json.RawMessage) map[string]any {
-			return map[string]any{"rank": rank, "start_ms": 1000, "end_ms": 31000, "score": 0.9, "title": "Klip", "reason": "lucu", "hashtags": []string{"#a"}, "method": "heuristic", "recipe": rec}
+			return map[string]any{"rank": rank, "start_ms": 1000, "end_ms": 31000, "score": 0.9, "title": "Klip", "reason": "lucu", "hashtags": []string{"#a"}, "method": "llm", "model": "claude:claude-opus-5-5", "recipe": rec}
 		}
 		result = map[string]any{"clips": []any{clip(1, recipe(e.t)), clip(2, json.RawMessage(`{"schema_version":1}`))}, "warnings": []any{}}
 	case "render.final":
@@ -112,6 +112,8 @@ func (e *env) work(tok string, job map[string]any) {
 		result = map[string]any{"duration_ms": 30000, "size_bytes": 1}
 	case "bundle.zip":
 		e.produce(tok, id, "bundle.zip")
+	case "llm.ping":
+		result = map[string]any{"ok": true, "latency_ms": 120, "model": "claude-opus-5-5"}
 	default:
 		e.t.Fatalf("unexpected kind %v", job["kind"])
 	}

@@ -9,14 +9,34 @@ import (
 	"time"
 )
 
-type AiProvider struct {
+type AiConnection struct {
+	ID         string
 	TenantID   string
+	Name       string
 	Protocol   string
 	BaseUrl    *string
 	ApiKeyEnc  *string
 	ApiKeyHint *string
-	Models     json.RawMessage
+	TestStatus *string
+	TestAt     *time.Time
+	TestMs     *int32
+	TestModel  *string
+	TestError  *string
+	CreatedAt  time.Time
 	UpdatedAt  time.Time
+}
+
+type AiModel struct {
+	ID           string
+	TenantID     string
+	ConnectionID string
+	Task         string
+	Model        *string
+	Priority     int32
+	Enabled      bool
+	LastUsedAt   *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type Analysis struct {
@@ -231,6 +251,7 @@ type RunClip struct {
 	SizeBytes  *int64
 	Warnings   json.RawMessage
 	Error      *string
+	Model      *string
 }
 
 type Source struct {

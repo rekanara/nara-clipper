@@ -33,9 +33,10 @@ const (
 	KindMoments    = "moments.suggest"
 	KindRender     = "render.final"
 	KindBundle     = "bundle.zip"
+	KindPing       = "llm.ping" // connection test, no run (decision D50)
 )
 
-var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle}
+var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing}
 
 // BundleTTL is how long a run's ZIP is kept (PRD 6.5 "Siklus penyimpanan").
 const BundleTTL = 7 * 24 * time.Hour
@@ -315,6 +316,7 @@ type Clip struct {
 	Reason     string          `json:"reason"`
 	Hashtags   []string        `json:"hashtags"`
 	Method     string          `json:"method"`
+	Model      *string         `json:"model"` // the LLM that picked the moment; nil: heuristics
 	Recipe     json.RawMessage `json:"recipe"`
 	Status     string          `json:"status"`
 	VideoKey   *string         `json:"-"`
@@ -437,7 +439,8 @@ type Storage interface {
 	Remove(ctx context.Context, key string) error
 }
 
-// LLM is the workspace provider handed to a moments.suggest job.
+// LLM is one entry of the model chain handed to a moments.suggest job, or
+// the connection a llm.ping job checks.
 type LLM struct {
 	Protocol string  `json:"protocol"`
 	BaseURL  *string `json:"base_url"`
@@ -446,6 +449,14 @@ type LLM struct {
 }
 
 // Limits are installation settings the queue reads (decision M5 A5, A8).
+// PingResult is what a llm.ping job reports.
+type PingResult struct {
+	OK    bool    `json:"ok"`
+	Ms    *int32  `json:"latency_ms"`
+	Model *string `json:"model"`
+	Error *string `json:"error"`
+}
+
 type Limits struct {
 	Defaults       Settings
 	RunsPerUser    int

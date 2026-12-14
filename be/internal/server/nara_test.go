@@ -427,51 +427,6 @@ func TestSetupWizard(t *testing.T) {
 	}
 }
 
-func TestAIProviderKeyEncrypted(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-	e.seedUser("ai@x.io", policy.Permission{Resource: "aiProviders", Action: "manage"})
-	tok, _ := e.login("ai@x.io")
-
-	r := e.do("GET", "/ai-providers", nil, bearer(tok))
-	expect(t, r, 200)
-	if r.data()["protocol"] != "claude" || r.data()["hasKey"] != false {
-		t.Fatalf("default provider: %s", r.Raw)
-	}
-	secret := "sk-ant-test-0123456789abcd"
-	r = e.do("PUT", "/ai-providers", map[string]any{"protocol": "openai", "baseUrl": "http://10.0.0.5:11434/v1/", "models": map[string]string{"moments": "qwen3"}, "apiKey": secret}, bearer(tok))
-	expect(t, r, 200)
-	if strings.Contains(string(r.Raw), secret) || r.data()["keyHint"] != "••••abcd" || r.data()["baseUrl"] != "http://10.0.0.5:11434/v1" {
-		t.Fatalf("put: %s", r.Raw)
-	}
-	var enc string
-	must(t, e.pool.QueryRow(ctx, `SELECT api_key_enc FROM ai_provider`).Scan(&enc))
-	ring, _ := crypto.ParseKeyring(testEncryptionKeys)
-	if plain, err := ring.Decrypt(enc); strings.Contains(enc, secret) || err != nil || plain != secret {
-		t.Fatalf("stored key must be ciphertext that decrypts: %q %v", enc, err)
-	}
-	var audit string
-	must(t, e.pool.QueryRow(ctx, `SELECT coalesce(string_agg(after::text, ''), '') FROM audit_log WHERE action = 'ai_provider.update'`).Scan(&audit))
-	if audit == "" || strings.Contains(audit, secret) {
-		t.Fatalf("audit must record the change without the key: %s", audit)
-	}
-	// No apiKey keeps it; "" clears it.
-	r = e.do("PUT", "/ai-providers", map[string]any{"protocol": "claude"}, bearer(tok))
-	if r.data()["hasKey"] != true {
-		t.Fatalf("omitted key must be kept: %s", r.Raw)
-	}
-	r = e.do("PUT", "/ai-providers", map[string]any{"protocol": "claude", "apiKey": ""}, bearer(tok))
-	if r.data()["hasKey"] != false {
-		t.Fatalf("empty key must clear: %s", r.Raw)
-	}
-	expect(t, e.do("PUT", "/ai-providers", map[string]any{"protocol": "gemini"}, bearer(tok)), 400)
-	expect(t, e.do("PUT", "/ai-providers", map[string]any{"protocol": "openai", "baseUrl": "ftp://x"}, bearer(tok)), 400, "AI_PROVIDER_INVALID")
-	expect(t, e.do("PUT", "/ai-providers", map[string]any{"protocol": "openai", "models": map[string]string{"nope": "x"}}, bearer(tok)), 400, "AI_PROVIDER_INVALID")
-	e.seedUser("noai@x.io")
-	ntok, _ := e.login("noai@x.io")
-	expect(t, e.do("GET", "/ai-providers", nil, bearer(ntok)), 403)
-}
-
 // fakeGoogle is a minimal OIDC provider: discovery, JWKS and a token
 // endpoint that returns an ID token with the claims the test sets.
 type fakeGoogle struct {

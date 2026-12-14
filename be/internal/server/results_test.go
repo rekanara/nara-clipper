@@ -205,7 +205,7 @@ func TestRunResults(t *testing.T) {
 	id2 := rerun("rerun-0001", map[string]any{"aspect": "1:1"})
 	mj := e.claim(wk)
 	p := mj["params"].(map[string]any)
-	if mj["kind"] != "moments.suggest" || len(p["candidates"].([]any)) != 2 || p["llm"] != nil || p["aspect"] != "1:1" || p["clips"].(float64) != 10 {
+	if mj["kind"] != "moments.suggest" || len(p["candidates"].([]any)) != 2 || p["llms"] != nil || p["aspect"] != "1:1" || p["clips"].(float64) != 10 {
 		t.Fatalf("rerun moments: %v", p)
 	}
 	e.work(wk, mj)

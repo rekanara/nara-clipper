@@ -381,6 +381,8 @@ func (s *Service) RetryJob(ctx context.Context, id string) error {
 			return domain.ErrJobState.WithDetail(err.Error())
 		}
 		switch j.Kind {
+		case domain.KindPing:
+			return nil
 		case domain.KindDownload:
 			return s.Repo.SetSourceStatus(ctx, *j.SourceID, sourceDownloading, nil)
 		case domain.KindMoments, domain.KindRender:

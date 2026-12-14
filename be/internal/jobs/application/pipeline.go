@@ -264,6 +264,7 @@ type momentsResult struct {
 		Reason   string           `json:"reason"`
 		Hashtags []string         `json:"hashtags"`
 		Method   string           `json:"method"`
+		Model    *string          `json:"model"`
 		Recipe   json.RawMessage  `json:"recipe"`
 		Warnings []domain.Warning `json:"warnings"`
 	} `json:"clips"`
@@ -301,6 +302,12 @@ func (s *Service) apply(ctx context.Context, j domain.Job, raw json.RawMessage) 
 		return s.rendered(ctx, j, raw)
 	case domain.KindBundle:
 		return s.bundled(ctx, j)
+	case domain.KindPing:
+		var r domain.PingResult
+		if err := decode(raw, &r); err != nil {
+			return err
+		}
+		return s.pinged(ctx, j, r)
 	}
 	var r stageResult
 	if err := decode(raw, &r); err != nil {
@@ -431,7 +438,7 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 	for i, c := range r.Clips {
 		clip := domain.Clip{
 			ID: kernel.NewID(), RunID: run.ID, Rank: int32(i + 1), StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score,
-			Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Recipe: c.Recipe, Status: domain.ClipPending, Warnings: c.Warnings,
+			Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: domain.ClipPending, Warnings: c.Warnings,
 		}
 		if clip.Hashtags == nil {
 			clip.Hashtags = []string{}
@@ -627,6 +634,9 @@ func (s *Service) dependentsFailed(ctx context.Context, j domain.Job, code, msg 
 		return s.finishIfDone(ctx, clip.RunID)
 	case domain.KindBundle: // the user can ask for the ZIP again
 		return nil
+	case domain.KindPing:
+		m := code + ": " + msg
+		return s.pinged(ctx, j, domain.PingResult{Error: &m})
 	default:
 		a, err := s.analysisFor(ctx, j)
 		if err != nil {

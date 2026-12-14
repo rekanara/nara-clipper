@@ -68,7 +68,7 @@ func toRun(r store.ClipRun) domain.Run {
 
 func toClip(c store.RunClip) domain.Clip {
 	return domain.Clip{ID: c.ID, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason,
-		Hashtags: c.Hashtags, Method: c.Method, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
+		Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
 		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error}
 }
 
@@ -440,7 +440,7 @@ func (r Repository) InsertClip(ctx context.Context, c domain.Clip) error {
 	return exec(ctx, r, func(q *store.Queries) error {
 		return q.InsertRunClip(ctx, store.InsertRunClipParams{ID: c.ID, TenantID: kernel.TenantFrom(ctx), RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs,
 			EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Recipe: c.Recipe,
-			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings))})
+			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings)), Model: c.Model})
 	})
 }
 

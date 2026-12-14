@@ -19,6 +19,7 @@ import (
 	accountinfra "github.com/rekanara/nara-clipper/be/internal/account/infrastructure"
 	accounthttp "github.com/rekanara/nara-clipper/be/internal/account/interface/http"
 	aiapp "github.com/rekanara/nara-clipper/be/internal/ai/application"
+	aidomain "github.com/rekanara/nara-clipper/be/internal/ai/domain"
 	aiinfra "github.com/rekanara/nara-clipper/be/internal/ai/infrastructure"
 	aihttp "github.com/rekanara/nara-clipper/be/internal/ai/interface/http"
 	annapp "github.com/rekanara/nara-clipper/be/internal/announcements/application"
@@ -190,7 +191,7 @@ func wire(d Deps) (handlers, Background) {
 		jobsStore = jobsinfra.Storage{Store: d.Files}
 	}
 	hub := jobsinfra.NewHub(d.Pool)
-	ai := &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor}
+	ai := &aiapp.Service{Repo: aiinfra.Repository{DB: db}, Cipher: keyring, Audit: auditor, Tx: db}
 	jobs := &jobsapp.Service{
 		Repo: jobsinfra.Repository{DB: db}, Tx: db, Store: jobsStore, Audit: auditor, Token: crypto.RandomToken,
 		Limits: func(ctx context.Context) jobsdomain.Limits {
@@ -200,13 +201,24 @@ func wire(d Deps) (handlers, Background) {
 				RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
 				URLMaxSeconds: v.URLMaxDurationMin * 60, URLMaxBytes: v.URLMaxBytes, LLMMoments: v.Features.LLMMoments}
 		},
-		LLM: func(ctx context.Context) (*jobsdomain.LLM, error) {
-			p, key, ok, err := ai.Credentials(ctx)
-			if err != nil || !ok {
-				return nil, err
+		LLM: func(ctx context.Context) ([]jobsdomain.LLM, error) {
+			specs, err := ai.Chain(ctx, aidomain.TaskMoments)
+			out := make([]jobsdomain.LLM, len(specs))
+			for i, sp := range specs {
+				out[i] = jobsdomain.LLM(sp)
 			}
-			model := p.Models["moments"]
-			return &jobsdomain.LLM{Protocol: p.Protocol, BaseURL: p.BaseURL, APIKey: key, Model: httpxPtr(model)}, nil
+			return out, err
+		},
+		Ping: func(ctx context.Context, id string) (jobsdomain.LLM, error) {
+			sp, err := ai.PingSpec(ctx, id)
+			return jobsdomain.LLM(sp), err
+		},
+		PingDone: func(ctx context.Context, id string, r jobsdomain.PingResult) error {
+			t := aidomain.Test{Status: aidomain.TestFailed, Ms: r.Ms, Model: r.Model, Error: r.Error}
+			if r.OK {
+				t.Status = aidomain.TestOK
+			}
+			return ai.RecordTest(ctx, id, t)
 		},
 		ValidateRecipe: func(raw []byte) error {
 			fields, err := recipedomain.Validate(raw)
@@ -219,6 +231,7 @@ func wire(d Deps) (handlers, Background) {
 			return nil
 		},
 	}
+	ai.EnqueuePing = jobs.EnqueuePing
 	sources := &sourceapp.Service{Repo: sourceinfra.Repository{DB: db}, Store: sourceStore, Audit: auditor, Tx: db, EnqueueDownload: jobs.EnqueueDownload,
 		Limits: func(ctx context.Context) sourcedomain.Limits {
 			v, _ := settings.Get(ctx)
@@ -296,11 +309,4 @@ func wire(d Deps) (handlers, Background) {
 		setup:   setuphttp.Handler{Svc: setup},
 		jobs:    jobshttp.Handler{Svc: jobs, Events: hub},
 	}, Background{System: system, Sweeper: sweeper, Setup: setup, Jobs: jobs, Events: hub, Lock: db.TryLock}
-}
-
-func httpxPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
