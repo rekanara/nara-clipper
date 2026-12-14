@@ -321,4 +321,5 @@ Workflow GitHub Pages sudah disiapkan tetapi hanya `workflow_dispatch` sampai re
 Menggantikan lokasi di D48. Situs dipindah dari `fe/apps/site` ke repo terpisah `rekanara/nara-clipper-site` (riwayat git ikut).
 - Wajib statis: `output: "static"`, hasil build hanya HTML/CSS/JS dan aset web; cek `scripts/check-static.mjs` menggagalkan build bila ada yang lain.
 - `nc-tokens.css` dan `schema/recipe/v1.schema.json` disalin ke repo situs. Sumber kebenaran skema tetap di repo ini; setelah perubahan resep, jalankan `scripts/sync-schema.sh` di repo situs.
-- CI dan workflow GitHub Pages ikut pindah; repo ini tidak lagi membangun situs.
+- CI ikut pindah; repo ini tidak lagi membangun situs.
+- Hosting: VPS dengan Coolify di `https://clipper.rekanara.id`, dari `Dockerfile` (build Astro, disajikan nginx). Tidak memakai GitHub Pages.
