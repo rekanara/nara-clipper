@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react"
 import { AppLogo } from "@/components/app-logo"
+import { useT } from "@/i18n"
 import { usePublicSettings } from "@/lib/public-settings"
 
 function Brand({
@@ -12,12 +13,15 @@ function Brand({
   appName: string
   logoUrl: string | null
 }) {
+  const t = useT()
   return (
     <div className="flex items-center gap-2.5">
       <AppLogo logoUrl={logoUrl} className="size-8" />
       <div className="grid leading-tight">
         <span className="text-body font-bold">{appName}</span>
-        <span className="text-xs text-muted-foreground">Admin panel</span>
+        <span className="text-xs text-muted-foreground">
+          {t("auth.brandSub")}
+        </span>
       </div>
     </div>
   )
@@ -34,8 +38,9 @@ export function AuthLayout({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const t = useT()
   const settings = usePublicSettings()
-  const appName = settings.data?.appName ?? "Rekanara"
+  const appName = settings.data?.appName ?? "Nara Clipper"
   const logoUrl = settings.data?.logoUrl ?? null
   const loginNotice = settings.data?.loginNotice
   const supportEmail = settings.data?.supportEmail
@@ -46,12 +51,10 @@ export function AuthLayout({
         <Brand appName={appName} logoUrl={logoUrl} />
         <div className="flex flex-col gap-4">
           <h1 className="max-w-xl text-[34px] leading-[1.15] font-bold tracking-[-0.02em] text-balance">
-            {settings.data?.tagline ||
-              "Users, roles and app settings in one panel."}
+            {settings.data?.tagline || t("auth.tagline")}
           </h1>
           <p className="max-w-lg text-body text-muted-foreground">
-            Per-resource permissions, two-step verification and an audit trail
-            for every important change.
+            {t("auth.taglineSub")}
           </p>
         </div>
       </aside>
@@ -75,7 +78,7 @@ export function AuthLayout({
           {children}
           {supportEmail && (
             <p className="text-xs text-muted-foreground">
-              Need help? Contact{" "}
+              {t("auth.help")}{" "}
               <a
                 href={`mailto:${supportEmail}`}
                 className="font-semibold text-mint-text hover:underline"

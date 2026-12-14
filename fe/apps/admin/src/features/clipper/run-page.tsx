@@ -15,7 +15,14 @@ import {
   DialogTrigger,
 } from "@app/ui/components/dialog"
 import { ConfirmAction } from "@/components/confirm-action"
-import { errorText, fmtBytes, fmtDuration, useLocale, useT } from "@/i18n"
+import {
+  errorText,
+  fmtBytes,
+  fmtDuration,
+  hasKey,
+  useLocale,
+  useT,
+} from "@/i18n"
 import { runsApi } from "./api"
 import { useRunStream } from "./run-stream"
 import { RunTag } from "./run-tag"
@@ -107,12 +114,12 @@ function Progress({ run }: { run: RunView }) {
       <div className="grid content-start gap-5">
         <div className="rounded-card bg-surface p-6">
           <div className="font-display text-7xl font-bold" aria-hidden>
-            {Math.round(run.progress)}%
+            {Math.round(run.progress * 100)}%
           </div>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-3">
             <div
               className="h-full bg-mint-graphic"
-              style={{ width: `${run.progress}%` }}
+              style={{ width: `${run.progress * 100}%` }}
             />
           </div>
           <p className="sr-only" aria-live="polite">
@@ -224,11 +231,16 @@ function Results({ run }: { run: RunView }) {
       </div>
       {run.warnings.length > 0 && (
         <ul className="grid gap-1 rounded-panel bg-lilac-tint p-4 text-sm text-lilac-text">
-          {run.warnings.map((w) => (
-            <li key={w.code}>
-              <span className="font-mono">{w.code}</span> · {w.message}
-            </li>
-          ))}
+          {run.warnings.map((w, i) => {
+            const key = `warn.${w.code}`
+            // Known engine codes read in the UI language; the raw engine text
+            // stays in the tooltip for support.
+            return (
+              <li key={i} title={`${w.code}: ${w.message}`}>
+                {hasKey(key) ? t(key) : w.message}
+              </li>
+            )
+          })}
         </ul>
       )}
       <ClipGrid run={run} />

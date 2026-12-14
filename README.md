@@ -15,28 +15,42 @@ eval/            Golden set manifest for the quality metrics
 
 The server and dashboard are built on Rekanara's `govite-fullstack` boilerplate; the sections below describe what it already provides.
 
-![Dashboard](screenshots/dashboard.png)
+![Results](screenshots/clipper-results.png)
 
 ## Screenshots
 
-The admin uses the Nara theme on top of shadcn/ui: Inter, flat bordered cards, one indigo accent, and a checked dark mode. Names and emails in the screenshots are made-up demo data.
+Dark mode with the Nara theme is the default; light mode and English are one click away. Names, emails and the demo video are made up.
+
+Clipper (one-click flow):
 
 | | |
 | --- | --- |
-| ![Sign in](screenshots/login-light.png) Sign in | ![Users](screenshots/users.png) Users: filters, bulk actions, export/import |
-| ![User detail](screenshots/user-detail.png) User detail | ![Roles](screenshots/roles.png) Roles: permission matrix with scopes |
+| ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
+| ![Results](screenshots/clipper-results.png) Results: word-by-word captions, MP4/ZIP, rerun | ![History](screenshots/clipper-history.png) History |
+| ![Workers](screenshots/clipper-workers.png) Workers and install command | ![Settings](screenshots/clipper-settings.png) Clip defaults |
+| ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Create clips, English](screenshots/clipper-new-en.png) Create clips, English |
+| ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
+
+Admin (from the boilerplate, plus the worker queue):
+
+| | |
+| --- | --- |
+| ![Sign in](screenshots/login-dark.png) Sign in | ![Sign in, light](screenshots/login-light.png) Sign in, light |
+| ![Jobs](screenshots/jobs.png) Jobs: worker queue | ![Workers](screenshots/admin-workers.png) Workers and tokens |
+| ![AI provider](screenshots/ai-provider.png) AI provider (optional LLM) | ![Dashboard](screenshots/dashboard.png) Dashboard |
+| ![Users](screenshots/users.png) Users: filters, bulk actions, export/import | ![User detail](screenshots/user-detail.png) User detail |
+| ![Roles](screenshots/roles.png) Roles: permission matrix with scopes | ![Permissions](screenshots/permissions.png) Permission catalog |
 | ![Settings](screenshots/settings.png) Settings | ![Audit log](screenshots/audit-log.png) Audit log |
 | ![Announcements](screenshots/announcements.png) Announcements | ![Notifications](screenshots/notifications.png) Notifications |
 | ![System status](screenshots/system-status.png) System status | ![Account](screenshots/account.png) Account: profile, 2FA, sessions |
-| ![Permissions](screenshots/permissions.png) Permission catalog | ![Search](screenshots/search.png) Menu search (Ctrl K) |
 | ![Webhooks](screenshots/webhooks.png) Webhook events | ![API keys](screenshots/api-keys.png) API keys |
+| ![Search](screenshots/search.png) Menu search (Ctrl K) | ![Users, light](screenshots/users-light.png) Users, light |
 
-Dark mode:
+Project site (`fe/apps/site`):
 
 | | |
 | --- | --- |
-| ![Dashboard, dark](screenshots/dashboard-dark.png) Dashboard | ![Users, dark](screenshots/users-dark.png) Users |
-| ![Roles, dark](screenshots/roles-dark.png) Roles | ![Sign in, dark](screenshots/login-dark.png) Sign in |
+| ![Site](screenshots/site-home.png) Home | ![Recipe schema](screenshots/site-recipe-schema.png) Recipe schema reference |
 
 ## Features
 

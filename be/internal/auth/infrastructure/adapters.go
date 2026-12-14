@@ -41,7 +41,7 @@ func (c Crypto) ParseAccess(token string) (kernel.Principal, error) {
 	return kernel.Principal{ID: cl.Subject, RoleID: cl.RoleID, SessionID: cl.SID}, nil
 }
 
-const totpIssuer = "Rekanara"
+const totpIssuer = "Nara Clipper"
 
 // TOTP adapts pquerna/otp to domain.OTP.
 type TOTP struct{}

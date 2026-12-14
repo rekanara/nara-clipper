@@ -12,6 +12,10 @@ export const en: Record<MessageKey, string> = {
   "nav.workers": "Workers",
   "nav.settings": "Settings",
   "nav.admin": "Admin",
+  "search.placeholder": "Search menu…",
+  "search.title": "Search menu",
+  "search.description": "Jump to a page",
+  "search.empty": "No results.",
   "nav.clipper": "Clipper",
   "shell.toggleTheme": "Toggle theme",
   "shell.theme.light": "Light",
@@ -22,6 +26,11 @@ export const en: Record<MessageKey, string> = {
   "worker.card.online": "{count} online",
   "worker.card.none": "No worker online yet",
   "worker.card.manage": "Manage workers",
+  "auth.brandSub": "Open source clip engine",
+  "auth.tagline": "Long videos into vertical clips, ready to post.",
+  "auth.taglineSub":
+    "Upload a video or paste a YouTube link, press one button, and download clips with word-by-word captions.",
+  "auth.help": "Need help? Contact",
   "login.title": "Sign in to your account",
   "login.description": "Enter your email and password to access the dashboard.",
   "login.noAccount":
@@ -104,6 +113,20 @@ export const en: Record<MessageKey, string> = {
   "new.lastActive": "In progress",
   "new.lastDone": "Last finished",
   "new.none": "Nothing yet.",
+  "warn.E_FACE_NONE":
+    "No face found in the clip, so it uses the full frame with a blurred background.",
+  "warn.E_NO_SPEECH":
+    "Too little speech in the video, so moments were picked from audio energy.",
+  "warn.E_TOO_SHORT":
+    "The video is shorter than the minimum clip length, so the whole video became one clip.",
+  "warn.E_LLM_UNAVAILABLE":
+    "The AI provider could not be reached, so moments were picked with heuristics.",
+  "warn.E_LLM_INVALID":
+    "The AI answer for part of the video was invalid, so that part used heuristics.",
+  "warn.E_MEDIA_CORRUPT":
+    "Part of the video file is damaged; broken frames were skipped.",
+  "warn.W_HDR_NOT_TONEMAPPED":
+    "The HDR video was used without tone mapping, so colors may look washed out.",
   "run.untitled": "Untitled video",
   "run.notFound": "Run not found.",
   "run.parent": "From an earlier run",

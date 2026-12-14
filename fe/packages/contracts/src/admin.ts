@@ -188,7 +188,7 @@ export interface UserImportResult {
 }
 
 export const AppSettingsSchema = z.object({
-  appName: z.string().trim().min(1).max(100).default("Rekanara"),
+  appName: z.string().trim().min(1).max(100).default("Nara Clipper"),
   tagline: z.string().trim().max(150).nullable().default(null),
   description: z.string().trim().max(1000).nullable().default(null),
   supportEmail: z.email().nullable().default(null),

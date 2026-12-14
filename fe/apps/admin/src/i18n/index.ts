@@ -52,6 +52,9 @@ export function translate(
     : text
 }
 
+/** Narrows dynamic keys (e.g. `warn.${code}` from the engine) to known ones. */
+export const hasKey = (key: string): key is MessageKey => key in id
+
 export function useT() {
   const locale = useLocale()
   return (key: MessageKey, vars?: Record<string, string | number>) =>

@@ -67,7 +67,7 @@ type Features struct {
 }
 
 func Defaults() Settings {
-	return Settings{AppName: "Rekanara", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true,
+	return Settings{AppName: "Nara Clipper", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true,
 		Features: Features{URLDownload: true, LLMMoments: true}, SourceRetentionDays: 30, ResultRetentionDays: 90, UploadMaxBytes: 10 << 30,
 		URLMaxDurationMin: 180, URLMaxBytes: 4 << 30, Queue: Queue{RunsPerUser: 2, RunsPerInstall: 20},
 		ClipDefaults: ClipDefaults{Clips: 10, MinMs: 30_000, MaxMs: 60_000, Aspect: "9:16", Style: "karaoke-tebal"}}

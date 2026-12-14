@@ -10,6 +10,10 @@ export const id = {
   "nav.workers": "Worker",
   "nav.settings": "Pengaturan",
   "nav.admin": "Admin",
+  "search.placeholder": "Cari menu…",
+  "search.title": "Cari menu",
+  "search.description": "Lompat ke halaman",
+  "search.empty": "Tidak ada hasil.",
   "nav.clipper": "Clipper",
   "shell.toggleTheme": "Ganti tema",
   "shell.theme.light": "Terang",
@@ -20,6 +24,11 @@ export const id = {
   "worker.card.online": "{count} online",
   "worker.card.none": "Belum ada worker online",
   "worker.card.manage": "Kelola worker",
+  "auth.brandSub": "Mesin klip open source",
+  "auth.tagline": "Video panjang jadi klip vertikal siap unggah.",
+  "auth.taglineSub":
+    "Unggah video atau tempel tautan YouTube, tekan satu tombol, lalu unduh klip dengan caption kata per kata.",
+  "auth.help": "Butuh bantuan? Hubungi",
   "login.title": "Masuk ke akun Anda",
   "login.description": "Masukkan email dan kata sandi untuk membuka dashboard.",
   "login.noAccount": "Belum punya akun? Minta undangan ke administrator.",
@@ -104,6 +113,20 @@ export const id = {
   "new.lastActive": "Sedang diproses",
   "new.lastDone": "Terakhir selesai",
   "new.none": "Belum ada.",
+  "warn.E_FACE_NONE":
+    "Tidak ada wajah terdeteksi di klip, jadi dipakai bingkai penuh dengan latar diburamkan.",
+  "warn.E_NO_SPEECH":
+    "Ucapan di video terlalu sedikit, jadi momen dipilih dari energi suara.",
+  "warn.E_TOO_SHORT":
+    "Video lebih pendek dari durasi klip minimum, jadi seluruh video dijadikan satu klip.",
+  "warn.E_LLM_UNAVAILABLE":
+    "Provider AI tidak bisa dihubungi, jadi momen dipilih dengan heuristik.",
+  "warn.E_LLM_INVALID":
+    "Jawaban AI untuk sebagian video tidak valid, jadi bagian itu memakai heuristik.",
+  "warn.E_MEDIA_CORRUPT":
+    "Sebagian berkas video rusak; frame yang rusak dilewati.",
+  "warn.W_HDR_NOT_TONEMAPPED":
+    "Video HDR dipakai tanpa konversi warna, jadi warnanya bisa tampak pudar.",
   "run.untitled": "Video tanpa nama",
   "run.notFound": "Proses tidak ditemukan.",
   "run.parent": "Dari proses sebelumnya",

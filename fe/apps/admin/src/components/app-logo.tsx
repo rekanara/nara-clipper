@@ -2,11 +2,10 @@
 // Copyright (c) 2026 Rekanara
 
 import { cn } from "@app/ui/lib/utils"
+import symbolDark from "@/assets/nara-clipper-symbol-color-on-dark-small.svg"
+import symbolLight from "@/assets/nara-clipper-symbol-color-on-light-small.svg"
 
-/**
- * Default app mark, shown until a logo is uploaded in Settings. Strokes use
- * --primary so the mark follows a white-label colour.
- */
+/** Nara Clipper symbol, shown until a logo is uploaded in Settings. */
 export function AppLogo({
   logoUrl,
   className,
@@ -14,35 +13,12 @@ export function AppLogo({
   logoUrl?: string | null
   className?: string
 }) {
-  if (logoUrl)
-    return (
-      <img
-        src={logoUrl}
-        alt=""
-        className={cn("size-7 shrink-0 object-contain", className)}
-      />
-    )
+  const cls = cn("size-7 shrink-0 object-contain", className)
+  if (logoUrl) return <img src={logoUrl} alt="" className={cls} />
   return (
-    <svg
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      className={cn("size-7 shrink-0", className)}
-    >
-      <path
-        d="M9 25V12.5a4.5 4.5 0 0 1 8.2-2.6L19.5 13.6"
-        fill="none"
-        stroke="var(--primary)"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M13.5 18.4l2.3 3.7a4.5 4.5 0 0 0 8.2-2.6V7"
-        fill="none"
-        stroke="var(--primary)"
-        strokeOpacity="0.5"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-    </svg>
+    <>
+      <img src={symbolDark} alt="" className={cn(cls, "hidden dark:block")} />
+      <img src={symbolLight} alt="" className={cn(cls, "dark:hidden")} />
+    </>
   )
 }

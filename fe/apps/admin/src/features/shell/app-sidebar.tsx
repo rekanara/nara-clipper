@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara
 
-import { Link } from "@tanstack/react-router"
+import { useState } from "react"
+import { Link, useRouterState } from "@tanstack/react-router"
 import { ChevronRightIcon } from "lucide-react"
 import {
   Collapsible,
@@ -32,6 +33,18 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const admin = useNavGroups()
   const settings = usePublicSettings()
   const logoUrl = settings.data?.logoUrl ?? null
+  // The Admin group opens by itself on admin pages, so the active item shows.
+  const onAdmin = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/admin"),
+  })
+  // A manual toggle wins until the user moves between clipper and admin.
+  const [toggled, setToggled] = useState<boolean | null>(null)
+  const [wasAdmin, setWasAdmin] = useState(onAdmin)
+  if (wasAdmin !== onAdmin) {
+    setWasAdmin(onAdmin)
+    setToggled(null)
+  }
+  const adminOpen = toggled ?? onAdmin
 
   return (
     <Sidebar {...props}>
@@ -63,7 +76,11 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain items={clipper} />
         {admin.length > 0 && (
-          <Collapsible className="group/admin">
+          <Collapsible
+            className="group/admin"
+            open={adminOpen}
+            onOpenChange={setToggled}
+          >
             <SidebarGroup>
               <SidebarGroupLabel asChild>
                 <CollapsibleTrigger className="flex w-full items-center gap-1">
