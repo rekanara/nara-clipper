@@ -5,7 +5,7 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 ## Layout
 
 - `be/`: one Go module (`github.com/rekanara/nara-clipper/be`). `cmd/api` = server + `migrate` + `seed` subcommands; `cmd/gen` = policy to TS. Feature packages in `internal/<feature>` (`auth`, `account`, `users`, `roles`, `audit`, `settings`, `system`, `announcements`, `notify`, `files`, `integrations`, `rbac`, `recipe`, `source`, `ai`, `setup`, `jobs`), each split into `domain`, `application`, `infrastructure`, `interface/http` (rules in `be/ARCHITECTURE.md`). Shared: `internal/kernel` (errors, principal, tenant, ports), `internal/policy`, `internal/platform/{config,httpx,postgres,crypto,mail,storage,fcm,xport,docs}`. Composition root: `internal/server/wire.go`.
-- `fe/`: pnpm workspace, no Turbo. `apps/admin` (package `admin`), `apps/site` (package `site`, Astro Starlight docs; recipe reference built from `schema/recipe`), `packages/ui` (`@app/ui`), `packages/contracts` (`@app/contracts`, consumed from `src`, no build).
+- `fe/`: pnpm workspace, no Turbo. `apps/admin` (package `admin`), `packages/ui` (`@app/ui`), `packages/contracts` (`@app/contracts`, consumed from `src`, no build).
 - `engine/`: Python 3.12 package `naraclipper` (uv). `schema/recipe/`: recipe JSON Schema; root `make schema` regenerates `engine/.../recipe/generated.py`, `be/internal/recipe/domain/generated.go`, `fe/packages/contracts/src/recipe.generated.ts`.
 - `docker-compose.yml` at root: infra only (postgres 5434, postgres_test 5436, redis 6380, mailpit 1025/8025, MinIO 9100/9101).
 

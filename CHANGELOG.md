@@ -27,4 +27,4 @@ First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or
 - Images: `ghcr.io/rekanara/nara-clipper-server`, `-web`, `-worker` (CPU, and `-cuda`), signed with cosign, with SBOMs.
 - `api backup` / `api restore --confirm`; automatic backup before `api migrate` when migrations are pending.
 - Dependency and image scanning in CI; end-to-end test with a real CPU worker.
-- Project site and docs (install, single machine, server + GPU worker, configuration, backup, recipe schema reference).
+- Project site and docs (install, single machine, server + GPU worker, configuration, backup, recipe schema reference), in the separate static repo [rekanara/nara-clipper-site](https://github.com/rekanara/nara-clipper-site).

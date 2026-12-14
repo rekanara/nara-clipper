@@ -175,15 +175,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: worker-e2e-api-log, path: "${{ runner.temp }}/api.log", retention-days: 7 }
-
-  site:
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: fe } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { package_json_file: fe/package.json }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter site build
