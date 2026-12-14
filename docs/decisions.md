@@ -323,3 +323,22 @@ Menggantikan lokasi di D48. Situs dipindah dari `fe/apps/site` ke repo terpisah 
 - `nc-tokens.css` dan `schema/recipe/v1.schema.json` disalin ke repo situs. Sumber kebenaran skema tetap di repo ini; setelah perubahan resep, jalankan `scripts/sync-schema.sh` di repo situs.
 - CI ikut pindah; repo ini tidak lagi membangun situs.
 - Hosting: VPS dengan Coolify di `https://clipper.rekanara.id`, dari `Dockerfile` (build Astro, disajikan nginx). Tidak memakai GitHub Pages.
+
+## D50 · Banyak provider AI: koneksi, rantai model, round robin
+
+Memperluas PRD §4.18 (satu provider per workspace). Plan: `docs/plan/M7b-ai-provider-chain.md`.
+- Dua tabel ber-RLS:
+  - `ai_connection`: protokol, base URL, kunci terenkripsi, hint;
+  - `ai_model`: koneksi, tugas, model, prioritas, aktif, `last_used_at`.
+
+  `ai_provider` dipindahkan datanya lalu di-drop di migrasi yang sama. Ini boleh karena belum ada rilis; setelah v1.0 berlaku expand → contract.
+- Rantai disusun server saat job `moments.suggest` di-claim. Dari grup prioritas terkecil, model yang paling lama tidak dipakai jalan lebih dulu (round robin per prioritas). Urutannya: sisa grup itu, lalu grup berikutnya.
+- Fallback di worker:
+  - gagal hubung → model berikutnya untuk sisa video;
+  - JSON rusak setelah 2 kali ulang → model berikutnya untuk bagian itu saja;
+  - heuristik hanya bila semua model gagal.
+
+  Ini memperluas PRD §6.3 aturan 2.
+- `params.llm` menjadi `params.llms` (array). Run mencatat `moments_model` dan `moments_fallback`, dan halaman hasil menampilkannya.
+- Uji koneksi berjalan lewat worker (job `llm.ping`), bukan dari server, karena yang diuji adalah jaringan worker.
+- Endpoint `/ai-providers` diganti `/ai-connections` dan `/ai-models`. Permission tetap `aiProviders.manage`.
