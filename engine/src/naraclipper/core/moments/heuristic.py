@@ -62,10 +62,16 @@ def scores(feats: list[Features]) -> list[float]:
     return [round(float(100 / (1 + np.exp(-x))), 1) for x in raw]
 
 
-def title(s: list[Sentence], i: int, j: int, limit: int = 60) -> str:
-    best = max(range(i, j + 1), key=lambda k: (sum(w in TRIGGERS for w in words(s[k].text)), len(s[k].text)))
-    t = s[best].text.strip()
+def _clip(text: str, limit: int) -> str:
+    t = text.strip()
     return t if len(t) <= limit else t[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def title(s: list[Sentence], i: int, j: int, limit: int = 60, taken: frozenset[str] = frozenset()) -> str:
+    """Strongest sentence in i..j, skipping sentences whose title (lowercased) is already taken."""
+    ks = [k for k in range(i, j + 1) if _clip(s[k].text, limit).lower() not in taken] or list(range(i, j + 1))
+    best = max(ks, key=lambda k: (sum(w in TRIGGERS for w in words(s[k].text)), len(s[k].text)))
+    return _clip(s[best].text, limit)
 
 
 def hashtags(s: list[Sentence], i: int, j: int, n: int = 3) -> list[str]:

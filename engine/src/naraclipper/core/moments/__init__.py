@@ -150,6 +150,22 @@ def merge_rank(cands: list[Moment], tiebreak: dict[str, float], n: int) -> list[
     return kept[:n]
 
 
+def unique_titles(moments: list[Moment], sents: list[Sentence]) -> list[Moment]:
+    """No two clips of one run share a title: a repeat takes the clip's next strongest sentence, else a (n) suffix."""
+    taken: set[str] = set()
+    for m in moments:
+        if m.title.lower() in taken:
+            ks = [k for k, x in enumerate(sents) if m.start_ms <= (x.start_ms + x.end_ms) // 2 <= m.end_ms]
+            if ks:
+                m.title = heuristic.title(sents, ks[0], ks[-1], taken=frozenset(taken))
+            base, n = m.title, 2
+            while m.title.lower() in taken:
+                m.title, n = f"{base} ({n})", n + 1
+        if m.title:
+            taken.add(m.title.lower())
+    return moments
+
+
 # --- heuristic ----------------------------------------------------------------------------------
 
 
@@ -344,4 +360,4 @@ def _pick(analysis: Path, s: Settings, adapter: LlmAdapter | None) -> Result:
         return Result(merge_rank(no_speech_moments(signals, s, dur), {}, s.clips), warnings)
     by_id = {(m.start_ms, m.end_ms): m for m in heuristic_moments(sents, 0, len(sents) - 1, signals, s, dur)}
     tiebreak = {m.id: by_id[(m.start_ms, m.end_ms)].score for m in cands if (m.start_ms, m.end_ms) in by_id}
-    return Result(merge_rank(cands, tiebreak, s.clips), warnings)
+    return Result(unique_titles(merge_rank(cands, tiebreak, s.clips), sents), warnings)

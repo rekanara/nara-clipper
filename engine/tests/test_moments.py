@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from naraclipper.core.errors import Code
-from naraclipper.core.moments import CANDIDATES_SCHEMA, Settings, pick, quote_matches, sections
+from naraclipper.core.moments import CANDIDATES_SCHEMA, Moment, Settings, pick, quote_matches, sections, unique_titles
 from naraclipper.core.moments.llm import LlmUnavailable, from_spec
 from naraclipper.core.moments.sentences import split
 from naraclipper.eval import cut_mid_sentence
@@ -116,6 +116,31 @@ def test_heuristic_reason_follows_clip_language(tmp_path: Path) -> None:
     (d / "transcript.json").write_text(json.dumps(t))
     res = pick(d, S)
     assert res.moments and all(m.reason.startswith("High vocal energy") for m in res.moments)
+
+
+def test_titles_are_unique_within_a_run(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path)
+    titles = [m.title.lower() for m in pick(d, S).moments]
+    assert titles and len(titles) == len(set(titles))
+
+
+def test_unique_titles_picks_another_sentence_then_suffixes() -> None:
+    sents = split(
+        {
+            "segments": [
+                {
+                    "language": "en",
+                    "words": [
+                        {"t0_ms": 0, "t1_ms": 900, "text": "Same."},
+                        {"t0_ms": 1000, "t1_ms": 1900, "text": "Other."},
+                    ],
+                }
+            ]
+        }
+    )
+    m = lambda a, b: Moment("x", a, b, 50.0, "", "", "Same.", [], "en", "heuristic")  # noqa: E731
+    got = unique_titles([m(0, 2000), m(0, 2000), m(0, 900)], sents)
+    assert [x.title for x in got] == ["Same.", "Other.", "Same. (2)"]
 
 
 def test_pick_is_cached(tmp_path: Path) -> None:

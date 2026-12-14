@@ -8,7 +8,7 @@ First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or
 
 ### Engine and CLI (`naraclipper`)
 - `analyze`: normalized work copy, word-level transcript (faster-whisper, Indonesian/English mix), scenes, face tracks, audio signals; cached per stage.
-- Moment selection with an LLM (Claude or any OpenAI-compatible endpoint) or offline heuristics; clips never cut mid-sentence; titles and hashtags.
+- Moment selection with an LLM (Claude or any OpenAI-compatible endpoint) or offline heuristics; clips never cut mid-sentence; titles (unique within a run) and hashtags.
 - Automatic reframe that follows faces, basic layouts, 9:16 / 1:1 / 4:5 / 16:9.
 - `ClipRecipe` v1: versioned JSON Schema, the only contract between server and engine; generated Pydantic, Go and TypeScript types.
 - Deterministic FFmpeg render: word-by-word captions (three presets, bundled OFL fonts), two-pass loudness, platform presets, GPU encode with CPU fallback, SRT export.
