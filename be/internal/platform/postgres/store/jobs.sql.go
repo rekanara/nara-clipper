@@ -909,7 +909,8 @@ func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, er
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT r.id, r.tenant_id, r.owner_id, r.source_id, r.analysis_id, r.idempotency_key, r.settings, r.status, r.warnings, r.error, r.created_at, r.started_at, r.finished_at, r.parent_run_id, r.bundle_hash, r.bundle_key, r.bundle_at, s.filename AS source_name, s.kind AS source_kind, s.duration_ms AS source_duration_ms,
+SELECT r.id, r.tenant_id, r.owner_id, r.source_id, r.analysis_id, r.idempotency_key, r.settings, r.status, r.warnings, r.error, r.created_at, r.started_at, r.finished_at, r.parent_run_id, r.bundle_hash, r.bundle_key, r.bundle_at, s.filename AS source_name, s.kind AS source_kind,
+    COALESCE(s.duration_ms, (SELECT a.duration_ms FROM analysis a WHERE a.id = r.analysis_id)) AS source_duration_ms,
     (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id AND c.status = 'READY')::int AS clips_ready,
     (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id)::int AS clips_total
 FROM clip_run r JOIN source s ON s.id = r.source_id
@@ -933,6 +934,7 @@ type ListRunsRow struct {
 	ClipsTotal       int32
 }
 
+// Uploads get no duration on the source row (only downloads report one); the analysis knows it after prepare.
 func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsRow, error) {
 	rows, err := q.db.Query(ctx, listRuns,
 		arg.OwnerID,

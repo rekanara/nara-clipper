@@ -181,6 +181,10 @@ func TestRunResults(t *testing.T) {
 		items[0].(map[string]any)["sourceName"] != "talk.mp4" {
 		t.Fatalf("history: %s", r.Raw)
 	}
+	// An upload has no duration on its source row; the list falls back to the analysis.
+	if items[0].(map[string]any)["sourceDurationMs"] != float64(1500000) {
+		t.Fatalf("history duration: %s", r.Raw)
+	}
 	expect(t, e.do("GET", "/runs?status=nope", nil, bearer(tok)), 400)
 
 	// A clip whose recipe is invalid cannot be retried.

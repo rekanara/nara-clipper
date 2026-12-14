@@ -172,7 +172,9 @@ WHERE status IN ('PREPARING', 'TRANSCRIBING', 'ANALYZING', 'SELECTING', 'RENDERI
   AND (analysis_id = sqlc.narg(analysis_id) OR source_id = sqlc.narg(source_id));
 
 -- name: ListRuns :many
-SELECT sqlc.embed(r), s.filename AS source_name, s.kind AS source_kind, s.duration_ms AS source_duration_ms,
+-- Uploads get no duration on the source row (only downloads report one); the analysis knows it after prepare.
+SELECT sqlc.embed(r), s.filename AS source_name, s.kind AS source_kind,
+    COALESCE(s.duration_ms, (SELECT a.duration_ms FROM analysis a WHERE a.id = r.analysis_id)) AS source_duration_ms,
     (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id AND c.status = 'READY')::int AS clips_ready,
     (SELECT count(*) FROM run_clip c WHERE c.run_id = r.id)::int AS clips_total
 FROM clip_run r JOIN source s ON s.id = r.source_id
