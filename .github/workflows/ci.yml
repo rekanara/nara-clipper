@@ -14,7 +14,7 @@ jobs:
         options: --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults: { run: { working-directory: be } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
       - name: Start MinIO
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: fe } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with: { package_json_file: fe/package.json }
       - uses: actions/setup-node@v4
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: engine } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg && ffmpeg -version | head -1
       - uses: actions/cache@v4
@@ -57,7 +57,7 @@ jobs:
     # Recipe bindings in sync with schema/recipe, SPDX headers, dependency licenses.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
       - uses: astral-sh/setup-uv@v6
@@ -83,7 +83,7 @@ jobs:
         ports: ["5436:5432"]
         options: --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
       - uses: pnpm/action-setup@v4
@@ -103,7 +103,7 @@ jobs:
     # Dependency and Dockerfile scans; HIGH/CRITICAL with a fix available fail the build.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
       - uses: astral-sh/setup-uv@v6
@@ -132,7 +132,7 @@ jobs:
     # Release images build and scan clean; the server image passes backup/restore (PRD ops).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           docker build --pull -t nara-clipper-server:local be
           docker build --pull -t nara-clipper-web:local -f fe/apps/admin/Dockerfile fe
@@ -158,7 +158,7 @@ jobs:
         ports: ["5436:5432"]
         options: --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
       - uses: astral-sh/setup-uv@v6
