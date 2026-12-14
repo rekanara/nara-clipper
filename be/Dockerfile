@@ -1,5 +1,5 @@
 # Cross-compile on the build host: arm64 images need no QEMU for Go.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG VERSION= TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -9,7 +9,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -ldflags "-s -w -X 
 
 # Alpine instead of distroless: `api backup|restore` and the automatic backup
 # before `api migrate` shell out to pg_dump/pg_restore/psql (17 reads 16 and 17).
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk upgrade --no-cache && apk add --no-cache postgresql17-client ca-certificates tzdata \
     && adduser -D -H -u 65532 nonroot && install -d -o 65532 -g 65532 -m 700 /backups
 COPY --from=build /out/api /api
