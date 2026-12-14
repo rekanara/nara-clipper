@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/rekanara/nara-clipper/security/advisories/new
+    about: Report privately, not in a public issue.
+  - name: Documentation
+    url: https://clipper.rekanara.id/docs/getting-started/
+    about: Install guides, configuration and the recipe schema.

@@ -1,6 +1,6 @@
 # Contributing to Nara Clipper
 
-Nara Clipper is AGPL-3.0-only. Your first pull request asks you to sign the light [CLA](CLA.md) once (you keep your copyright).
+Nara Clipper is AGPL-3.0-only. Your first pull request asks you to sign the light [CLA](CLA.md) once (you keep your copyright). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Layout
 
