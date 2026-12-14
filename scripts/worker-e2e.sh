@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 # M5–M7 acceptance (PRD 8.3 E2E Fase 1): a real worker finishes clip runs against a real server,
 # survives being killed mid-job, and the offline CLI produces clips. See scripts/worker_e2e.py.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package application manages AI connections and the model chain, builds
 // the chain a worker gets, and records connection tests (decision D50).

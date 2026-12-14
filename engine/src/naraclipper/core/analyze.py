@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Analyze one source once (PRD 3, 6.4): normalize -> vad/chunk -> transcribe -> align -> vision -> signals.
 

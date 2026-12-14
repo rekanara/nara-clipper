@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Model files downloaded on first use into the cache, verified by sha256 (PRD 1 B2.4). Never in the repo."""
 

@@ -44,7 +44,7 @@ scripts/check-licenses.py    # every dependency is AGPL-3.0 compatible
 
 - **Recipe changes** start in `schema/recipe/*.schema.json`, then `make schema`, plus examples in `schema/recipe/examples/` and a migrator for incompatible changes. Never edit generated files (`generated.py`, `generated.go`, `recipe.generated.ts`, the copied `v1.schema.json`).
 - **New source files** carry the header (`scripts/spdx.py` adds it):
-  `SPDX-License-Identifier: AGPL-3.0-only` and `Copyright (c) 2026 Rekanara`.
+  `SPDX-License-Identifier: AGPL-3.0-only` and `Copyright (c) 2026 Rekanara Digital Labs`.
 - **Dependencies** must have an AGPL-3.0 compatible license; `scripts/check-licenses.py` lists what is allowed.
 - **No ML models or copyrighted media** in the repo. Models download at runtime with a checksum; large test media go in a manifest with URL, license and sha256.
 - **Engine features** must be testable offline with the fixtures in `fixtures/`.

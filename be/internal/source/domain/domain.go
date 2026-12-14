@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package domain holds video sources (uploads and links) and the resumable
 // multipart upload session that feeds them. Video bytes never touch the API.

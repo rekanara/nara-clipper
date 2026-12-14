@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Sentences from the word transcript and clip bounds that never cut a sentence (PRD 4.3, decision M3 A5)."""
 

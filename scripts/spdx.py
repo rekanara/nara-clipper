@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 """Add or check the SPDX license header on tracked source files.
 
 Usage: scripts/spdx.py [--check]
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 SPDX = "SPDX-License-Identifier: AGPL-3.0-only"
-COPYRIGHT = "Copyright (c) 2026 Rekanara"
+COPYRIGHT = "Copyright (c) 2026 Rekanara Digital Labs"
 COMMENT = {".go": "//", ".ts": "//", ".tsx": "//", ".js": "//", ".mjs": "//", ".py": "#", ".sh": "#"}
 # Generated or vendored files carry their generator's header instead.
 SKIP_PARTS = ("node_modules/", "/dist/", "postgres/store/", "routeTree.gen.ts", "generated.ts", "generated.go", "generated.py")

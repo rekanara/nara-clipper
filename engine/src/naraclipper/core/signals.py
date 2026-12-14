@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Audio signals for moment selection: RMS energy per 100 ms and pauses (PRD 4.2, 6.4 `signals`)."""
 

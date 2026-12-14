@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package domain is the first-install wizard (PRD 6.5 "Pemasangan pertama"):
 // checks the install, then creates the first Super Admin exactly once.
