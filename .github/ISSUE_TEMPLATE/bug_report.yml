@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Nara Clipper does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. For a security problem, do not open an issue: use **Security → Report a vulnerability** instead.
+        Before pasting logs, remove API keys, worker tokens and private video links.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From `naraclipper --version` or the Docker image tag.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Setup
+      options:
+        - CLI only
+        - Single machine (Docker Compose)
+        - Server + separate worker
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload a 30 min MP4 (1080p, Indonesian speech)
+        2. Start a run with 9:16, 30–60 s
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: naraclipper doctor
+      description: Output of `naraclipper doctor` on the machine that runs the engine or worker.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from the server, worker or CLI, and the run's warning codes (for example `E_LLM_UNAVAILABLE`).
+      render: text
