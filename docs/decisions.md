@@ -342,3 +342,4 @@ Memperluas PRD §4.18 (satu provider per workspace). Plan: `docs/plan/M7b-ai-pro
 - `params.llm` menjadi `params.llms` (array). Run mencatat `moments_model` dan `moments_fallback`, dan halaman hasil menampilkannya.
 - Uji koneksi berjalan lewat worker (job `llm.ping`), bukan dari server, karena yang diuji adalah jaringan worker.
 - Endpoint `/ai-providers` diganti `/ai-connections` dan `/ai-models`. Permission tetap `aiProviders.manage`.
+- Peringatan `W_LLM_FALLBACK` dipakai bila sebuah model dilewati tetapi momen tetap dipilih LLM. `E_LLM_UNAVAILABLE`/`E_LLM_INVALID` hanya muncul bila hasil akhirnya heuristik. Tabel API PRD §8 masih menulis `GET/PUT /ai-providers`; keputusan ini yang berlaku.

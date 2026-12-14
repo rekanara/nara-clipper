@@ -12,6 +12,7 @@ First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or
 - Automatic reframe that follows faces, basic layouts, 9:16 / 1:1 / 4:5 / 16:9.
 - `ClipRecipe` v1: versioned JSON Schema, the only contract between server and engine; generated Pydantic, Go and TypeScript types.
 - Deterministic FFmpeg render: word-by-word captions (three presets, bundled OFL fonts), two-pass loudness, platform presets, GPU encode with CPU fallback, SRT export.
+- `--llm` takes a comma-separated fallback chain; a model that can't be reached or keeps answering invalid JSON hands over to the next (`W_LLM_FALLBACK`).
 - `auto` runs the whole pipeline offline; `doctor` checks the machine; `worker` pulls jobs from a server.
 
 ### Server and dashboard
@@ -21,7 +22,8 @@ First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or
 - Postgres job queue with leases, retries, cancel, fair admission, version checks; worker API with tokens, no public IP needed on the worker.
 - One-click flow: live progress (SSE with polling fallback), results with player, MP4 and ZIP (MP4 + SRT + recipe) downloads, retry a failed clip, rerun with other settings without re-transcribing, delete, history.
 - Indonesian and English interface, dark (default) and light theme.
-- Setup wizard, optional Google sign-in, AI provider settings with encrypted keys, storage sweeper and retention, orphan artifact cleanup.
+- Setup wizard, optional Google sign-in, storage sweeper and retention, orphan artifact cleanup.
+- Several AI connections per workspace (Claude-compatible or OpenAI-compatible, cloud or local) with encrypted keys, and a model chain: same priority takes turns per run (round robin), the next priority is the fallback, offline heuristics last. A connection test runs on a worker. Results show which model picked the moments.
 
 ### Operations
 - Images: `ghcr.io/rekanara/nara-clipper-server`, `-web`, `-worker` (CPU, and `-cuda`), signed with cosign, with SBOMs.

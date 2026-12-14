@@ -79,7 +79,7 @@ Asumsi 1 sampai 4 sudah dikonfirmasi pengguna lewat picker pada 14 Desember 2026
     - `doctor --llm` memeriksa setiap entri.
     - Kunci cache momen memakai nama semua adapter sesuai urutan rantai.
 12. **Jejak model**:
-    - Peringatan `E_LLM_UNAVAILABLE` dan `E_LLM_INVALID` menyebut model yang gagal dan model penggantinya. Kode baru `E_LLM_FALLBACK` dipakai bila ada model yang dilewati tetapi hasil tetap dari LLM.
+    - Peringatan `E_LLM_UNAVAILABLE` dan `E_LLM_INVALID` menyebut model yang gagal dan model penggantinya. Kode baru `W_LLM_FALLBACK` (prefiks `W_` seperti `W_HDR_NOT_TONEMAPPED`, karena tidak ada di tabel PRD) dipakai bila ada model yang dilewati tetapi hasil tetap dari LLM. `E_LLM_UNAVAILABLE`/`E_LLM_INVALID` hanya muncul bila hasilnya heuristik.
     - `Moment.method` tetap `llm`/`heuristic`. Field `model` ditambahkan ke kandidat yang disimpan di run.
     - Halaman hasil menampilkan satu baris kecil: "Momen dipilih oleh MODEL", ditambah "(fallback)" bila model pertama dilewati. Dikonfirmasi pengguna.
    - Run menyimpan `moments_model` (teks, boleh null untuk heuristik) dan `moments_fallback` (bool).
@@ -109,7 +109,7 @@ Asumsi 1 sampai 4 sudah dikonfirmasi pengguna lewat picker pada 14 Desember 2026
    - Koneksi: tabel, dialog tambah/ubah, hapus dengan konfirmasi.
    - Rantai model: tabel yang dikelompokkan per prioritas, dengan input prioritas, toggle aktif, dan label "bergiliran" bila satu grup berisi lebih dari satu model.
 
-   Semua teks dalam ID dan EN.
+   Teks halaman ini berbahasa Inggris, sama seperti halaman admin lain dari boilerplate (Workers, Users, dan seterusnya). Baris "Momen dipilih oleh…" di halaman hasil dan teks peringatan memakai i18n ID/EN.
 8. Dokumentasi:
    - `docs/decisions.md` D50;
    - CHANGELOG;

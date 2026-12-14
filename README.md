@@ -37,7 +37,7 @@ Admin (from the boilerplate, plus the worker queue):
 | --- | --- |
 | ![Sign in](screenshots/login-dark.png) Sign in | ![Sign in, light](screenshots/login-light.png) Sign in, light |
 | ![Jobs](screenshots/jobs.png) Jobs: worker queue | ![Workers](screenshots/admin-workers.png) Workers and tokens |
-| ![AI provider](screenshots/ai-provider.png) AI provider (optional LLM) | ![Dashboard](screenshots/dashboard.png) Dashboard |
+| ![AI provider](screenshots/ai-provider.png) AI provider: model chain with fallback and round robin | ![Dashboard](screenshots/dashboard.png) Dashboard |
 | ![Users](screenshots/users.png) Users: filters, bulk actions, export/import | ![User detail](screenshots/user-detail.png) User detail |
 | ![Roles](screenshots/roles.png) Roles: permission matrix with scopes | ![Permissions](screenshots/permissions.png) Permission catalog |
 | ![Settings](screenshots/settings.png) Settings | ![Audit log](screenshots/audit-log.png) Audit log |
