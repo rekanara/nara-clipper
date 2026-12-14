@@ -61,6 +61,9 @@ def test_doctor_checks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
 
     assert doctor.llm_check(None).status == "ok"
     assert doctor.llm_check("gemini").status == "fail"
+    assert doctor.llm_check("openai:qwen3, gemini").status == "fail"  # the worst entry of a chain decides
+    assert doctor.llm_check("openai:a,openai:b@http://h/v1").status == "ok"
+
     assert doctor.disk_check(tmp_path / "missing" / "dir").status in {"ok", "warn"}
 
     class Resp(io.BytesIO):
@@ -79,3 +82,8 @@ def test_doctor_checks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     bad = doctor.server_check("https://x.test", down)
     assert bad.status == "fail" and "x.test/api/v1/health" in bad.detail and bad.fix
     capsys.readouterr()
+
+
+def test_llm_flag_is_a_comma_separated_chain() -> None:
+    chain = cli._llm("openai:qwen3@http://gpu:11434/v1, claude:sonnet")
+    assert chain is not None and [a.name for a in chain] == ["openai:qwen3@http://gpu:11434/v1", "claude:sonnet"]

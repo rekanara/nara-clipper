@@ -22,6 +22,8 @@ class Code(StrEnum):
     RESOURCE_LIMIT = "E_RESOURCE_LIMIT"
     # Not in the PRD table: HDR source kept without tone mapping because FFmpeg lacks zscale.
     HDR_NOT_TONEMAPPED = "W_HDR_NOT_TONEMAPPED"
+    # Not in the PRD table: a model in the chain failed and the next one took over (decision D50).
+    LLM_FALLBACK = "W_LLM_FALLBACK"
 
 
 class ExitCode(IntEnum):

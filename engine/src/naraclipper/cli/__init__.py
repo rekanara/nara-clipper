@@ -88,11 +88,12 @@ def render(args: argparse.Namespace) -> int:
     return 0
 
 
-def _llm(spec: str | None) -> "LlmAdapter | None":
+def _llm(spec: str | None) -> "list[LlmAdapter] | None":
+    """A comma-separated chain, tried in order (decision D50); none configured: offline heuristics (M3 A2)."""
     from naraclipper.core.moments.llm import from_spec
 
     spec = spec or os.environ.get("NARACLIPPER_LLM")
-    return from_spec(spec) if spec else None  # no LLM configured: offline heuristics (decision M3 A2)
+    return [from_spec(s.strip()) for s in spec.split(",") if s.strip()] if spec else None
 
 
 def moments(args: argparse.Namespace) -> int:
@@ -198,7 +199,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--clips", type=int, default=10)
         p.add_argument("--min", type=float, default=30, help="min clip seconds")
         p.add_argument("--max", type=float, default=60, help="max clip seconds")
-        p.add_argument("--llm", help="claude[:model[@url]] | openai:model[@url]; default: offline heuristics")
+        p.add_argument(
+            "--llm",
+            help="claude[:model[@url]] | openai:model[@url]; comma-separated = fallback chain; default: heuristics",
+        )
         p.add_argument("--prompt", type=Path, help="replace the built-in moment prompt")
     wk = sub.add_parser("worker", help="pull jobs from a Nara Clipper server (outbound HTTPS only)")
     wk.add_argument("--server", help="server URL (default: NARACLIPPER_SERVER)")

@@ -151,6 +151,40 @@ def test_suggest_with_candidates_skips_selection(tmp_path: Path, monkeypatch: py
     assert (c["start_ms"], c["end_ms"], c["title"], c["method"], c["recipe"]) == (1000, 31_000, "T", "llm", {"r": 1})
 
 
+def test_suggest_passes_the_model_chain_in_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from naraclipper.core import moments
+
+    got: list[Any] = []
+
+    def fake_pick(i: Path, settings: Any, adapter: Any) -> Any:
+        got.append(adapter)
+        return moments.Result([])
+
+    monkeypatch.setattr(moments, "pick", fake_pick)
+    llms = [
+        {"protocol": "claude", "model": "opus", "api_key": "k1", "base_url": None},
+        {"protocol": "openai", "model": "qwen3", "api_key": "", "base_url": "http://gpu:11434/v1"},
+    ]
+    stage.run(_job(tmp_path, "moments.suggest", {"llms": llms}))
+    assert [a.name for a in got[0]] == ["claude:opus", "openai:qwen3@http://gpu:11434/v1"]
+    (tmp_path / "none").mkdir()
+    stage.run(_job(tmp_path / "none", "moments.suggest", {"llms": None}))
+    assert got[1] == []
+
+
+def test_ping_stage_reports_instead_of_failing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from naraclipper.core.moments import llm
+
+    def down(self: Any, system: str, user: str, schema: dict[str, Any]) -> str:
+        raise llm.LlmUnavailable(f"{self.name}: HTTP 401")
+
+    monkeypatch.setattr(llm.OpenAICompatible, "complete", down)
+    out = stage.run(
+        _job(tmp_path, "llm.ping", {"llm": {"protocol": "openai", "model": "qwen3", "base_url": "http://x/v1"}})
+    )
+    assert out["result"] == {"ok": False, "model": "qwen3", "error": "openai:qwen3@http://x/v1: HTTP 401"}
+
+
 # --- worker loop against a fake server ---------------------------------------------------------------
 
 

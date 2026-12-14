@@ -19,7 +19,7 @@ from naraclipper.core.moments import (
     sections,
     unique_titles,
 )
-from naraclipper.core.moments.llm import LlmUnavailable, from_spec
+from naraclipper.core.moments.llm import PING_SCHEMA, LlmUnavailable, from_spec, ping
 from naraclipper.core.moments.sentences import split
 from naraclipper.eval import cut_mid_sentence
 
@@ -63,13 +63,14 @@ def analysis_dir(
 class Fake:
     """Scripted LlmAdapter: returns (or raises) the queued responses in order."""
 
-    def __init__(self, *responses: Any) -> None:
+    def __init__(self, *responses: Any, label: str = "test") -> None:
         self.responses = list(responses)
         self.calls: list[str] = []
+        self.label = label
 
     @property
     def name(self) -> str:
-        return "fake:test"
+        return f"fake:{self.label}"
 
     def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
         assert schema == CANDIDATES_SCHEMA
@@ -289,3 +290,69 @@ def test_llm_spec() -> None:
     assert from_spec("openai:qwen2.5:7b@http://h:1/v1").name == "openai:qwen2.5:7b@http://h:1/v1"
     with pytest.raises(ValueError):
         from_spec("gpt")
+
+
+# --- model chain (decision D50) -------------------------------------------------------------------
+
+GOOD = {"candidates": [cand(2, 6, "Kenapa gaji naik tapi tetap kurang?", 95)]}
+
+
+def test_chain_skips_an_unreachable_model_for_the_rest_of_the_video(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path, n_sentences=250)  # several sections
+    a, b = Fake(LlmUnavailable("fake:a: down"), label="a"), Fake(GOOD, label="b")
+    res = pick(d, S, [a, b])
+    assert len(a.calls) == 1 and len(b.calls) == len(sections(split(json.loads((d / "transcript.json").read_text()))))
+    assert [w.code for w in res.warnings] == [Code.LLM_FALLBACK]
+    assert "fake:a: down" in res.warnings[0].message and "fake:b takes over" in res.warnings[0].message
+    assert res.moments[0].model == "fake:b"
+
+
+def test_chain_hands_only_the_bad_section_to_the_next_model(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path, n_sentences=250)
+    n = len(sections(split(json.loads((d / "transcript.json").read_text()))))
+    a, b = Fake("bad", "bad", "bad", GOOD, label="a"), Fake(GOOD, label="b")
+    res = pick(d, S, [a, b])
+    assert len(b.calls) == 1 and len(a.calls) == 3 + (n - 1)  # a is back for the next sections
+    assert [w.code for w in res.warnings] == [Code.LLM_FALLBACK]
+    assert res.moments[0].model == "fake:b"
+
+
+def test_chain_all_down_uses_heuristics(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path)
+    res = pick(d, S, [Fake(LlmUnavailable("a down"), label="a"), Fake(LlmUnavailable("b down"), label="b")])
+    assert [w.code for w in res.warnings] == [Code.LLM_FALLBACK, Code.LLM_UNAVAILABLE]
+    assert res.moments and all(m.method == "heuristic" and m.model is None for m in res.moments)
+
+
+def test_chain_order_is_part_of_the_cache_key(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path)
+    a, b = Fake(GOOD, label="a"), Fake(GOOD, label="b")
+    pick(d, S, [a, b])
+    pick(d, S, [a, b])
+    assert (len(a.calls), len(b.calls)) == (1, 0)
+    pick(d, S, [b, a])
+    assert len(b.calls) == 1
+
+
+class PingFake:
+    name = "fake:ping"
+    model = "m1"
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+
+    def complete(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        assert schema == PING_SCHEMA
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return str(self.answer)
+
+
+def test_ping_reports_reachability_and_json() -> None:
+    ok = ping(PingFake('{"ok": true}'))
+    assert ok["ok"] is True and ok["model"] == "m1" and ok["latency_ms"] >= 0
+    down = ping(PingFake(LlmUnavailable("fake:ping: HTTP 401")))
+    assert down == {"ok": False, "model": "m1", "error": "fake:ping: HTTP 401"}
+    for bad in ("hello", "[1]", '{"ok": false}'):
+        r = ping(PingFake(bad))
+        assert r["ok"] is False and "invalid answer" in r["error"]

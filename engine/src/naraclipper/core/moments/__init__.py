@@ -10,6 +10,7 @@ Transcript -> sentences -> ~8 min sections (1 min overlap) -> candidates per sec
 import difflib
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -302,28 +303,35 @@ def _llm_section(
 # --- entry point --------------------------------------------------------------------------------
 
 
-def pick(analysis: Path, settings: Settings | None = None, adapter: LlmAdapter | None = None) -> Result:
-    """Ranked moments for an analysis dir; cached on inputs + settings + model + prompt."""
+def pick(
+    analysis: Path, settings: Settings | None = None, adapter: LlmAdapter | Sequence[LlmAdapter] | None = None
+) -> Result:
+    """Ranked moments for an analysis dir; cached on inputs + settings + models + prompt.
+
+    `adapter` may be a chain (decision D50): each section asks the first model still reachable; a model
+    that cannot be reached is dropped for the rest of the video, one whose JSON stays invalid hands only
+    that section to the next. Heuristics fill in when no model is left."""
     s = settings or Settings()
+    chain = [] if adapter is None else [adapter] if not isinstance(adapter, Sequence) else list(adapter)
     files = [analysis / f for f in ("transcript.json", "signals.json", "media.json")]
     k = cache.key(
         "moments",
         [cache.file_sha256(f) for f in files],
         asdict(s) | {"prompt": prompt_text(s)},
-        adapter.name if adapter else None,
+        ",".join(a.name for a in chain) or None,
     )
     if hit := cache.done("moments", k):
         data = json.loads((hit / "moments.json").read_text())
         return Result(
             [Moment(**m) for m in data["moments"]], [Warning(Code(w["code"]), w["message"]) for w in data["warnings"]]
         )
-    res = _pick(analysis, s, adapter)
+    res = _pick(analysis, s, chain)
     with cache.build("moments", k) as d:
         (d / "moments.json").write_text(json.dumps(res.to_json(), ensure_ascii=False))
     return res
 
 
-def _pick(analysis: Path, s: Settings, adapter: LlmAdapter | None) -> Result:
+def _pick(analysis: Path, s: Settings, chain: list[LlmAdapter]) -> Result:
     transcript = json.loads((analysis / "transcript.json").read_text())
     signals = json.loads((analysis / "signals.json").read_text())
     dur = json.loads((analysis / "media.json").read_text())["work"]["duration_ms"]
@@ -344,19 +352,29 @@ def _pick(analysis: Path, s: Settings, adapter: LlmAdapter | None) -> Result:
     secs = sections(sents)
     cands: list[Moment] = []
     system = prompt_text(s)
-    use_llm = adapter is not None
+    alive = list(chain)  # models not yet found unreachable, in chain order
     for lo, hi in secs:
-        got = None
-        if use_llm and adapter is not None:
+        got, k = None, 0
+        while got is None and k < len(alive):
+            a = alive[k]
             try:
-                got = _llm_section(adapter, system, sents, lo, hi, s, dur)
+                got = _llm_section(a, system, sents, lo, hi, s, dur)
             except LlmUnavailable as e:
-                use_llm = False
-                warnings.append(Warning(Code.LLM_UNAVAILABLE, f"{e}; using heuristics for the whole video"))
-            if use_llm and got is None:
-                warnings.append(
-                    Warning(Code.LLM_INVALID, f"sentences {lo}-{hi}: no valid JSON after {RETRIES} retries; heuristics")
-                )
+                alive.pop(k)
+                if k < len(alive):
+                    warnings.append(Warning(Code.LLM_FALLBACK, f"{e}; {alive[k].name} takes over"))
+                elif alive:
+                    warnings.append(Warning(Code.LLM_UNAVAILABLE, f"{e}; sentences {lo}-{hi} use heuristics"))
+                else:
+                    warnings.append(Warning(Code.LLM_UNAVAILABLE, f"{e}; using heuristics for the rest of the video"))
+                continue
+            if got is None:
+                k += 1
+                bad = f"sentences {lo}-{hi}: {a.name} gave no valid JSON after {RETRIES} retries"
+                if k < len(alive):
+                    warnings.append(Warning(Code.LLM_FALLBACK, f"{bad}; {alive[k].name} takes over"))
+                else:
+                    warnings.append(Warning(Code.LLM_INVALID, f"{bad}; heuristics"))
         cands += got if got is not None else heuristic_moments(sents, lo, hi, signals, s, dur)
 
     if not cands:  # speech too sparse for any whole-sentence window of the target length

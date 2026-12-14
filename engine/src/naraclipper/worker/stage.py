@@ -27,6 +27,7 @@ KINDS = [
     "moments.suggest",
     "render.final",
     "bundle.zip",
+    "llm.ping",
 ]
 FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
 
@@ -83,14 +84,18 @@ def align(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     return {"language": language, "warnings": _ws(ws)}
 
 
-def llm(spec: dict[str, Any] | None) -> Any:
-    if not spec:
-        return None  # offline heuristics (decision M3 A2)
+def llm(spec: dict[str, Any]) -> Any:
     from naraclipper.core.moments.llm import CLAUDE_MODEL, OLLAMA_URL, Claude, OpenAICompatible
 
     if spec.get("protocol") == "openai":
         return OpenAICompatible(spec["model"], spec.get("base_url") or OLLAMA_URL, spec.get("api_key"))
     return Claude(spec.get("model") or CLAUDE_MODEL, spec.get("base_url"), api_key=spec.get("api_key"))
+
+
+def _ping(p: dict[str, Any]) -> dict[str, Any]:
+    from naraclipper.core.moments.llm import ping
+
+    return ping(llm(p["llm"]))
 
 
 def _kept(c: dict[str, Any], language: str) -> Any:
@@ -100,7 +105,7 @@ def _kept(c: dict[str, Any], language: str) -> Any:
     return moments.Moment(
         id=f"m-{start}-{end}", start_ms=start, end_ms=end, score=float(c.get("score", 0)), reason=c.get("reason", ""),
         quote="", title=c.get("title", ""), hashtags=list(c.get("hashtags") or []), language=language,
-        method=c.get("method", "heuristic"),
+        method=c.get("method", "heuristic"), model=c.get("model"),
     )  # fmt: skip
 
 
@@ -112,7 +117,8 @@ def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     if p.get("candidates"):  # rerun with only a new aspect or style: keep the moments (decision M6 A7)
         picked = moments.Result([_kept(c, p.get("language") or "") for c in p["candidates"]])
     else:
-        picked = moments.pick(i, settings, llm(p.get("llm")))
+        # The model chain in order (decision D50); none = offline heuristics (decision M3 A2).
+        picked = moments.pick(i, settings, [llm(x) for x in p.get("llms") or []])
     clips = []
     for rank, m in enumerate(picked.moments, 1):
         recipe, warns = build(
@@ -128,7 +134,7 @@ def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
         )
         clips.append(
             {"rank": rank, "start_ms": m.start_ms, "end_ms": m.end_ms, "score": m.score, "title": m.title,
-             "reason": m.reason, "hashtags": m.hashtags, "method": m.method, "recipe": recipe,
+             "reason": m.reason, "hashtags": m.hashtags, "method": m.method, "model": m.model, "recipe": recipe,
              "warnings": _ws(warns)}
         )  # fmt: skip
     return {"clips": clips, "warnings": _ws(picked.warnings)}
@@ -172,6 +178,7 @@ HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "moments.suggest": suggest,
     "render.final": render,
     "bundle.zip": bundle,
+    "llm.ping": lambda i, o, p: _ping(p),
 }
 
 

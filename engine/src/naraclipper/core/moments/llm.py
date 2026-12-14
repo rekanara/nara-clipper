@@ -12,6 +12,7 @@ be reached at all (whole run falls back to heuristics); anything else is treated
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -117,6 +118,29 @@ class OpenAICompatible:
             raise LlmUnavailable(f"{self.name}: {e}") from e
         content: str = out["choices"][0]["message"]["content"] or ""
         return content
+
+
+PING_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["ok"],
+    "properties": {"ok": {"type": "boolean"}},
+}
+
+
+def ping(adapter: LlmAdapter) -> dict[str, Any]:
+    """One tiny structured request: can this model be reached and does it answer JSON? (decision D50)"""
+    model = getattr(adapter, "model", adapter.name)
+    start = time.monotonic()
+    try:
+        raw = adapter.complete('Answer with the JSON object {"ok": true}.', "ping", PING_SCHEMA)
+        if json.loads(raw).get("ok") is not True:
+            raise ValueError(f"unexpected answer {raw[:100]!r}")
+    except LlmUnavailable as e:
+        return {"ok": False, "model": model, "error": str(e)[:500]}
+    except (ValueError, AttributeError) as e:  # JSON errors are ValueErrors; a non-object has no .get
+        return {"ok": False, "model": model, "error": f"{adapter.name}: invalid answer: {e}"[:500]}
+    return {"ok": True, "model": model, "latency_ms": round((time.monotonic() - start) * 1000)}
 
 
 def from_spec(spec: str) -> LlmAdapter:

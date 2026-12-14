@@ -131,6 +131,9 @@ def disk_check(root: Path | None = None) -> Check:
 def llm_check(spec: str | None) -> Check:
     if not spec:
         return Check("llm", "ok", "none: moments use offline heuristics")
+    if "," in spec:  # a fallback chain (decision D50): the worst entry decides
+        rank = {"ok": 0, "warn": 1, "fail": 2}
+        return max((llm_check(s.strip()) for s in spec.split(",") if s.strip()), key=lambda c: rank[c.status])
     kind = spec.partition(":")[0]
     if kind == "claude":
         if os.environ.get("ANTHROPIC_API_KEY") or shutil.which("ant"):

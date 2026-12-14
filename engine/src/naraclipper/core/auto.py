@@ -9,6 +9,7 @@ what changed.
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,7 @@ class Options:
     style: str = "karaoke-tebal"
     language: str | None = None
     whisper_model: str | None = None
-    llm: LlmAdapter | None = None
+    llm: LlmAdapter | Sequence[LlmAdapter] | None = None  # a list is a fallback chain (decision D50)
     prompt: Path | None = None
     encoder: str | None = None
 
