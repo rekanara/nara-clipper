@@ -120,11 +120,13 @@ export const en: Record<MessageKey, string> = {
   "warn.E_TOO_SHORT":
     "The video is shorter than the minimum clip length, so the whole video became one clip.",
   "warn.E_LLM_UNAVAILABLE":
-    "The AI provider could not be reached, so moments were picked with heuristics.",
+    "No AI model could be reached, so moments were picked with heuristics.",
   "warn.E_LLM_INVALID":
     "The AI answer for part of the video was invalid, so that part used heuristics.",
   "warn.E_MEDIA_CORRUPT":
     "Part of the video file is damaged; broken frames were skipped.",
+  "warn.W_LLM_FALLBACK":
+    "An AI model failed, so the next model in the chain took over.",
   "warn.W_HDR_NOT_TONEMAPPED":
     "The HDR video was used without tone mapping, so colors may look washed out.",
   "run.untitled": "Untitled video",
@@ -137,6 +139,10 @@ export const en: Record<MessageKey, string> = {
   "run.cancel.desc": "Clips already made are kept.",
   "run.failed": "The run failed",
   "run.canceled": "The run was canceled",
+  "run.pickedBy": "Moments picked by {model}",
+  "run.pickedByFallback": "Moments picked by {model} (fallback)",
+  "run.pickedByMixed": "Moments picked by {model} and heuristics",
+  "run.pickedByHeuristics": "Moments picked with offline heuristics",
   "run.ready": "{n} clips ready",
   "run.delete": "Delete",
   "run.delete.title": "Delete this run?",

@@ -120,11 +120,13 @@ export const id = {
   "warn.E_TOO_SHORT":
     "Video lebih pendek dari durasi klip minimum, jadi seluruh video dijadikan satu klip.",
   "warn.E_LLM_UNAVAILABLE":
-    "Provider AI tidak bisa dihubungi, jadi momen dipilih dengan heuristik.",
+    "Tidak ada model AI yang bisa dihubungi, jadi momen dipilih dengan heuristik.",
   "warn.E_LLM_INVALID":
     "Jawaban AI untuk sebagian video tidak valid, jadi bagian itu memakai heuristik.",
   "warn.E_MEDIA_CORRUPT":
     "Sebagian berkas video rusak; frame yang rusak dilewati.",
+  "warn.W_LLM_FALLBACK":
+    "Satu model AI gagal, jadi model berikutnya di rantai mengambil alih.",
   "warn.W_HDR_NOT_TONEMAPPED":
     "Video HDR dipakai tanpa konversi warna, jadi warnanya bisa tampak pudar.",
   "run.untitled": "Video tanpa nama",
@@ -137,6 +139,10 @@ export const id = {
   "run.cancel.desc": "Klip yang sudah jadi tetap tersimpan.",
   "run.failed": "Proses gagal",
   "run.canceled": "Proses dibatalkan",
+  "run.pickedBy": "Momen dipilih oleh {model}",
+  "run.pickedByFallback": "Momen dipilih oleh {model} (fallback)",
+  "run.pickedByMixed": "Momen dipilih oleh {model} dan heuristik",
+  "run.pickedByHeuristics": "Momen dipilih dengan heuristik offline",
   "run.ready": "{n} klip siap",
   "run.delete": "Hapus",
   "run.delete.title": "Hapus proses ini?",

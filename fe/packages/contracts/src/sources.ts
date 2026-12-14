@@ -85,23 +85,58 @@ export interface CreatedSourceResponse {
 }
 
 export const AI_TASKS = ["moments"] as const
+export const AI_PROTOCOLS = ["claude", "openai"] as const
 
-export const AiProviderSchema = z.object({
-  protocol: z.enum(["claude", "openai"]),
+/** An AI connection (decision D50). The key is never returned, only its hint. */
+export const AiConnectionSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  protocol: z.enum(AI_PROTOCOLS),
   baseUrl: z.string().trim().max(500).nullable(),
-  models: z.partialRecord(z.enum(AI_TASKS), z.string().trim().min(1).max(200)),
   /** Omit to keep the stored key, "" to clear it. */
   apiKey: z.string().max(500).optional(),
 })
-export type AiProviderRequest = z.infer<typeof AiProviderSchema>
+export type AiConnectionRequest = z.infer<typeof AiConnectionSchema>
 
-export interface AiProviderResponse {
-  protocol: "claude" | "openai"
+export interface AiConnectionTest {
+  status: "PENDING" | "OK" | "FAILED"
+  at: string | null
+  ms: number | null
+  model: string | null
+  error: string | null
+}
+
+export interface AiConnectionResponse {
+  id: string
+  name: string
+  protocol: (typeof AI_PROTOCOLS)[number]
   baseUrl: string | null
-  models: Partial<Record<(typeof AI_TASKS)[number], string>>
   hasKey: boolean
   keyHint: string | null
-  updatedAt: string | null
+  test: AiConnectionTest | null
+  createdAt: string
+  updatedAt: string
+}
+
+/** A model chain entry: lower priority runs first, equal priorities take turns. */
+export const AiModelSchema = z.object({
+  connectionId: z.string().uuid(),
+  task: z.enum(AI_TASKS).optional(),
+  /** null: the engine default (Claude only). */
+  model: z.string().trim().max(200).nullable(),
+  priority: z.number().int().min(1).max(99),
+  enabled: z.boolean().optional(),
+})
+export type AiModelRequest = z.infer<typeof AiModelSchema>
+
+export interface AiModelResponse {
+  id: string
+  connectionId: string
+  task: (typeof AI_TASKS)[number]
+  model: string | null
+  priority: number
+  enabled: boolean
+  lastUsedAt: string | null
+  createdAt: string
 }
 
 export interface SetupCheck {

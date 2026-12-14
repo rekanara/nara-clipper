@@ -2,13 +2,45 @@
 // Copyright (c) 2026 Rekanara
 
 import { authedRequest } from "@/lib/authed-request"
-import type { AiProviderRequest, AiProviderResponse } from "@app/contracts"
+import type {
+  AiConnectionRequest,
+  AiConnectionResponse,
+  AiModelRequest,
+  AiModelResponse,
+} from "@app/contracts"
 
-export const aiProviderApi = {
-  get: () => authedRequest<AiProviderResponse>("/ai-providers"),
-  update: (body: AiProviderRequest) =>
-    authedRequest<AiProviderResponse, AiProviderRequest>("/ai-providers", {
+export const aiApi = {
+  connections: () => authedRequest<AiConnectionResponse[]>("/ai-connections"),
+  createConnection: (body: AiConnectionRequest) =>
+    authedRequest<AiConnectionResponse, AiConnectionRequest>(
+      "/ai-connections",
+      {
+        method: "POST",
+        body,
+      }
+    ),
+  updateConnection: (id: string, body: AiConnectionRequest) =>
+    authedRequest<AiConnectionResponse, AiConnectionRequest>(
+      `/ai-connections/${id}`,
+      { method: "PUT", body }
+    ),
+  removeConnection: (id: string) =>
+    authedRequest<void>(`/ai-connections/${id}`, { method: "DELETE" }),
+  testConnection: (id: string) =>
+    authedRequest<AiConnectionResponse>(`/ai-connections/${id}/test`, {
+      method: "POST",
+    }),
+  models: () => authedRequest<AiModelResponse[]>("/ai-models"),
+  createModel: (body: AiModelRequest) =>
+    authedRequest<AiModelResponse, AiModelRequest>("/ai-models", {
+      method: "POST",
+      body,
+    }),
+  updateModel: (id: string, body: AiModelRequest) =>
+    authedRequest<AiModelResponse, AiModelRequest>(`/ai-models/${id}`, {
       method: "PUT",
       body,
     }),
+  removeModel: (id: string) =>
+    authedRequest<void>(`/ai-models/${id}`, { method: "DELETE" }),
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara
 
-import type { RunStatus, StageView } from "@app/contracts"
+import type { RunStatus, RunView, StageView } from "@app/contracts"
 import type { MessageKey } from "@/i18n"
 
 export type Tone = "ok" | "run" | "bad" | "muted"
@@ -74,3 +74,15 @@ export function stageMeta(s: StageView): {
 
 /** Engine errors are "CODE: message"; the code is what users can look up. */
 export const errorCode = (e: string | null) => e?.split(":")[0] ?? ""
+
+/** Which model picked the run's moments (decision D50): the bare model names, and whether a fallback took over. */
+export function pickedBy(run: Pick<RunView, "clips" | "warnings">) {
+  const names = run.clips
+    .map((c) => c.model?.replace(/^[a-z]+:/, "").replace(/@.*$/, ""))
+    .filter((m): m is string => !!m)
+  return {
+    models: [...new Set(names)],
+    heuristic: run.clips.length > 0 && names.length < run.clips.length,
+    fallback: run.warnings.some((w) => w.code === "W_LLM_FALLBACK"),
+  }
+}

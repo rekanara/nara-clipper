@@ -27,7 +27,7 @@ import { runsApi } from "./api"
 import { useRunStream } from "./run-stream"
 import { RunTag } from "./run-tag"
 import { SettingsControls, toRequest } from "./settings-controls"
-import { errorCode, isActive, stageMeta } from "./status"
+import { errorCode, isActive, pickedBy, stageMeta } from "./status"
 
 export function RunPage({ id }: { id: string }) {
   const t = useT()
@@ -186,6 +186,19 @@ function Progress({ run }: { run: RunView }) {
   )
 }
 
+function PickedBy({ run }: { run: RunView }) {
+  const t = useT()
+  const p = pickedBy(run)
+  if (run.clips.length === 0) return null
+  const model = p.models.join(", ")
+  const text = !model
+    ? t("run.pickedByHeuristics")
+    : p.heuristic
+      ? t("run.pickedByMixed", { model })
+      : t(p.fallback ? "run.pickedByFallback" : "run.pickedBy", { model })
+  return <p className="mt-1 text-sm text-text-muted">{text}</p>
+}
+
 function Results({ run }: { run: RunView }) {
   const t = useT()
   const locale = useLocale()
@@ -209,9 +222,12 @@ function Results({ run }: { run: RunView }) {
       )}
       <div className="flex flex-wrap items-center gap-3">
         {!ended && (
-          <h2 className="font-heading text-2xl font-bold">
-            {t("run.ready", { n: ready })}
-          </h2>
+          <div>
+            <h2 className="font-heading text-2xl font-bold">
+              {t("run.ready", { n: ready })}
+            </h2>
+            <PickedBy run={run} />
+          </div>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
           {ready > 0 && <BundleButton run={run} />}

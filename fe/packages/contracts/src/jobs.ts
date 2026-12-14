@@ -166,6 +166,8 @@ export interface ClipView {
   reason: string
   hashtags: string[]
   method: string
+  /** Adapter name of the LLM that picked the moment ("claude:MODEL", "openai:MODEL@URL"); null: heuristics. */
+  model: string | null
   recipe: unknown
   status: "PENDING" | "RENDERING" | "READY" | "FAILED"
   durationMs: number | null

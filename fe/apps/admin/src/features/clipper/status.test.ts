@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Rekanara
 
 import { describe, expect, it } from "vitest"
-import { errorCode, stageMeta, statusTag } from "./status"
+import { errorCode, pickedBy, stageMeta, statusTag } from "./status"
 
 describe("run status helpers", () => {
   it("maps statuses to DESIGN 2.5 tags", () => {
@@ -30,5 +30,27 @@ describe("run status helpers", () => {
       key: "stage.meta.waiting",
     })
     expect(errorCode("E_RENDER_FAILED: boom")).toBe("E_RENDER_FAILED")
+  })
+
+  it("names the model that picked the moments", () => {
+    const clip = (model: string | null) => ({ model }) as never
+    expect(
+      pickedBy({
+        clips: [
+          clip("claude:claude-opus-5-5"),
+          clip("openai:qwen3@http://gpu:11434/v1"),
+        ],
+        warnings: [{ code: "W_LLM_FALLBACK", message: "" }],
+      })
+    ).toEqual({
+      models: ["claude-opus-5-5", "qwen3"],
+      heuristic: false,
+      fallback: true,
+    })
+    expect(pickedBy({ clips: [clip(null)], warnings: [] })).toEqual({
+      models: [],
+      heuristic: true,
+      fallback: false,
+    })
   })
 })
