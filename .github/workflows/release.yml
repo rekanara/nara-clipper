@@ -29,6 +29,13 @@ jobs:
           - { image: nara-clipper-worker, context: engine, file: engine/Dockerfile, platforms: "linux/amd64,linux/arm64", suffix: "", float: latest }
           - { image: nara-clipper-worker, context: engine, file: engine/Dockerfile.cuda, platforms: "linux/amd64", suffix: "-cuda", float: cuda }
     steps:
+      # The CUDA image is loaded and scanned locally; the runner's free ~14 GB is not enough.
+      - name: Free disk for the CUDA image
+        if: matrix.suffix == '-cuda'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker system prune -af
+          df -h /
       - uses: actions/checkout@v4
       - name: Version and tags
         id: v
