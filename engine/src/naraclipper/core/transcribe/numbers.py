@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Indonesian number and abbreviation normalization: "25rb" -> 25.000, "1,2jt" -> 1.200.000.
 

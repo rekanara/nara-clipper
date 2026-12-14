@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package application holds the auth use cases: sessions (login, refresh
 // rotation, logout), one-time tokens, two-factor and self-service security.

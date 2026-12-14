@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package application runs the install checks and creates the first admin.
 package application

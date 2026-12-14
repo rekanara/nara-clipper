@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 import { cn } from "@app/ui/lib/utils"
 import symbolDark from "@/assets/nara-clipper-symbol-color-on-dark-small.svg"

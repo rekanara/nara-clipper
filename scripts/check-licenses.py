@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 """Fail when a dependency's license is not AGPL-3.0 compatible (PRD 8.4).
 
 Checks Go (be/), Python (engine/, whole venv incl. dev tools) and pnpm production deps (fe/).

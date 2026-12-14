@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package domain is the worker queue and the clip-run pipeline (PRD 3, 6.1,
 // 6.2, 6.5): workers, jobs with leases, analyses reused across runs, runs and

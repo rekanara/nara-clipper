@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 # Regenerates the synthetic media fixtures in fixtures/media/ with FFmpeg only.
 # Output is deterministic enough for structure tests (duration, streams, rotation, fps);

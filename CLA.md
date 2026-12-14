@@ -1,6 +1,6 @@
 # Nara Clipper Contributor License Agreement
 
-Thank you for contributing to Nara Clipper ("the Project"), maintained by Rekanara ("we").
+Thank you for contributing to Nara Clipper ("the Project"), maintained by PT Rekanara Digital Labs ("Rekanara", "we").
 
 This agreement is light: **you keep the copyright to your contribution.** You give us the rights we need to keep the Project open source under AGPL-3.0 and to offer it under a separate commercial license to those who cannot accept the AGPL.
 

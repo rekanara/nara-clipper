@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """python -m naraclipper.eval INPUT.json OUTPUT.json: compute WER per language and word timing delta."""
 

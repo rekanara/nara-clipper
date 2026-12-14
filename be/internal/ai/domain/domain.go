@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package domain is the workspace AI setup (PRD 4.18, decision D50): several
 // connections (protocol, base URL, encrypted key) and an ordered model chain

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 /** Saves a fetched blob through a temporary link. */
 export function saveDownload(blob: Blob, filename: string | null) {

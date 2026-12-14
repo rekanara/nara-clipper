@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 from naraclipper.core.captions import STYLES, Word, band, draw, max_chars, paginate, srt, timeline
 

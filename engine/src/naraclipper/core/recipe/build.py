@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Copyright (c) 2026 Rekanara
+# Copyright (c) 2026 Rekanara Digital Labs
 
 """Recipes from an analysis dir: a manual time range (`recipe new`) or a picked moment (`auto`)."""
 

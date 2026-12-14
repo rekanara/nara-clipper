@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (c) 2026 Rekanara
+// Copyright (c) 2026 Rekanara Digital Labs
 
 // Package domain holds the clip recipe contract. Types in generated.go and
 // v1.schema.json are copies made by `make schema` from schema/recipe/; do not edit them.
