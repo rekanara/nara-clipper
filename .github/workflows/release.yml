@@ -47,7 +47,7 @@ jobs:
           case "$v" in *-*) ;; *) tags="$tags,$ref:${{ matrix.float }}" ;; esac
           { echo "version=$v"; echo "ref=$ref:$v${{ matrix.suffix }}"; echo "tags=$tags"; } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       # Scan an amd64 build before anything is pushed.
       - uses: docker/build-push-action@v7
         with:
