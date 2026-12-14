@@ -67,7 +67,8 @@ export function NavSearch() {
                 {g.items.map((item) => (
                   <CommandItem
                     key={item.title}
-                    value={item.title}
+                    // Unique per group: "Settings" exists in Clipper and Admin.
+                    value={`${g.label} ${item.title}`}
                     onSelect={() => {
                       setOpen(false)
                       void navigate({ to: item.url, search: item.search })

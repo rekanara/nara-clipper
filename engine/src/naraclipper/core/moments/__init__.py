@@ -165,6 +165,13 @@ def _windows(sents: list[Sentence], lo: int, hi: int, s: Settings) -> list[tuple
     return sorted(set(out))
 
 
+# Heuristic reasons follow the clip language; unknown languages fall back to Indonesian.
+REASONS = {
+    "id": ("Energi suara, kepadatan ucapan, dan kata pemicu tinggi.", "Energi suara tertinggi (tanpa ucapan)."),
+    "en": ("High vocal energy, dense speech and trigger words.", "Loudest audio (no speech)."),
+}
+
+
 def heuristic_moments(
     sents: list[Sentence], lo: int, hi: int, signals: dict[str, Any], s: Settings, dur: int
 ) -> list[Moment]:
@@ -177,7 +184,7 @@ def heuristic_moments(
             j,
             dur,
             score=score,
-            reason="Energi suara, kepadatan ucapan, dan kata pemicu tinggi.",
+            reason=REASONS.get(_language(sents, i, j), REASONS["id"])[0],
             quote=heuristic.title(sents, i, j, 200),
             title=heuristic.title(sents, i, j),
             hashtags=heuristic.hashtags(sents, i, j),
@@ -196,9 +203,7 @@ def no_speech_moments(signals: dict[str, Any], s: Settings, dur: int) -> list[Mo
         seg = e[a // hop : (a + length) // hop] or [-90.0]
         score = round(max(0.0, min(100.0, 100 + sum(seg) / len(seg))), 1)  # -90..0 dB -> 10..100
         mid = "mom_" + hashlib.sha256(f"{a}-{a + length}".encode()).hexdigest()[:16]
-        out.append(
-            Moment(mid, a, a + length, score, "Energi suara tertinggi (tanpa ucapan).", "", "", [], "", "heuristic")
-        )
+        out.append(Moment(mid, a, a + length, score, REASONS["id"][1], "", "", [], "", "heuristic"))
     return out
 
 

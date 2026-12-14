@@ -108,6 +108,16 @@ def test_heuristic_moments_are_whole_sentences_within_duration(tmp_path: Path) -
     assert all(m.title and m.hashtags for m in res.moments)
 
 
+def test_heuristic_reason_follows_clip_language(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path)
+    t = json.loads((d / "transcript.json").read_text())
+    for seg in t["segments"]:
+        seg["language"] = "en"
+    (d / "transcript.json").write_text(json.dumps(t))
+    res = pick(d, S)
+    assert res.moments and all(m.reason.startswith("High vocal energy") for m in res.moments)
+
+
 def test_pick_is_cached(tmp_path: Path) -> None:
     d = analysis_dir(tmp_path)
     fake = Fake({"candidates": [cand(2, 6, "Kenapa gaji naik tapi tetap kurang?")]})

@@ -19,7 +19,7 @@ The server and dashboard are built on Rekanara's `govite-fullstack` boilerplate;
 
 ## Screenshots
 
-Dark mode with the Nara theme is the default; light mode and English are one click away. Names, emails and the demo video are made up.
+Dark mode with the Nara theme is the default; the dashboard follows the browser language (Bahasa Indonesia or English, switchable in one click; these shots use English). Names, emails and the demo video are made up.
 
 Clipper (one-click flow):
 
@@ -28,7 +28,7 @@ Clipper (one-click flow):
 | ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
 | ![Results](screenshots/clipper-results.png) Results: word-by-word captions, MP4/ZIP, rerun | ![History](screenshots/clipper-history.png) History |
 | ![Workers](screenshots/clipper-workers.png) Workers and install command | ![Settings](screenshots/clipper-settings.png) Clip defaults |
-| ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Create clips, English](screenshots/clipper-new-en.png) Create clips, English |
+| ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Users, light](screenshots/users-light.png) Users, light |
 | ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
 
 Admin (from the boilerplate, plus the worker queue):
@@ -44,7 +44,7 @@ Admin (from the boilerplate, plus the worker queue):
 | ![Announcements](screenshots/announcements.png) Announcements | ![Notifications](screenshots/notifications.png) Notifications |
 | ![System status](screenshots/system-status.png) System status | ![Account](screenshots/account.png) Account: profile, 2FA, sessions |
 | ![Webhooks](screenshots/webhooks.png) Webhook events | ![API keys](screenshots/api-keys.png) API keys |
-| ![Search](screenshots/search.png) Menu search (Ctrl K) | ![Users, light](screenshots/users-light.png) Users, light |
+| ![Search](screenshots/search.png) Menu search (Ctrl K) | |
 
 Project site (`fe/apps/site`):
 
