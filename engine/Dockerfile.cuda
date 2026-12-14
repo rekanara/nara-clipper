@@ -6,7 +6,7 @@
 #   docker run --gpus all -e NARACLIPPER_SERVER=... -e NARACLIPPER_WORKER_TOKEN=ncw_... \
 #     -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video -v naraclipper:/data naraclipper-worker:cuda
 # Ubuntu 24.04 ships FFmpeg 6.1 built with NVENC (the driver provides libnvidia-encode at run time).
-FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04
 RUN apt-get update && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
  && rm -rf /var/lib/apt/lists/*
