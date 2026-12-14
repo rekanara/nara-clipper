@@ -61,6 +61,16 @@ def test_largest_of_three_faces() -> None:
     assert all(abs(k["cx"] - 0.675) < 0.02 for k in keys)
 
 
+def test_face_is_picked_from_the_clip_not_the_whole_scene() -> None:
+    # One long scene (a static podcast): a big face early on, only a smaller one during the clip.
+    tracks = [track(0, 0, 10_000, lambda t: 0.45, 0.2), track(1, 20_000, 40_000, lambda t: 0.75, 0.08)]
+    seg = {"start_ms": 25_000, "end_ms": 35_000}
+    keys = camera_path({"tracks": tracks}, [scene(0, 60_000, 2)], [seg], SW, SH, OW, OH)
+    assert all(abs(k["cx"] - 0.79) < 0.02 for k in keys)
+    span, warnings = layout({"tracks": tracks}, [scene(0, 60_000, 2)], [seg], 10_000)
+    assert span["type"] == "crop_follow" and warnings == []
+
+
 def test_low_confidence_pans_slowly() -> None:
     # 1:1 output: the crop is wide enough that the "face not cut > 10%" rule (which wins over speed) stays idle.
     tracks = [track(0, 0, 10_000, lambda t: 0.2 if t < 3000 else 0.36, score=0.5)]

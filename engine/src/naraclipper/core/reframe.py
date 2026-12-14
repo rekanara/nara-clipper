@@ -53,13 +53,20 @@ def _scene_at(scenes: list[dict[str, Any]], t: int) -> int:
     return next((k for k, s in enumerate(scenes) if s["start_ms"] <= t < s["end_ms"]), len(scenes) - 1)
 
 
-def _target_track(tracks: list[dict[str, Any]], scene: dict[str, Any]) -> dict[str, Any] | None:
-    """The largest face in the scene (no lip/speaker data before Phase 2)."""
+def _target_track(
+    tracks: list[dict[str, Any]], scene: dict[str, Any], a: int = 0, b: int = 2**62
+) -> dict[str, Any] | None:
+    """The largest face in the scene between a and b (no lip/speaker data before Phase 2).
+
+    a..b is the clip's own window: a long scene (a static podcast is one scene) can hold faces that never
+    appear in the clip, and picking one of those left the camera centred on the backdrop.
+    """
+    lo, hi = max(scene["start_ms"], a), min(scene["end_ms"], b)
     best, best_area = None, 0.0
     for tr in tracks:
-        inside = [b for b in tr["boxes"] if scene["start_ms"] <= b["t_ms"] < scene["end_ms"]]
+        inside = [x for x in tr["boxes"] if lo <= x["t_ms"] < hi]
         if inside:
-            area = sum(b["w"] * b["h"] for b in inside) / len(inside) * min(1.0, len(inside) / 3)
+            area = sum(x["w"] * x["h"] for x in inside) / len(inside) * min(1.0, len(inside) / 3)
             if area > best_area:
                 best, best_area = tr, area
     return best
@@ -104,7 +111,7 @@ def camera_path(
             cut = k != scene_k
             if cut:
                 scene_k = k
-                target = _target_track(tracks, scenes[k]) if scenes else None
+                target = _target_track(tracks, scenes[k], seg["start_ms"], seg["end_ms"]) if scenes else None
             face = box_at(target, t) if target else None
             if face is None:
                 lost_ms = lost_ms + STEP_MS if not cut else HOLD_MS + 1
@@ -172,9 +179,11 @@ def layout(
             Warning(Code.FACE_NONE, "no scene data: full frame with blurred background")
         ]
     scene = max(scenes, key=overlap)
-    track = _target_track(faces["tracks"], scene)
+    a, b = min(g["start_ms"] for g in segments), max(g["end_ms"] for g in segments)
+    track = _target_track(faces["tracks"], scene, a, b)
     if scene["screen"] and track is not None:
-        boxes = [b for b in track["boxes"] if scene["start_ms"] <= b["t_ms"] < scene["end_ms"]]
+        lo, hi = max(scene["start_ms"], a), min(scene["end_ms"], b)
+        boxes = [x for x in track["boxes"] if lo <= x["t_ms"] < hi]
         area = sum(b["w"] * b["h"] for b in boxes) / len(boxes)
         if area < SMALL_FACE:
             fx = sum(b["x"] + b["w"] / 2 for b in boxes) / len(boxes)
