@@ -9,6 +9,52 @@ import (
 	"time"
 )
 
+type AiConnection struct {
+	ID         string
+	TenantID   string
+	Name       string
+	Protocol   string
+	BaseUrl    *string
+	ApiKeyEnc  *string
+	ApiKeyHint *string
+	TestStatus *string
+	TestAt     *time.Time
+	TestMs     *int32
+	TestModel  *string
+	TestError  *string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type AiModel struct {
+	ID           string
+	TenantID     string
+	ConnectionID string
+	Task         string
+	Model        *string
+	Priority     int32
+	Enabled      bool
+	LastUsedAt   *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type Analysis struct {
+	ID            string
+	TenantID      string
+	SourceID      string
+	EngineVersion string
+	Status        string
+	Chunks        *int32
+	Spans         json.RawMessage
+	DurationMs    *int64
+	Language      *string
+	Warnings      json.RawMessage
+	Error         *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Announcement struct {
 	ID          string
 	Title       string
@@ -58,6 +104,27 @@ type AuditLog struct {
 	Before      json.RawMessage
 	After       json.RawMessage
 	CreatedAt   time.Time
+	TenantID    *string
+}
+
+type ClipRun struct {
+	ID             string
+	TenantID       string
+	OwnerID        string
+	SourceID       string
+	AnalysisID     *string
+	IdempotencyKey string
+	Settings       json.RawMessage
+	Status         string
+	Warnings       json.RawMessage
+	Error          *string
+	CreatedAt      time.Time
+	StartedAt      *time.Time
+	FinishedAt     *time.Time
+	ParentRunID    *string
+	BundleHash     *string
+	BundleKey      *string
+	BundleAt       *time.Time
 }
 
 type FcmDevice struct {
@@ -70,6 +137,34 @@ type FcmDevice struct {
 	UpdatedAt time.Time
 }
 
+type Job struct {
+	ID              string
+	TenantID        string
+	Kind            string
+	Params          json.RawMessage
+	Priority        int32
+	Status          string
+	WorkerID        *string
+	LeaseUntil      *time.Time
+	RunAfter        time.Time
+	Attempts        int32
+	MaxAttempts     int32
+	CancelRequested bool
+	RunID           *string
+	AnalysisID      *string
+	SourceID        *string
+	ClipID          *string
+	ChunkIndex      *int32
+	DedupKey        *string
+	Progress        float32
+	ErrorCode       *string
+	Error           *string
+	Result          json.RawMessage
+	CreatedAt       time.Time
+	StartedAt       *time.Time
+	FinishedAt      *time.Time
+}
+
 type Notification struct {
 	ID        string
 	UserID    string
@@ -80,6 +175,15 @@ type Notification struct {
 	DedupeKey string
 	ReadAt    *time.Time
 	CreatedAt time.Time
+}
+
+type OutboxEvent struct {
+	ID           string
+	TenantID     string
+	Type         string
+	Payload      json.RawMessage
+	CreatedAt    time.Time
+	DispatchedAt *time.Time
 }
 
 type Permission struct {
@@ -125,6 +229,65 @@ type RolePermission struct {
 	Action    string
 	Scope     string
 	CreatedAt time.Time
+}
+
+type RunClip struct {
+	ID         string
+	TenantID   string
+	RunID      string
+	Rank       int32
+	StartMs    int64
+	EndMs      int64
+	Score      float64
+	Title      string
+	Reason     string
+	Hashtags   []string
+	Method     string
+	Recipe     json.RawMessage
+	Status     string
+	VideoKey   *string
+	SrtKey     *string
+	DurationMs *int64
+	SizeBytes  *int64
+	Warnings   json.RawMessage
+	Error      *string
+	Model      *string
+}
+
+type Source struct {
+	ID                string
+	TenantID          string
+	OwnerID           string
+	Kind              string
+	Status            string
+	Filename          *string
+	Url               *string
+	VideoID           *string
+	Sha256            *string
+	SizeBytes         *int64
+	DurationMs        *int64
+	StorageKey        *string
+	RightsConfirmedBy *string
+	RightsConfirmedAt *time.Time
+	ErrorCode         *string
+	ExpiresAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type UploadSession struct {
+	ID         string
+	TenantID   string
+	OwnerID    string
+	Filename   string
+	SizeBytes  int64
+	PartSize   int64
+	Sha256     string
+	StorageKey string
+	S3UploadID string
+	Status     string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
 }
 
 type User struct {
@@ -180,4 +343,25 @@ type WebhookEvent struct {
 	Error       *string
 	ReceivedAt  time.Time
 	ProcessedAt *time.Time
+}
+
+type Worker struct {
+	ID            string
+	TenantID      *string
+	Name          string
+	TokenHash     string
+	Capabilities  json.RawMessage
+	EngineVersion *string
+	Status        string
+	LastSeenAt    *time.Time
+	JobID         *string
+	JobTenantID   *string
+	CreatedBy     *string
+	CreatedAt     time.Time
+}
+
+type Workspace struct {
+	ID        string
+	Name      string
+	CreatedAt time.Time
 }

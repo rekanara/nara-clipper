@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure stores users in Postgres.
 package infrastructure
 
@@ -6,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/users/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 type Repository struct {

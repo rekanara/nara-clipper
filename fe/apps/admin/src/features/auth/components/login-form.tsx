@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { useRef, useState, type FormEvent } from "react"
 import { SECURITY_POLICY } from "@app/contracts"
 import { Link, useNavigate, useRouter } from "@tanstack/react-router"
@@ -8,13 +11,40 @@ import { Label } from "@app/ui/components/label"
 import { useAuth } from "@/lib/auth-context"
 import { ApiError } from "@/lib/api-client"
 import { BackupCodes } from "./backup-codes"
+import { useT, type MessageKey } from "@/i18n"
 
-export function LoginForm({ redirectTo }: { redirectTo?: string }) {
+// Errors the Google sign-in callback sends back as /login?error=CODE.
+const GOOGLE_ERRORS = new Set([
+  "GOOGLE_NO_ACCOUNT",
+  "GOOGLE_EMAIL_UNVERIFIED",
+  "GOOGLE_STATE_INVALID",
+  "GOOGLE_TWO_FACTOR_SETUP",
+  "INVALID_CREDENTIALS",
+])
+
+export function LoginForm({
+  redirectTo,
+  initialChallenge,
+  initialError,
+}: {
+  redirectTo?: string
+  /** 2FA challenge token from the Google sign-in callback. */
+  initialChallenge?: string
+  /** Error code from the Google sign-in callback. */
+  initialError?: string
+}) {
+  const t = useT()
   const { login, verifyTwoFactor, verifyTwoFactorBackup } = useAuth()
   const navigate = useNavigate()
   const router = useRouter()
   const passwordRef = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    initialError
+      ? GOOGLE_ERRORS.has(initialError)
+        ? t(`login.error.${initialError}` as MessageKey)
+        : t("login.googleFailed")
+      : null
+  )
   const [pending, setPending] = useState(false)
   const [useBackup, setUseBackup] = useState(false)
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null)
@@ -23,11 +53,13 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
     setupRequired: boolean
     manualKey?: string
     otpauthUrl?: string
-  } | null>(null)
+  } | null>(
+    initialChallenge ? { token: initialChallenge, setupRequired: false } : null
+  )
 
   async function finish() {
     if (redirectTo) router.history.push(redirectTo)
-    else await navigate({ to: "/admin/dashboard" })
+    else await navigate({ to: "/app/new" })
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -53,8 +85,8 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 429
-          ? "Too many attempts. Try again in a minute."
-          : "Incorrect email or password."
+          ? t("login.error.tooMany")
+          : t("login.error.credentials")
       )
       if (passwordRef.current) passwordRef.current.value = ""
     } finally {
@@ -79,7 +111,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
       if (result.backupCodes?.length) setBackupCodes(result.backupCodes)
       else await finish()
     } catch {
-      setError(useBackup ? "Invalid backup code." : "Invalid two-factor code.")
+      setError(useBackup ? t("login.error.backupCode") : t("login.error.code"))
     } finally {
       setPending(false)
     }
@@ -88,10 +120,10 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   if (backupCodes) {
     return (
       <div className="space-y-4">
-        <p className="font-medium">Two-factor authentication is on</p>
+        <p className="font-medium">{t("login.2fa.on")}</p>
         <BackupCodes codes={backupCodes} />
         <Button size="lg" className="w-full" onClick={() => void finish()}>
-          I saved my codes, continue
+          {t("login.2fa.savedContinue")}
         </Button>
       </div>
     )
@@ -102,11 +134,8 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
       <form onSubmit={onTwoFactor} className="space-y-4">
         {challenge.setupRequired && challenge.manualKey && (
           <div className="space-y-3 rounded-lg border p-3 text-sm">
-            <p className="font-medium">Set up two-factor authentication</p>
-            <p className="text-muted-foreground">
-              Scan this QR code with your authenticator app (Google
-              Authenticator, Authy, 1Password…), or enter the key manually.
-            </p>
+            <p className="font-medium">{t("login.2fa.setupTitle")}</p>
+            <p className="text-muted-foreground">{t("login.2fa.setupHint")}</p>
             {challenge.otpauthUrl && (
               <div className="flex justify-center rounded-md bg-white p-3">
                 <QRCodeSVG value={challenge.otpauthUrl} size={176} />
@@ -117,7 +146,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
         )}
         {useBackup ? (
           <div className="space-y-1.5">
-            <Label htmlFor="backupCode">Backup code</Label>
+            <Label htmlFor="backupCode">{t("login.2fa.backupCode")}</Label>
             <Input
               id="backupCode"
               name="backupCode"
@@ -129,7 +158,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           </div>
         ) : (
           <div className="space-y-1.5">
-            <Label htmlFor="code">Authentication code</Label>
+            <Label htmlFor="code">{t("login.2fa.code")}</Label>
             <Input
               id="code"
               name="code"
@@ -144,15 +173,13 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
         {!challenge.setupRequired && (
           <button
             type="button"
-            className="text-xs font-semibold text-primary hover:underline"
+            className="text-xs font-semibold text-mint-text hover:underline"
             onClick={() => {
               setUseBackup((v) => !v)
               setError(null)
             }}
           >
-            {useBackup
-              ? "Use authenticator code instead"
-              : "Lost your device? Use a backup code"}
+            {useBackup ? t("login.2fa.useApp") : t("login.2fa.useBackup")}
           </button>
         )}
         {error && (
@@ -161,7 +188,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
           </p>
         )}
         <Button type="submit" size="lg" className="w-full" disabled={pending}>
-          {pending ? "Verifying…" : "Verify"}
+          {pending ? t("login.2fa.verifying") : t("login.2fa.verify")}
         </Button>
       </form>
     )
@@ -170,7 +197,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t("login.email")}</Label>
         <Input
           id="email"
           name="email"
@@ -182,12 +209,12 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
       </div>
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t("login.password")}</Label>
           <Link
             to="/forgot-password"
-            className="text-xs font-semibold text-primary hover:underline"
+            className="text-xs font-semibold text-mint-text hover:underline"
           >
-            Forgot password?
+            {t("login.forgot")}
           </Link>
         </div>
         <Input
@@ -210,7 +237,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string }) {
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? "Signing in…" : "Sign in"}
+        {pending ? t("login.submitting") : t("login.submit")}
       </Button>
     </form>
   )

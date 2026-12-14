@@ -1,11 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package application
 
 import (
 	"context"
 	"strings"
 
-	"govite/internal/auth/domain"
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 func (s *Service) challenge(ctx context.Context, u domain.User) (*domain.Challenge, error) {
@@ -48,6 +51,9 @@ func (s *Service) VerifyTwoFactor(ctx context.Context, challengeToken, code stri
 	}
 	secret, err := s.Crypto.Decrypt(tf.SecretEncrypted)
 	if err != nil || !s.OTP.Validate(code, secret) {
+		// Each miss counts; the challenge dies after MaxCodeAttempts, so a
+		// leaked password alone cannot brute-force the 6-digit code.
+		_ = s.Repo.BumpAttempts(ctx, tok.ID)
 		return nil, domain.ErrInvalidTOTP
 	}
 	var codes []string

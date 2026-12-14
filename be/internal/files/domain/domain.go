@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain is the caller's avatar and private attachments.
 package domain
 
@@ -6,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var (

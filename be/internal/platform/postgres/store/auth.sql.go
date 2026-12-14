@@ -172,16 +172,17 @@ func (q *Queries) FindRefreshToken(ctx context.Context, tokenHash string) (FindR
 
 const findUserToken = `-- name: FindUserToken :one
 SELECT id, user_id, purpose, channel, token_hash, attempts, expires_at, used_at, created_at FROM user_token
-WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now()
+WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now() AND attempts < $3
 `
 
 type FindUserTokenParams struct {
 	TokenHash string
 	Purpose   string
+	Attempts  int32
 }
 
 func (q *Queries) FindUserToken(ctx context.Context, arg FindUserTokenParams) (UserToken, error) {
-	row := q.db.QueryRow(ctx, findUserToken, arg.TokenHash, arg.Purpose)
+	row := q.db.QueryRow(ctx, findUserToken, arg.TokenHash, arg.Purpose, arg.Attempts)
 	var i UserToken
 	err := row.Scan(
 		&i.ID,

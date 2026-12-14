@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure stores file metadata in Postgres and adapts the
 // object store.
 package infrastructure
@@ -6,10 +9,10 @@ import (
 	"context"
 	"time"
 
-	"govite/internal/files/domain"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/files/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 )
 
 type Repository struct{ DB *postgres.DB }

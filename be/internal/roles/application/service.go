@@ -1,12 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application holds the role use cases.
 package application
 
 import (
 	"context"
 
-	"govite/internal/kernel"
-	rbac "govite/internal/rbac/domain"
-	"govite/internal/roles/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/roles/domain"
 )
 
 type Service struct {

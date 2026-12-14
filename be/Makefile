@@ -11,7 +11,7 @@ run:
 	go run ./cmd/api
 
 build:
-	go build -ldflags "-s -w -X govite/internal/system/interface/http.Version=$(VERSION)" -o bin/api ./cmd/api
+	go build -ldflags "-s -w -X github.com/rekanara/nara-clipper/be/internal/system/interface/http.Version=$(VERSION)" -o bin/api ./cmd/api
 
 test: ## unit tests; e2e tests skip without TEST_DATABASE_URL
 	go test ./...

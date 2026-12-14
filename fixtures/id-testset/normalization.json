@@ -1,0 +1,21 @@
+{
+  "description": "Spoken/written Indonesian numbers and abbreviations and their normalized value. Used by core.transcribe normalization tests (M1).",
+  "cases": [
+    { "text": "25rb", "value": 25000 },
+    { "text": "25 ribu", "value": 25000 },
+    { "text": "1,2jt", "value": 1200000 },
+    { "text": "1,2 jt", "value": 1200000 },
+    { "text": "1,5 juta", "value": 1500000 },
+    { "text": "3M", "value": 3000000000 },
+    { "text": "2,5 miliar", "value": 2500000000 },
+    { "text": "Rp15.000", "value": 15000 },
+    { "text": "Rp 1.250.000", "value": 1250000 },
+    { "text": "10%", "value": 10, "unit": "percent" },
+    { "text": "seratus", "value": 100 },
+    { "text": "dua puluh lima", "value": 25 },
+    { "text": "seribu lima ratus", "value": 1500 },
+    { "text": "sejuta", "value": 1000000 },
+    { "text": "500k", "value": 500000 },
+    { "text": "1.5k", "value": 1500 }
+  ]
+}

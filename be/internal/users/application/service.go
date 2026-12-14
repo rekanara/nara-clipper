@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application holds the admin user use cases.
 package application
 
@@ -6,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"govite/internal/kernel"
-	"govite/internal/users/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 type Service struct {

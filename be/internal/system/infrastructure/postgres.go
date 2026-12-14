@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure runs the cleanup under a Postgres advisory lock.
 package infrastructure
 
@@ -8,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
 )
 
 const cleanupLockID = 742101

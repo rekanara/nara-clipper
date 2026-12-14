@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
+import type { RunStatus, RunView, StageView } from "@app/contracts"
+import type { MessageKey } from "@/i18n"
+
+export type Tone = "ok" | "run" | "bad" | "muted"
+
+export const ACTIVE: RunStatus[] = [
+  "QUEUED",
+  "PREPARING",
+  "TRANSCRIBING",
+  "ANALYZING",
+  "SELECTING",
+  "RENDERING",
+  "CANCELING",
+]
+export const isActive = (s: RunStatus) => ACTIVE.includes(s)
+
+/** DESIGN §2.5: run status → tag colour and label key. */
+export function statusTag(s: RunStatus): { tone: Tone; key: MessageKey } {
+  switch (s) {
+    case "DONE":
+      return { tone: "ok", key: "run.status.done" }
+    case "DONE_WITH_WARNINGS":
+      return { tone: "ok", key: "run.status.doneWarnings" }
+    case "FAILED":
+      return { tone: "bad", key: "run.status.failed" }
+    case "CANCELING":
+      return { tone: "muted", key: "run.status.canceling" }
+    case "CANCELED":
+      return { tone: "muted", key: "run.status.canceled" }
+    case "QUEUED":
+      return { tone: "run", key: "run.status.queued" }
+    default:
+      return { tone: "run", key: `stage.${stageOf(s)}` as MessageKey }
+  }
+}
+
+function stageOf(s: RunStatus): StageView["key"] {
+  switch (s) {
+    case "TRANSCRIBING":
+      return "transcribe"
+    case "ANALYZING":
+      return "analyze"
+    case "SELECTING":
+      return "select"
+    case "RENDERING":
+      return "render"
+    default:
+      return "prepare"
+  }
+}
+
+export const toneClass: Record<Tone, string> = {
+  ok: "nc-tag nc-tag--ok",
+  run: "nc-tag nc-tag--run",
+  bad: "nc-tag nc-tag--bad",
+  muted: "nc-tag bg-surface-2 text-text-muted",
+}
+
+/** Meta line of a stage row: "part 3 of 10" / "clip 2 of 10". */
+export function stageMeta(s: StageView): {
+  key: MessageKey
+  vars?: Record<string, number>
+} | null {
+  if (s.key === "transcribe" && s.total > 0)
+    return { key: "stage.meta.parts", vars: { done: s.done, total: s.total } }
+  if (s.key === "render" && s.total > 0)
+    return { key: "stage.meta.clips", vars: { done: s.done, total: s.total } }
+  if (s.status === "waiting") return { key: "stage.meta.waiting" }
+  return null
+}
+
+/** Engine errors are "CODE: message"; the code is what users can look up. */
+export const errorCode = (e: string | null) => e?.split(":")[0] ?? ""
+
+/** Which model picked the run's moments (decision D50): the bare model names, and whether a fallback took over. */
+export function pickedBy(run: Pick<RunView, "clips" | "warnings">) {
+  const names = run.clips
+    .map((c) => c.model?.replace(/^[a-z]+:/, "").replace(/@.*$/, ""))
+    .filter((m): m is string => !!m)
+  return {
+    models: [...new Set(names)],
+    heuristic: run.clips.length > 0 && names.length < run.clips.length,
+    fallback: run.warnings.some((w) => w.code === "W_LLM_FALLBACK"),
+  }
+}

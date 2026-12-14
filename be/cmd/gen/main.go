@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Command gen writes the permission catalog and security limits from
 // internal/policy into the frontend contracts package.
 //
@@ -10,7 +13,7 @@ import (
 	"os"
 	"strings"
 
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 func main() {

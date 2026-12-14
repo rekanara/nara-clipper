@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { createRouter } from "@tanstack/react-router"
 import { routeTree } from "./routeTree.gen"
 import type { RouterContext } from "./router-context"

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package config
 
 import (
@@ -8,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+
+	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
 )
 
 type Config struct {
@@ -43,7 +48,23 @@ type Config struct {
 	WebhookThrottleLimit       int
 	SentryDSN                  string
 	SentryEnvironment          string
+
+	// Nara Clipper.
+	EncryptionKeys       string // APP_ENCRYPTION_KEYS, see crypto.ParseKeyring
+	BackupDir            string // BACKUP_DIR: migrate backs up here first; empty = no automatic backup
+	GoogleClientID       string
+	GoogleClientSecret   string
+	GoogleIssuer         string
+	GoogleRedirectURL    string
+	GoogleAllowedDomains []string
+	StorageQuotaBytes    int64
 }
+
+// GoogleEnabled: "Sign in with Google" is optional (PRD 6.5).
+func (c Config) GoogleEnabled() bool { return c.GoogleClientID != "" && c.GoogleClientSecret != "" }
+
+// exampleEncryptionKey is the .env.example key (base64 of "change-me-change-me-change-me-32").
+const exampleEncryptionKey = "Y2hhbmdlLW1lLWNoYW5nZS1tZS1jaGFuZ2UtbWUtMzI="
 
 func (c Config) Production() bool { return c.Env == "production" }
 
@@ -108,6 +129,29 @@ func Load() (Config, error) {
 		WebhookThrottleLimit:       num("WEBHOOK_THROTTLE_LIMIT", 300),
 		SentryDSN:                  str("SENTRY_DSN", ""),
 		SentryEnvironment:          str("SENTRY_ENVIRONMENT", ""),
+		EncryptionKeys:             required("APP_ENCRYPTION_KEYS"),
+		BackupDir:                  str("BACKUP_DIR", ""),
+		GoogleClientID:             str("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret:         str("GOOGLE_CLIENT_SECRET", ""),
+		GoogleIssuer:               strings.TrimRight(str("GOOGLE_ISSUER", "https://accounts.google.com"), "/"),
+		GoogleRedirectURL:          str("GOOGLE_REDIRECT_URL", ""),
+		StorageQuotaBytes:          int64(num("STORAGE_QUOTA_GB", 0)) << 30,
+	}
+	if c.GoogleRedirectURL == "" {
+		c.GoogleRedirectURL = c.WebURL + "/api/v1/auth/google/callback"
+	}
+	for _, d := range strings.Split(str("GOOGLE_ALLOWED_DOMAINS", ""), ",") {
+		if d = strings.ToLower(strings.TrimSpace(d)); d != "" {
+			c.GoogleAllowedDomains = append(c.GoogleAllowedDomains, d)
+		}
+	}
+	if (c.GoogleClientID == "") != (c.GoogleClientSecret == "") {
+		errs = append(errs, "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together")
+	}
+	if c.EncryptionKeys != "" {
+		if _, err := crypto.ParseKeyring(c.EncryptionKeys); err != nil {
+			errs = append(errs, err.Error())
+		}
 	}
 	for _, o := range strings.Split(str("CORS_ORIGIN", ""), ",") {
 		if o = strings.TrimSpace(o); o != "" {
@@ -128,6 +172,9 @@ func Load() (Config, error) {
 				errs = append(errs, key+" still has the .env.example placeholder")
 			}
 		}
+	}
+	if c.Production() && strings.Contains(c.EncryptionKeys, exampleEncryptionKey) {
+		errs = append(errs, "APP_ENCRYPTION_KEYS still has the .env.example placeholder")
 	}
 	if _, err := mail.ParseAddress(c.SMTPFrom); err != nil {
 		errs = append(errs, "SMTP_FROM must be an email")

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package infrastructure
 
 import (
@@ -7,10 +10,10 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/crypto"
-	"govite/internal/platform/mail"
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
+	"github.com/rekanara/nara-clipper/be/internal/platform/mail"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 // Crypto adapts platform/crypto to domain.Crypto.
@@ -38,7 +41,7 @@ func (c Crypto) ParseAccess(token string) (kernel.Principal, error) {
 	return kernel.Principal{ID: cl.Subject, RoleID: cl.RoleID, SessionID: cl.SID}, nil
 }
 
-const totpIssuer = "Rekanara"
+const totpIssuer = "Nara Clipper"
 
 // TOTP adapts pquerna/otp to domain.OTP.
 type TOTP struct{}

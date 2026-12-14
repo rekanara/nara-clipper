@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http serves the audit log.
 package http
 
@@ -7,12 +10,12 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/audit/application"
-	"govite/internal/audit/domain"
-	"govite/internal/kernel"
-	"govite/internal/platform/httpx"
-	"govite/internal/platform/xport"
-	"govite/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/audit/application"
+	"github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/xport"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
 )
 
 type Handler struct{ Svc *application.Service }

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package infrastructure
 
 import (
@@ -8,8 +11,8 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/platform/postgres/store"
-	"govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 type Repository struct{ Queries *store.Queries }

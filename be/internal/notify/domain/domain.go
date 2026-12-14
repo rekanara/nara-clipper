@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain is in-app notifications, devices and push delivery ports.
 package domain
 
@@ -6,7 +9,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var ErrNotFound = kernel.E(kernel.NotFound, "NOTIFICATION_NOT_FOUND", "Notification not found")

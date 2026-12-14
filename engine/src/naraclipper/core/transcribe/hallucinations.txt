@@ -1,0 +1,16 @@
+# Phrases Whisper invents on silence or music. One per line, matched case-insensitively against a whole segment.
+terima kasih telah menonton
+terima kasih sudah menonton
+terima kasih
+jangan lupa like dan subscribe
+jangan lupa subscribe
+subtitle by
+subtitle oleh
+diterjemahkan oleh
+thanks for watching
+thank you for watching
+thank you
+please subscribe
+subscribe to my channel
+like and subscribe
+amara.org

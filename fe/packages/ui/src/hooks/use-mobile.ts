@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import * as React from "react"
 
 const QUERY = "(max-width: 767px)"

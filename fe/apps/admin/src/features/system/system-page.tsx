@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { useQuery } from "@tanstack/react-query"
 import { Badge } from "@app/ui/components/badge"
 import { Button } from "@app/ui/components/button"

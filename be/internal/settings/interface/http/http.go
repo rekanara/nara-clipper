@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http mounts the app settings endpoints.
 package http
 
@@ -6,11 +9,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/platform/httpx"
-	"govite/internal/platform/storage"
-	"govite/internal/rbac"
-	"govite/internal/settings/application"
-	"govite/internal/settings/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/settings/application"
+	"github.com/rekanara/nara-clipper/be/internal/settings/domain"
 )
 
 type Handler struct{ Svc *application.Service }
@@ -22,7 +25,8 @@ func (h Handler) PublicRoutes(r fiber.Router) {
 		if err != nil {
 			return err
 		}
-		return httpx.OK(c, fiber.Map{"appName": v.AppName, "tagline": v.Tagline, "logoUrl": v.LogoURL, "bannerUrl": v.BannerURL, "supportEmail": v.SupportEmail, "loginNotice": v.LoginNotice})
+		return httpx.OK(c, fiber.Map{"appName": v.AppName, "tagline": v.Tagline, "logoUrl": v.LogoURL, "bannerUrl": v.BannerURL, "supportEmail": v.SupportEmail, "loginNotice": v.LoginNotice,
+			"clipDefaults": v.ClipDefaults, "urlDownload": v.Features.URLDownload})
 	})
 }
 

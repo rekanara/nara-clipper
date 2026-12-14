@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package docs embeds and serves the OpenAPI contract and Swagger UI.
 package docs
 

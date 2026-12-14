@@ -1,6 +1,6 @@
 -- name: InsertAudit :exec
-INSERT INTO audit_log (id, actor_user_id, action, entity_type, entity_id, before, after)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO audit_log (id, actor_user_id, action, entity_type, entity_id, before, after, tenant_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: ListAudit :many
 SELECT * FROM audit_log

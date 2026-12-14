@@ -1,10 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package storage
 
 import (
 	"context"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var (

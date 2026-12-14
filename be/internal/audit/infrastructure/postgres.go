@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure stores audit entries in Postgres.
 package infrastructure
 
@@ -5,9 +8,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"govite/internal/audit/domain"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
 )
 
 type Repository struct{ DB *postgres.DB }
@@ -15,7 +18,7 @@ type Repository struct{ DB *postgres.DB }
 func (r Repository) Insert(ctx context.Context, e domain.Entry) error {
 	return r.DB.Q(ctx).InsertAudit(ctx, store.InsertAuditParams{
 		ID: e.ID, ActorUserID: e.ActorUserID, Action: e.Action,
-		EntityType: e.EntityType, EntityID: e.EntityID, Before: e.Before, After: e.After,
+		EntityType: e.EntityType, EntityID: e.EntityID, Before: e.Before, After: e.After, TenantID: e.TenantID,
 	})
 }
 
@@ -43,7 +46,7 @@ func (r Repository) List(ctx context.Context, f domain.Filter, limit, offset int
 		if a.After == nil {
 			a.After = null
 		}
-		out[i] = domain.Entry{ID: a.ID, ActorUserID: a.ActorUserID, Action: a.Action, EntityType: a.EntityType, EntityID: a.EntityID, Before: a.Before, After: a.After, CreatedAt: a.CreatedAt}
+		out[i] = domain.Entry{ID: a.ID, ActorUserID: a.ActorUserID, Action: a.Action, EntityType: a.EntityType, EntityID: a.EntityID, Before: a.Before, After: a.After, TenantID: a.TenantID, CreatedAt: a.CreatedAt}
 	}
 	return out, nil
 }

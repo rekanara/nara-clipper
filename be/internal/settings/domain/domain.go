@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain is the single app settings document.
 package domain
 
@@ -29,10 +32,45 @@ type Settings struct {
 	Longitude                *float64 `json:"longitude" validate:"omitempty,min=-180,max=180"`
 	MaintenanceRetentionDays int      `json:"maintenanceRetentionDays" validate:"min=7,max=3650"`
 	PushNotificationsEnabled bool     `json:"pushNotificationsEnabled"`
+
+	// Nara Clipper (PRD 4.18). Install-wide in Phase 1; per workspace in Phase 2.
+	Features            Features     `json:"features"`
+	SourceRetentionDays int          `json:"sourceRetentionDays" validate:"min=1,max=3650"`
+	ResultRetentionDays int          `json:"resultRetentionDays" validate:"min=1,max=3650"`
+	UploadMaxBytes      int64        `json:"uploadMaxBytes" validate:"min=1048576,max=1099511627776"`
+	URLMaxDurationMin   int          `json:"urlMaxDurationMin" validate:"min=1,max=1440"`
+	URLMaxBytes         int64        `json:"urlMaxBytes" validate:"min=1048576,max=107374182400"`
+	Queue               Queue        `json:"queue"`
+	ClipDefaults        ClipDefaults `json:"clipDefaults"`
+}
+
+// ClipDefaults prefill "Buat klip" and apply when a run omits a field (PRD 4.0).
+type ClipDefaults struct {
+	Clips    int     `json:"clips" validate:"min=1,max=30"`
+	MinMs    int     `json:"minMs" validate:"min=5000,max=180000"`
+	MaxMs    int     `json:"maxMs" validate:"min=5000,max=180000,gtefield=MinMs"`
+	Aspect   string  `json:"aspect" validate:"oneof=9:16 1:1 16:9 4:5"`
+	Style    string  `json:"style" validate:"min=1,max=60"`
+	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
+}
+
+// Queue is the fair-queue limits (PRD 6.5 "Antrean adil").
+type Queue struct {
+	RunsPerUser    int `json:"runsPerUser" validate:"min=1,max=50"`
+	RunsPerInstall int `json:"runsPerInstall" validate:"min=1,max=1000"`
+}
+
+// Features are the PRD 4.18 feature flags.
+type Features struct {
+	URLDownload bool `json:"urlDownload"`
+	LLMMoments  bool `json:"llmMoments"`
 }
 
 func Defaults() Settings {
-	return Settings{AppName: "Rekanara", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true}
+	return Settings{AppName: "Nara Clipper", Timezone: "Asia/Jakarta", Currency: "IDR", MaintenanceRetentionDays: 90, PushNotificationsEnabled: true,
+		Features: Features{URLDownload: true, LLMMoments: true}, SourceRetentionDays: 30, ResultRetentionDays: 90, UploadMaxBytes: 10 << 30,
+		URLMaxDurationMin: 180, URLMaxBytes: 4 << 30, Queue: Queue{RunsPerUser: 2, RunsPerInstall: 20},
+		ClipDefaults: ClipDefaults{Clips: 10, MinMs: 30_000, MaxMs: 60_000, Aspect: "9:16", Style: "karaoke-tebal"}}
 }
 
 // Normalize trims strings and turns empty optionals into null.

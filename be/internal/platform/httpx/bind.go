@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package httpx
 
 import (
@@ -9,7 +12,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 var validate = func() *validator.Validate {

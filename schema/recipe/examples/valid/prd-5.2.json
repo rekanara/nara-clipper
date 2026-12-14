@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "source": { "id": "src_01JF0000000000000000000000", "sha256": "9f2c", "duration_ms": 5423000, "width": 1920, "height": 1080, "fps": 30 },
+  "segments": [
+    { "start_ms": 754200, "end_ms": 768900 },
+    { "start_ms": 771300, "end_ms": 789000 }
+  ],
+  "outputs": [{ "aspect": "9:16", "width": 1080, "height": 1920, "preset": "tiktok" }],
+  "camera": {
+    "9:16": {
+      "mode": "track_face",
+      "smoothing": 0.8,
+      "keyframes": [
+        { "t_ms": 0, "cx": 0.42, "cy": 0.38, "zoom": 1.0 },
+        { "t_ms": 6200, "cx": 0.61, "cy": 0.4, "zoom": 1.1 }
+      ]
+    }
+  },
+  "layout": [{ "from_ms": 0, "to_ms": 32400, "type": "crop_follow" }],
+  "captions": {
+    "style": "brandkit:karaoke-kuning",
+    "position": "lower_safe",
+    "words": [
+      { "t0_ms": 0, "t1_ms": 320, "text": "Jadi" },
+      { "t0_ms": 320, "t1_ms": 610, "text": "gaji", "emphasis": true }
+    ]
+  },
+  "overlays": [
+    { "type": "watermark", "asset": "ast_01JF0000000000000000000000", "anchor": "top_right", "from_ms": 0, "to_ms": null },
+    { "type": "title", "text": "Kenapa gaji naik tapi tetap kurang?", "from_ms": 0, "to_ms": 2500 }
+  ],
+  "hook": null,
+  "audio": { "normalize_lufs": -14, "music": null, "bleep": [] },
+  "meta": { "language": "id", "title": "Gaji naik tapi tetap kurang", "hashtags": ["#podcastindonesia"] },
+  "provenance": { "created_by": "ai", "moment_id": "mom_01JF0000000000000000000000", "engine_version": "1.0.0" }
+}

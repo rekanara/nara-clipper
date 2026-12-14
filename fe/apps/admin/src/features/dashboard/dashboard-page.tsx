@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import type { ReactNode } from "react"
 import { Card } from "@app/ui/components/card"
 import { cn } from "@app/ui/lib/utils"

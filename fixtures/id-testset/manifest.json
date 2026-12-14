@@ -1,0 +1,5 @@
+{
+  "description": "Indonesian / mixed-language speech clips with human reference transcripts. Audio is fetched into the cache, never committed.",
+  "status": "pending: source dataset not chosen yet (see docs/plan/M0-fondasi-repo.md, A8)",
+  "clips": []
+}

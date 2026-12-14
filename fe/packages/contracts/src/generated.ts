@@ -2,7 +2,7 @@
 
 export const SCOPES = ["self", "team", "all"] as const
 export const ACTIONS = ["manage", "view", "create", "edit", "delete"] as const
-export const RESOURCES = ["users", "roles", "permissions", "audit", "settings", "announcements", "webhooks", "apiKeys"] as const
+export const RESOURCES = ["users", "roles", "permissions", "audit", "settings", "announcements", "webhooks", "apiKeys", "sources", "aiProviders", "runs", "workers", "jobs"] as const
 
 export const PERMISSIONS = [
   { resource: "users", action: "manage" },
@@ -14,6 +14,14 @@ export const PERMISSIONS = [
   { resource: "announcements", action: "manage" },
   { resource: "webhooks", action: "manage" },
   { resource: "apiKeys", action: "manage" },
+  { resource: "sources", action: "view" },
+  { resource: "sources", action: "create" },
+  { resource: "aiProviders", action: "manage" },
+  { resource: "runs", action: "view" },
+  { resource: "runs", action: "create" },
+  { resource: "workers", action: "manage" },
+  { resource: "jobs", action: "view" },
+  { resource: "jobs", action: "manage" },
 ] as const
 
 export const SECURITY_POLICY = {

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain holds the audit entry and the redaction rule.
 package domain
 
@@ -15,6 +18,7 @@ type Entry struct {
 	EntityID    string          `json:"entityId"`
 	Before      json.RawMessage `json:"before"`
 	After       json.RawMessage `json:"after"`
+	TenantID    *string         `json:"tenantId"`
 	CreatedAt   time.Time       `json:"createdAt"`
 }
 

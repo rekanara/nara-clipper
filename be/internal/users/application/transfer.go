@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package application
 
 import (
@@ -7,8 +10,8 @@ import (
 	"net/mail"
 	"strings"
 
-	"govite/internal/kernel"
-	"govite/internal/users/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 func asKernel(err error, target **kernel.Error) bool { return errors.As(err, target) }

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { Badge } from "@app/ui/components/badge"
@@ -32,7 +35,7 @@ export function DashboardAnnouncements() {
         {can("announcements", "manage") && (
           <Link
             to="/admin/administration/announcements"
-            className="text-sm font-semibold text-primary hover:underline"
+            className="text-sm font-semibold text-mint-text hover:underline"
           >
             Manage
           </Link>

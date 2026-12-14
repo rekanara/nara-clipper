@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application holds the webhook and API key use cases.
 package application
 
@@ -7,8 +10,8 @@ import (
 	"log/slog"
 	"strings"
 
-	"govite/internal/integrations/domain"
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/integrations/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 type Service struct {

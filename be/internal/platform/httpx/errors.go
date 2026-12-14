@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package httpx
 
 import (
@@ -10,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 // Error is a domain error: handlers return it, ErrorHandler renders it.
@@ -51,6 +54,7 @@ var kindStatus = map[kernel.Kind]int{
 	kernel.Conflict:        409,
 	kernel.TooLarge:        413,
 	kernel.Unavailable:     503,
+	kernel.Outdated:        426,
 }
 
 // IsUnique reports a unique violation, optionally on a constraint containing `on`.

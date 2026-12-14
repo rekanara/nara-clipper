@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http mounts the Midtrans callback, webhook admin and API keys.
 package http
 
@@ -8,11 +11,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/integrations/application"
-	"govite/internal/integrations/domain"
-	"govite/internal/kernel"
-	"govite/internal/platform/httpx"
-	"govite/internal/rbac"
+	"github.com/rekanara/nara-clipper/be/internal/integrations/application"
+	"github.com/rekanara/nara-clipper/be/internal/integrations/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/rbac"
 )
 
 type Handler struct{ Svc *application.Service }

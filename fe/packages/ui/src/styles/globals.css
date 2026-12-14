@@ -6,6 +6,8 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/outfit";
+@import "./nc-tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 @source "../../../../apps/*/src/**/*.{ts,tsx,astro}";
@@ -55,11 +57,41 @@
   --color-warning-soft: var(--warning-soft);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-ink: var(--destructive-ink);
+
+  /* Nara Clipper tokens (docs/DESIGN.md §2) */
+  --color-nc-bg: var(--nc-bg);
+  --color-surface: var(--nc-surface);
+  --color-surface-2: var(--nc-surface-2);
+  --color-surface-3: var(--nc-surface-3);
+  --color-line: var(--nc-line);
+  --color-toggle-off: var(--nc-toggle-off);
+  --color-text: var(--nc-text);
+  --color-text-muted: var(--nc-text-muted);
+  --color-text-faint: var(--nc-text-faint);
+  --color-ink: var(--nc-ink);
+  --color-on-ink: var(--nc-on-ink);
+  --color-hatch-a: var(--nc-hatch-a);
+  --color-hatch-b: var(--nc-hatch-b);
+  --color-mint: var(--nc-mint);
+  --color-on-mint: var(--nc-on-mint);
+  --color-mint-text: var(--nc-mint-text);
+  --color-mint-hover: var(--nc-mint-hover);
+  --color-mint-graphic: var(--nc-mint-graphic);
+  --color-mint-tint: var(--nc-mint-tint);
+  --color-coral-text: var(--nc-coral-text);
+  --color-coral-graphic: var(--nc-coral-graphic);
+  --color-coral-tint: var(--nc-coral-tint);
+  --color-lilac-text: var(--nc-lilac-text);
+  --color-lilac-graphic: var(--nc-lilac-graphic);
+  --color-lilac-tint: var(--nc-lilac-tint);
+  --color-video-frame: var(--nc-video-frame);
+  --color-video-placeholder: var(--nc-video-placeholder);
 }
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
+  --font-heading: "Outfit Variable", var(--font-sans);
+  --font-display: "Outfit Variable", var(--font-sans);
   --font-mono:
     "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
 
@@ -68,6 +100,12 @@
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
+  /* Nara Clipper shapes (DESIGN §4.1) */
+  --radius-thumb: 16px;
+  --radius-clip: 20px;
+  --radius-panel: 22px;
+  --radius-card: 28px;
+  --radius-hero: 32px;
 
   /* Flat: cards and inputs have no shadow, only floating layers do */
   --shadow-2xs: 0 0 #0000;

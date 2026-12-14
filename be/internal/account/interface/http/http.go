@@ -1,11 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http mounts the caller's profile endpoints under /account.
 package http
 
 import (
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/account/application"
-	"govite/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/account/application"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
 )
 
 type Handler struct{ Svc *application.Service }

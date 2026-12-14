@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain holds credentials, sessions, one-time tokens and 2FA:
 // entities, errors and the ports the auth use cases need.
 package domain
@@ -6,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 var (
@@ -22,7 +25,20 @@ var (
 	ErrTOTPNotEnabled     = kernel.E(kernel.Conflict, "TWO_FACTOR_NOT_ENABLED", "Two-factor authentication is not enabled")
 	ErrTOTPRequired       = kernel.E(kernel.Forbidden, "TWO_FACTOR_REQUIRED", "Your role requires two-factor authentication")
 	ErrSessionNotFound    = kernel.E(kernel.NotFound, "SESSION_NOT_FOUND", "Session not found")
+
+	ErrGoogleDisabled   = kernel.E(kernel.NotFound, "GOOGLE_SIGN_IN_DISABLED", "Sign in with Google is not configured")
+	ErrGoogleUnverified = kernel.E(kernel.Forbidden, "GOOGLE_EMAIL_UNVERIFIED", "Your Google email is not verified")
+	ErrGoogleNoAccount  = kernel.E(kernel.Forbidden, "GOOGLE_NO_ACCOUNT", "No account for this email; ask your administrator for an invite")
+	ErrGoogleState      = kernel.E(kernel.Unauthenticated, "GOOGLE_STATE_INVALID", "Sign-in expired; try again")
+	ErrGoogle2FASetup   = kernel.E(kernel.Forbidden, "GOOGLE_TWO_FACTOR_SETUP", "Your role requires two-factor: set it up after signing in with a password first")
 )
+
+// Identity is what a verified Google ID token says about the user.
+type Identity struct {
+	Email         string
+	EmailVerified bool
+	Name          string
+}
 
 // One-time token purposes and channels.
 const (
@@ -109,6 +125,8 @@ type Repository interface {
 	TouchLastLogin(ctx context.Context, id string) error
 	SetPassword(ctx context.Context, userID, hash string) error
 	AcceptInvite(ctx context.Context, userID, fullName, hash string) error
+	// CreateUser adds an active, email-verified user (Google sign-up).
+	CreateUser(ctx context.Context, id, email, fullName, roleID, hash string) error
 	MarkEmailVerified(ctx context.Context, userID string) error
 
 	TwoFactor(ctx context.Context, userID string) (TwoFactor, error)

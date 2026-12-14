@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package httpx holds the response envelope, typed errors and request binding
 // shared by every handler. Every response, success or error, uses Envelope.
 package httpx
@@ -86,6 +89,41 @@ var messageInd = map[string]string{
 	"INVALID_TOKEN":                "Token tidak valid atau sudah kedaluwarsa",
 	"INVALID_TWO_FACTOR_CODE":      "Kode verifikasi dua langkah salah",
 	"STORAGE_UNAVAILABLE":          "Penyimpanan file belum dikonfigurasi",
+	"UPLOAD_NOT_FOUND":             "Sesi unggah tidak ditemukan",
+	"UPLOAD_CLOSED":                "Sesi unggah sudah ditutup",
+	"UPLOAD_EXPIRED":               "Sesi unggah sudah kedaluwarsa",
+	"UPLOAD_INCOMPLETE":            "Unggahan belum lengkap atau ukurannya tidak cocok",
+	"UPLOAD_CHECKSUM_MISMATCH":     "Checksum berkas tidak cocok",
+	"UPLOAD_NOT_COMPLETED":         "Selesaikan unggahan sebelum membuat sumber",
+	"UPLOAD_TOO_LARGE":             "Berkas melebihi batas unggah",
+	"UPLOAD_PART_INVALID":          "Nomor bagian di luar rentang",
+	"SOURCE_NOT_FOUND":             "Sumber tidak ditemukan",
+	"SOURCE_URL_NOT_ALLOWED":       "Hanya tautan video YouTube yang didukung",
+	"RIGHTS_NOT_CONFIRMED":         "Konfirmasi bahwa Anda berhak memakai video ini",
+	"URL_DOWNLOAD_DISABLED":        "Unduh dari tautan sedang dimatikan",
+	"DOWNLOAD_IN_PROGRESS":         "Tunggu unduhan Anda yang sedang berjalan selesai",
+	"AI_PROVIDER_INVALID":          "Pengaturan provider AI tidak valid",
+	"SETUP_ALREADY_DONE":           "Instalasi ini sudah punya administrator",
+	"SETUP_TOKEN_INVALID":          "Token pemasangan salah; salin dari log server",
+	"GOOGLE_SIGN_IN_DISABLED":      "Masuk dengan Google belum dikonfigurasi",
+	"GOOGLE_UNAVAILABLE":           "Masuk dengan Google sedang tidak tersedia",
+	"WORKER_UNAUTHORIZED":          "Token worker tidak ada atau tidak valid",
+	"WORKER_VERSION_UNSUPPORTED":   "Versi mesin atau skema resep worker tidak didukung; perbarui worker",
+	"WORKER_BUSY":                  "Worker masih memegang tugas lain",
+	"JOB_LEASE_LOST":               "Sewa tugas sudah tidak dipegang worker ini",
+	"WORKER_NOT_FOUND":             "Worker tidak ditemukan",
+	"JOB_NOT_FOUND":                "Tugas tidak ditemukan",
+	"JOB_STATE":                    "Tugas tidak bisa diubah pada status ini",
+	"JOB_OUTPUT_INVALID":           "Hasil atau berkas keluaran tugas tidak valid",
+	"RUN_NOT_FOUND":                "Proses klip tidak ditemukan",
+	"RUN_SOURCE_UNAVAILABLE":       "Sumber sudah diarsipkan atau gagal",
+	"RUN_FINISHED":                 "Proses klip sudah selesai",
+	"RUN_ACTIVE":                   "Batalkan proses klip sebelum menghapusnya",
+	"BUNDLE_NOT_READY":             "Belum ada klip selesai untuk dimasukkan ke ZIP",
+	"CLIP_NOT_FOUND":               "Klip tidak ditemukan",
+	"CLIP_NOT_RETRYABLE":           "Hanya klip gagal dengan resep valid yang bisa diulang",
+	"IDEMPOTENCY_KEY_REQUIRED":     "Header Idempotency-Key (8-100 karakter) wajib diisi",
+	"SHARED_WORKER_FORBIDDEN":      "Hanya Super Admin yang bisa membuat worker bersama",
 }
 
 func statusName(code int) string {

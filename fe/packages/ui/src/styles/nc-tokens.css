@@ -1,0 +1,146 @@
+/* Nara Clipper design tokens, copied from docs/tokens/tokens.css (fonts point at the bundled @fontsource variable faces). Dark is the default; light via [data-theme="light"] on <html>. */
+:root {
+  color-scheme: dark;
+  --nc-bg: #0B0B0C;
+  --nc-surface: #17181A;
+  --nc-surface-2: #1F2023;
+  --nc-surface-3: #2A2B2E;
+  --nc-line: #232427;
+  --nc-toggle-off: #3A3B3F;
+  --nc-text: #F4F4F2;
+  --nc-text-muted: #9A9AA0;
+  --nc-text-faint: #6C6C72;
+  --nc-ink: #F4F4F2;
+  --nc-on-ink: #0B0B0C;
+  --nc-hatch-a: #2A2B2E;
+  --nc-hatch-b: #1B1C1E;
+  --nc-mint: #42F5C8;
+  --nc-on-mint: #0B0B0C;
+  --nc-mint-text: #42F5C8;
+  --nc-mint-hover: #9DFBE3;
+  --nc-mint-graphic: #42F5C8;
+  --nc-mint-tint: #13342C;
+  --nc-coral-text: #FF6B5B;
+  --nc-coral-graphic: #FF6B5B;
+  --nc-coral-tint: #2A1F1D;
+  --nc-lilac-text: #B9A8FF;
+  --nc-lilac-graphic: #B9A8FF;
+  --nc-lilac-tint: #1E1B2A;
+  --nc-video-frame: #0B0B0C;
+  --nc-video-placeholder: #2E2F33;
+  --nc-radius-xs: 6px;
+  --nc-radius-sm: 12px;
+  --nc-radius-md: 16px;
+  --nc-radius-lg: 20px;
+  --nc-radius-xl: 22px;
+  --nc-radius-card: 28px;
+  --nc-radius-hero: 32px;
+  --nc-radius-pill: 999px;
+  --nc-space-1: 4px;
+  --nc-space-2: 8px;
+  --nc-space-3: 12px;
+  --nc-space-4: 16px;
+  --nc-space-5: 20px;
+  --nc-space-6: 24px;
+  --nc-space-7: 28px;
+  --nc-space-8: 32px;
+  --nc-space-10: 40px;
+  --nc-space-12: 48px;
+  --nc-font-display: "Outfit Variable", Outfit, "Inter Variable", Inter, system-ui, sans-serif;
+  --nc-font-text: "Inter Variable", Inter, system-ui, sans-serif;
+  --nc-font-mono: ui-monospace, Menlo, Consolas, monospace;
+  --nc-type-display: 700 60px/1.02 var(--nc-font-display);
+  --nc-tracking-display: -0.02em;
+  --nc-type-h1: 700 36px/1.1 var(--nc-font-display);
+  --nc-tracking-h1: -0.02em;
+  --nc-type-h2: 700 24px/1.2 var(--nc-font-display);
+  --nc-tracking-h2: -0.02em;
+  --nc-type-stat-xl: 700 56px/1 var(--nc-font-display);
+  --nc-tracking-stat-xl: -0.02em;
+  --nc-type-stat: 700 30px/1.1 var(--nc-font-display);
+  --nc-tracking-stat: -0.02em;
+  --nc-type-title: 600 16px/1.35 var(--nc-font-text);
+  --nc-tracking-title: 0;
+  --nc-type-body: 400 14.5px/1.55 var(--nc-font-text);
+  --nc-tracking-body: 0;
+  --nc-type-body-sm: 400 13px/1.5 var(--nc-font-text);
+  --nc-tracking-body-sm: 0;
+  --nc-type-caption: 500 12px/1.45 var(--nc-font-text);
+  --nc-tracking-caption: 0;
+  --nc-type-label: 600 12px/1.3 var(--nc-font-text);
+  --nc-tracking-label: 0.06em;
+  --nc-type-button: 600 14px/1 var(--nc-font-text);
+  --nc-tracking-button: 0;
+  --nc-type-tag: 600 11.5px/1.3 var(--nc-font-text);
+  --nc-tracking-tag: 0;
+  --nc-hatch: repeating-linear-gradient(-45deg, var(--nc-hatch-a) 0 6px, var(--nc-hatch-b) 6px 12px);
+  --nc-focus: 0 0 0 2px var(--nc-bg), 0 0 0 4px var(--nc-mint-graphic);
+  --nc-sidebar-w: 240px;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --nc-bg: #F2F1EC;
+  --nc-surface: #FFFFFF;
+  --nc-surface-2: #EAE9E3;
+  --nc-surface-3: #E0DFD8;
+  --nc-line: #E6E5DF;
+  --nc-toggle-off: #CFCEC7;
+  --nc-text: #141416;
+  --nc-text-muted: #5E5E64;
+  --nc-text-faint: #77777D;
+  --nc-ink: #141416;
+  --nc-on-ink: #FFFFFF;
+  --nc-hatch-a: #E1E0D9;
+  --nc-hatch-b: #F0EFEA;
+  --nc-mint-text: #087A5E;
+  --nc-mint-hover: #0A6B53;
+  --nc-mint-graphic: #0FB98E;
+  --nc-mint-tint: #D6F7EC;
+  --nc-coral-text: #B5371F;
+  --nc-coral-graphic: #E5604B;
+  --nc-coral-tint: #FFE7E2;
+  --nc-lilac-text: #5A3ECF;
+  --nc-lilac-graphic: #8C74F0;
+  --nc-lilac-tint: #ECE8FF;
+  --nc-video-placeholder: #E0DFD8;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --nc-bg: #F2F1EC;
+    --nc-surface: #FFFFFF;
+    --nc-surface-2: #EAE9E3;
+    --nc-surface-3: #E0DFD8;
+    --nc-line: #E6E5DF;
+    --nc-toggle-off: #CFCEC7;
+    --nc-text: #141416;
+    --nc-text-muted: #5E5E64;
+    --nc-text-faint: #77777D;
+    --nc-ink: #141416;
+    --nc-on-ink: #FFFFFF;
+    --nc-hatch-a: #E1E0D9;
+    --nc-hatch-b: #F0EFEA;
+    --nc-mint-text: #087A5E;
+    --nc-mint-hover: #0A6B53;
+    --nc-mint-graphic: #0FB98E;
+    --nc-mint-tint: #D6F7EC;
+    --nc-coral-text: #B5371F;
+    --nc-coral-graphic: #E5604B;
+    --nc-coral-tint: #FFE7E2;
+    --nc-lilac-text: #5A3ECF;
+    --nc-lilac-graphic: #8C74F0;
+    --nc-lilac-tint: #ECE8FF;
+    --nc-video-placeholder: #E0DFD8;
+  }
+}
+
+/* Utilitas dasar */
+.nc-hatch { background: var(--nc-hatch); }
+.nc-card { background: var(--nc-surface); border-radius: var(--nc-radius-card); padding: 22px; }
+.nc-pill { height: 40px; padding: 0 16px; border-radius: var(--nc-radius-pill); border: 0; font: var(--nc-type-button); background: var(--nc-surface-2); color: var(--nc-text); cursor: pointer; }
+.nc-pill[aria-pressed="true"], .nc-pill.is-on { background: var(--nc-ink); color: var(--nc-on-ink); }
+.nc-btn-primary { height: 52px; padding: 0 24px; border-radius: var(--nc-radius-pill); border: 0; background: var(--nc-mint); color: var(--nc-on-mint); font: 600 15px var(--nc-font-text); cursor: pointer; }
+.nc-tag { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: var(--nc-radius-pill); font: var(--nc-type-tag); }
+.nc-tag--ok { background: var(--nc-mint-tint); color: var(--nc-mint-text); } .nc-tag--run { background: var(--nc-lilac-tint); color: var(--nc-lilac-text); } .nc-tag--bad { background: var(--nc-coral-tint); color: var(--nc-coral-text); }
+.nc-label { font: var(--nc-type-label); letter-spacing: var(--nc-tracking-label); text-transform: uppercase; color: var(--nc-text-faint); }
+:where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--nc-focus); }

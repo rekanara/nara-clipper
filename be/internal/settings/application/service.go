@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application reads and replaces the app settings.
 package application
 
@@ -6,8 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"govite/internal/kernel"
-	"govite/internal/settings/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/settings/domain"
 )
 
 const rowID = "app"

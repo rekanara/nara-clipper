@@ -1,95 +1,57 @@
-/* Nara palette (light/dark). @app/ui maps these variables to Tailwind tokens.
-   White-label: override --primary, --ring, --sidebar-primary, --primary-soft,
-   --primary-ink, --sidebar-accent*, --chart-1. Status colours never change. */
+/* Nara Clipper palette. Every shadcn variable points at a --nc-* token
+   (@app/ui/styles/nc-tokens.css), which switches between dark (default) and
+   light with data-theme on <html>; the .dark class is kept in sync for
+   shadcn's dark: variant. Components never use hex values. */
 :root {
   --radius: 0.625rem;
-  --background: #FFFFFF;
-  --foreground: #1C1E2B;
-  --card: #FFFFFF;
-  --card-foreground: #1C1E2B;
-  --popover: #FFFFFF;
-  --popover-foreground: #1C1E2B;
-  --primary: #5347CE;
-  --primary-foreground: #FFFFFF;
-  --secondary: #EEF0F4;
-  --secondary-foreground: #1C1E2B;
-  --muted: #EEF0F4;
-  --muted-foreground: #5E6375;
-  --accent: #F1F2F6;
-  --accent-foreground: #1C1E2B;
-  --destructive: #B9282E;
-  --destructive-foreground: #FFFFFF;
-  --border: #E5E7EE;
-  --input: #D5D8E2;
-  --ring: #5347CE;
-  --chart-1: #5347CE;
-  --chart-2: #2BA59A;
-  --chart-3: #E58A2E;
-  --chart-4: #A79DF6;
-  --chart-5: #D9506A;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #5E6375;
-  --sidebar-primary: #5347CE;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EEEDFB;
-  --sidebar-accent-foreground: #3B30A6;
-  --sidebar-border: #E5E7EE;
-  --sidebar-ring: #5347CE;
-  --canvas: #F3F4F7;
-  --subtle: #F8F9FB;
-  --subtle-foreground: #686D80;
-  --primary-soft: #EEEDFB;
-  --primary-ink: #3B30A6;
-  --success: #0B7468;
-  --success-soft: #E4F6F3;
-  --warning: #8A560C;
-  --warning-soft: #FFF5DF;
-  --destructive-soft: #FDEDED;
-  --destructive-ink: #B9282E;
+  --background: var(--nc-bg);
+  --foreground: var(--nc-text);
+  --card: var(--nc-surface);
+  --card-foreground: var(--nc-text);
+  --popover: var(--nc-surface);
+  --popover-foreground: var(--nc-text);
+  --primary: var(--nc-mint);
+  --primary-foreground: var(--nc-on-mint);
+  --secondary: var(--nc-surface-2);
+  --secondary-foreground: var(--nc-text);
+  --muted: var(--nc-surface-2);
+  --muted-foreground: var(--nc-text-muted);
+  --accent: var(--nc-surface-2);
+  --accent-foreground: var(--nc-text);
+  --destructive: var(--nc-coral-graphic);
+  --destructive-foreground: var(--nc-on-mint);
+  --border: var(--nc-line);
+  --input: var(--nc-surface-3);
+  --ring: var(--nc-mint-graphic);
+  --chart-1: var(--nc-mint-graphic);
+  --chart-2: var(--nc-lilac-graphic);
+  --chart-3: var(--nc-coral-graphic);
+  --chart-4: var(--nc-text-muted);
+  --chart-5: var(--nc-toggle-off);
+  --sidebar: var(--nc-bg);
+  --sidebar-foreground: var(--nc-text-muted);
+  --sidebar-primary: var(--nc-ink);
+  --sidebar-primary-foreground: var(--nc-on-ink);
+  --sidebar-accent: var(--nc-surface);
+  --sidebar-accent-foreground: var(--nc-text);
+  --sidebar-border: var(--nc-line);
+  --sidebar-ring: var(--nc-mint-graphic);
+  --canvas: var(--nc-bg);
+  --subtle: var(--nc-surface-2);
+  --subtle-foreground: var(--nc-text-muted);
+  /* "primary" as text/soft fill uses the contrast-safe mint variants. */
+  --primary-soft: var(--nc-mint-tint);
+  --primary-ink: var(--nc-mint-text);
+  --success: var(--nc-mint-text);
+  --success-soft: var(--nc-mint-tint);
+  /* DESIGN has no amber: warnings read as info (lilac). */
+  --warning: var(--nc-lilac-text);
+  --warning-soft: var(--nc-lilac-tint);
+  --destructive-soft: var(--nc-coral-tint);
+  --destructive-ink: var(--nc-coral-text);
 }
 
-.dark {
-  --background: #171824;
-  --foreground: #ECEDF3;
-  --card: #171824;
-  --card-foreground: #ECEDF3;
-  --popover: #1C1D2B;
-  --popover-foreground: #ECEDF3;
-  --primary: #8F86F0;
-  --primary-foreground: #14151F;
-  --secondary: #232433;
-  --secondary-foreground: #ECEDF3;
-  --muted: #232433;
-  --muted-foreground: #A3A7B8;
-  --accent: #232433;
-  --accent-foreground: #ECEDF3;
-  --destructive: #F0646A;
-  --destructive-foreground: #14151F;
-  --border: #2A2C3B;
-  --input: #343647;
-  --ring: #8F86F0;
-  --chart-1: #8F86F0;
-  --chart-2: #3DBFB2;
-  --chart-3: #F0A04B;
-  --chart-4: #5A50C8;
-  --chart-5: #E46F86;
-  --sidebar: #171824;
-  --sidebar-foreground: #A3A7B8;
-  --sidebar-primary: #8F86F0;
-  --sidebar-primary-foreground: #14151F;
-  --sidebar-accent: #262250;
-  --sidebar-accent-foreground: #C9C3FF;
-  --sidebar-border: #2A2C3B;
-  --sidebar-ring: #8F86F0;
-  --canvas: #0F1017;
-  --subtle: #1C1D2B;
-  --subtle-foreground: #9095A8;
-  --primary-soft: #262250;
-  --primary-ink: #C9C3FF;
-  --success: #5FD3BE;
-  --success-soft: #0F2C29;
-  --warning: #F2BE6B;
-  --warning-soft: #33270F;
-  --destructive-soft: #3A1719;
-  --destructive-ink: #FF8F94;
+body {
+  background: var(--nc-bg);
+  color: var(--nc-text);
 }

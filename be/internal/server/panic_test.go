@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package server
 
 import (
@@ -6,7 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
 )
 
 func TestRecoverPanicRendersEnvelope(t *testing.T) {

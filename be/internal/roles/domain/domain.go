@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package domain holds roles, their grants and the rules that protect them.
 package domain
 
@@ -5,9 +8,9 @@ import (
 	"context"
 	"slices"
 
-	"govite/internal/kernel"
-	"govite/internal/policy"
-	rbac "govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 var (

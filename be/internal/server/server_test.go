@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package server_test
 
 // End-to-end tests against a real Postgres. Skipped unless TEST_DATABASE_URL
@@ -24,16 +27,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/config"
-	"govite/internal/platform/crypto"
-	"govite/internal/platform/fcm"
-	"govite/internal/platform/mail"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/platform/storage"
-	"govite/internal/policy"
-	"govite/internal/server"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/config"
+	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
+	"github.com/rekanara/nara-clipper/be/internal/platform/fcm"
+	"github.com/rekanara/nara-clipper/be/internal/platform/mail"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/server"
 )
 
 const password = "Password123!"
@@ -42,10 +45,15 @@ type env struct {
 	t    *testing.T
 	f    *fiber.App
 	q    *store.Queries
-	pool *pgxpool.Pool
+	pool *pgxpool.Pool // owner: migrations, fixtures, assertions (bypasses RLS)
 	mail *mail.Memory
 	push *fcm.Memory
+	bg   server.Background
+	app  *pgxpool.Pool // nara_app, as the server runs (RLS applies)
+	cfg  config.Config
 }
+
+const testEncryptionKeys = "t1:dGVzdC10ZXN0LXRlc3QtdGVzdC10ZXN0LXRlc3QtMzI="
 
 func setup(t *testing.T) *env {
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -61,13 +69,26 @@ func setup(t *testing.T) *env {
 	if err := postgres.Migrate(ctx, pool, "up"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device, source, upload_session, ai_connection, ai_model, worker, jobs, analysis, clip_run, run_clip, outbox_event CASCADE`); err != nil {
 		t.Fatal(err)
 	}
+	pc, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postgres.AppRole(pc)
+	app, err := pgxpool.NewWithConfig(ctx, pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Close)
 	m := &mail.Memory{}
-	cfg := config.Config{Env: "test", WebURL: "http://web.test", JWTSecret: strings.Repeat("s", 32), RefreshPepper: strings.Repeat("p", 16), ThrottleLimit: 100000, LoginThrottleLimit: 100000, LogLevel: "silent", MidtransServerKey: "test-server-key"}
+	cfg := config.Config{Env: "test", WebURL: "http://web.test", JWTSecret: strings.Repeat("s", 32), RefreshPepper: strings.Repeat("p", 16), ThrottleLimit: 100000, LoginThrottleLimit: 100000, LogLevel: "silent", MidtransServerKey: "test-server-key", EncryptionKeys: testEncryptionKeys}
+	if testCfg != nil {
+		testCfg(&cfg)
+	}
 	push := &fcm.Memory{}
-	d := server.Deps{Cfg: cfg, Pool: pool, Mail: m, Push: push}
+	d := server.Deps{Cfg: cfg, Pool: app, Mail: m, Push: push}
 	if endpoint := os.Getenv("TEST_MINIO_ENDPOINT"); endpoint != "" {
 		d.Files, err = storage.New(storage.Config{Endpoint: endpoint, AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test", PublicEndpoint: "http://" + endpoint})
 		if err != nil {
@@ -77,9 +98,12 @@ func setup(t *testing.T) *env {
 			t.Fatal(err)
 		}
 	}
-	f, _ := server.New(d)
-	return &env{t, f, store.New(pool), pool, m, push}
+	f, bg := server.New(d)
+	return &env{t, f, store.New(pool), pool, m, push, bg, app, cfg}
 }
+
+// testCfg, when set by a test before setup, adjusts the server config.
+var testCfg func(*config.Config)
 
 // seedUser creates a role holding perms (scope all) and an active user in it.
 func (e *env) seedUser(email string, perms ...policy.Permission) (userID, roleID string) {
@@ -315,6 +339,15 @@ func TestRoleRequiredTwoFactorAndBackupCodes(t *testing.T) {
 	r = e.do("POST", "/auth/login", map[string]string{"email": "totp@test.local", "password": password})
 	expect(t, e.do("POST", "/auth/2fa/verify-backup", map[string]string{"challengeToken": r.data()["challengeToken"].(string), "backupCode": codes[0].(string)}), 401, "INVALID_TWO_FACTOR_CODE")
 
+	// A challenge dies after MaxCodeAttempts wrong codes, even before a right one.
+	r = e.do("POST", "/auth/login", map[string]string{"email": "totp@test.local", "password": password})
+	ch = r.data()["challengeToken"].(string)
+	for range policy.Security.MaxCodeAttempts {
+		expect(t, e.do("POST", "/auth/2fa/verify", map[string]string{"challengeToken": ch, "code": "000000"}), 401, "INVALID_TWO_FACTOR_CODE")
+	}
+	good, _ := totp.GenerateCode(d["manualKey"].(string), time.Now())
+	expect(t, e.do("POST", "/auth/2fa/verify", map[string]string{"challengeToken": ch, "code": good}), 401, "INVALID_TWO_FACTOR_CODE")
+
 	st := e.do("GET", "/account/two-factor", nil, bearer(tok))
 	expect(t, st, 200)
 	if st.data()["required"] != true || st.data()["backupCodesRemaining"].(float64) != 9 {
@@ -461,7 +494,7 @@ func TestSettingsAndRoles(t *testing.T) {
 
 	r := e.do("GET", "/settings/public", nil)
 	expect(t, r, 200)
-	if r.data()["appName"] != "Rekanara" {
+	if r.data()["appName"] != "Nara Clipper" {
 		t.Fatalf("defaults: %s", r.Raw)
 	}
 	cur := e.do("GET", "/settings", nil, bearer(admin)).data()
@@ -637,7 +670,7 @@ func TestOpenAPICoversRuntimeRoutes(t *testing.T) {
 	}
 	for _, methodRoutes := range e.f.Stack() {
 		for _, route := range methodRoutes {
-			if route.Method == "HEAD" || route.Path == "/" || route.Path == "/*" || route.Path == "/api/v1" || strings.HasPrefix(route.Path, "/api/docs") {
+			if route.Method == "HEAD" || route.Path == "/" || route.Path == "/*" || route.Path == "/api/v1" || route.Path == "/worker/v1" || strings.HasPrefix(route.Path, "/api/docs") {
 				continue
 			}
 			path := regexp.MustCompile(`:([A-Za-z0-9_]+)`).ReplaceAllString(route.Path, `{$1}`)

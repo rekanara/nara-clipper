@@ -1,13 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http mounts avatar and attachment uploads for the caller.
 package http
 
 import (
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/files/application"
-	"govite/internal/files/domain"
-	"govite/internal/platform/httpx"
-	"govite/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/files/application"
+	"github.com/rekanara/nara-clipper/be/internal/files/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 )
 
 type Handler struct{ Svc *application.Service }

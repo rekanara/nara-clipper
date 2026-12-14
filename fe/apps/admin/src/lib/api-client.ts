@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1"
 
 export interface ResponseStatus {
@@ -52,6 +55,7 @@ export interface ApiRequestOptions<TResponse, TBody> {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   body?: TBody
   accessToken?: string | null
+  headers?: Record<string, string>
   schema?: { parse: (data: unknown) => TResponse }
 }
 
@@ -70,6 +74,7 @@ async function send(
       ...(options.accessToken
         ? { Authorization: `Bearer ${options.accessToken}` }
         : {}),
+      ...options.headers,
     },
     body: !options.body
       ? undefined

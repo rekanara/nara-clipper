@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
+import { useState, type FormEvent } from "react"
+import { Link } from "@tanstack/react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import type { AppSettings } from "@app/contracts"
+import { settingsApi } from "@/features/settings/api"
+import { errorText, useLocale, useT, type MessageKey } from "@/i18n"
+import { useAuth } from "@/lib/auth-context"
+import { SettingsControls } from "./settings-controls"
+
+const GB = 2 ** 30
+
+type NumField =
+  "sourceRetentionDays" | "resultRetentionDays" | "urlMaxDurationMin"
+type GbField = "uploadMaxBytes" | "urlMaxBytes"
+
+export function ClipperSettingsPage() {
+  const t = useT()
+  const locale = useLocale()
+  const canManage = useAuth().can("settings", "manage")
+  const qc = useQueryClient()
+  const q = useQuery({
+    queryKey: ["settings"],
+    queryFn: settingsApi.get,
+    enabled: canManage,
+  })
+  const [edited, setForm] = useState<AppSettings | null>(null)
+  const form = edited ?? q.data
+  const save = useMutation({
+    mutationFn: settingsApi.update,
+    onSuccess: (data) => {
+      qc.setQueryData(["settings"], data)
+      setForm(null)
+      toast.success(t("settings.saved"))
+    },
+    onError: (err) => toast.error(errorText(err, locale)),
+  })
+
+  if (!canManage)
+    return (
+      <div className="grid gap-3">
+        <h1 className="font-heading text-4xl font-bold tracking-tight">
+          {t("nav.settings")}
+        </h1>
+        <p className="max-w-prose text-text-muted">{t("settings.noAccess")}</p>
+      </div>
+    )
+  if (!form) return null
+
+  const num = (k: NumField, label: MessageKey) => (
+    <label className="grid gap-2 text-sm">
+      {t(label)}
+      <input
+        type="number"
+        min={1}
+        required
+        value={form[k]}
+        onChange={(e) => setForm({ ...form, [k]: Number(e.target.value) })}
+        className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
+      />
+    </label>
+  )
+  const gb = (k: GbField, label: MessageKey) => (
+    <label className="grid gap-2 text-sm">
+      {t(label)}
+      <input
+        type="number"
+        min={1}
+        step="any"
+        required
+        value={Math.round((form[k] / GB) * 100) / 100}
+        onChange={(e) =>
+          setForm({ ...form, [k]: Math.round(Number(e.target.value) * GB) })
+        }
+        className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
+      />
+    </label>
+  )
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (form) save.mutate(form)
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid max-w-3xl gap-5">
+      <h1 className="font-heading text-4xl font-bold tracking-tight">
+        {t("nav.settings")}
+      </h1>
+      <section className="nc-card grid gap-4">
+        <div>
+          <h2 className="font-semibold">{t("settings.defaults")}</h2>
+          <p className="text-sm text-text-muted">
+            {t("settings.defaultsHint")}
+          </p>
+        </div>
+        <SettingsControls
+          value={form.clipDefaults}
+          onChange={(v) => setForm({ ...form, clipDefaults: v })}
+        />
+      </section>
+      <section className="nc-card grid gap-4 sm:grid-cols-2">
+        <h2 className="font-semibold sm:col-span-2">
+          {t("settings.retention")}
+        </h2>
+        {num("sourceRetentionDays", "settings.sourceRetention")}
+        {num("resultRetentionDays", "settings.resultRetention")}
+      </section>
+      <section className="nc-card grid gap-4 sm:grid-cols-2">
+        <h2 className="font-semibold sm:col-span-2">{t("settings.limits")}</h2>
+        {gb("uploadMaxBytes", "settings.uploadMax")}
+        {gb("urlMaxBytes", "settings.urlMax")}
+        {num("urlMaxDurationMin", "settings.urlMaxDuration")}
+        <label className="flex items-center gap-3 self-end text-sm">
+          <input
+            type="checkbox"
+            checked={form.features.urlDownload}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                features: { ...form.features, urlDownload: e.target.checked },
+              })
+            }
+          />
+          {t("settings.urlDownload")}
+        </label>
+      </section>
+      <section className="nc-card grid gap-2">
+        <h2 className="font-semibold">{t("settings.ai")}</h2>
+        <p className="text-sm text-text-muted">{t("settings.aiHint")}</p>
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={form.features.llmMoments}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                features: { ...form.features, llmMoments: e.target.checked },
+              })
+            }
+          />
+          {t("settings.llmMoments")}
+        </label>
+        <Link
+          to="/admin/administration/ai-provider"
+          className="text-sm text-mint-text"
+        >
+          {t("settings.aiOpen")} →
+        </Link>
+      </section>
+      <button
+        type="submit"
+        className="nc-btn-primary justify-self-start"
+        disabled={save.isPending}
+      >
+        {t("settings.save")}
+      </button>
+    </form>
+  )
+}

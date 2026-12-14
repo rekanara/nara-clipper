@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package storage keeps files in MinIO / any S3-compatible store. It owns the
 // key layout and decides what is public; callers store only the returned key.
 package storage
@@ -25,6 +28,9 @@ var featureVisibility = map[string]string{
 	"branding":      "public",
 	"announcements": "public", // shown to every user and in push notifications
 	"misc":          "private",
+	"sources":       "private", // uploaded and downloaded videos; signed URLs only
+	"analysis":      "private", // analysis stage artifacts written by workers
+	"renders":       "private", // rendered clips (MP4 + SRT) written by workers
 }
 
 type Config struct {

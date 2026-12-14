@@ -1,13 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Command api runs the HTTP server and its maintenance subcommands:
 //
 //	api                 serve (default)
 //	api migrate [cmd]   goose command, default "up"
 //	api seed            sync permissions, Super Admin role and user
+//	api backup --out F  pg_dump the database (custom format)
+//	api restore --in F --confirm   replace the database with a backup
 //	api healthcheck     exit 0 when the local server answers /health/live
 package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -21,16 +28,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/kernel"
-	"govite/internal/platform/config"
-	"govite/internal/platform/crypto"
-	"govite/internal/platform/fcm"
-	"govite/internal/platform/mail"
-	postgres "govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
-	"govite/internal/platform/storage"
-	"govite/internal/policy"
-	"govite/internal/server"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/config"
+	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
+	"github.com/rekanara/nara-clipper/be/internal/platform/fcm"
+	"github.com/rekanara/nara-clipper/be/internal/platform/mail"
+	postgres "github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/server"
+	setupdomain "github.com/rekanara/nara-clipper/be/internal/setup/domain"
+	setupinfra "github.com/rekanara/nara-clipper/be/internal/setup/infrastructure"
 )
 
 func main() {
@@ -60,39 +69,51 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := newPool(ctx, cfg.DatabaseURL)
+	cmd := "serve"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+	// The server acts as nara_app so RLS applies; migrate and seed run as the
+	// DATABASE_URL user, which owns the schema.
+	pool, err := newPool(ctx, cfg.DatabaseURL, cmd == "serve")
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 
-	cmd := "serve"
-	if len(os.Args) > 1 {
-		cmd = os.Args[1]
-	}
 	switch cmd {
 	case "migrate":
 		goose := "up"
 		if len(os.Args) > 2 {
 			goose = os.Args[2]
 		}
+		if goose == "up" {
+			if err := postgres.BackupBeforeMigrate(ctx, pool, cfg.DatabaseURL, cfg.BackupDir); err != nil {
+				return err
+			}
+		}
 		return postgres.Migrate(ctx, pool, goose, os.Args[min(3, len(os.Args)):]...)
+	case "backup", "restore":
+		return backupCmd(ctx, cmd, pool, cfg.DatabaseURL, os.Args[2:])
 	case "seed":
 		return seed(ctx, cfg, store.New(pool))
 	case "serve":
 		return serve(ctx, cfg, pool)
 	default:
-		return fmt.Errorf("unknown command %q (serve|migrate|seed)", cmd)
+		return fmt.Errorf("unknown command %q (serve|migrate|seed|backup|restore)", cmd)
 	}
 }
 
 // newPool caps how long one statement may hold a connection, so a stuck query
 // cannot starve the pool. Override in DATABASE_URL (?statement_timeout=...) if
 // a migration needs longer.
-func newPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
+func newPool(ctx context.Context, url string, appRole bool) (*pgxpool.Pool, error) {
 	pc, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, err
+	}
+	if appRole {
+		postgres.AppRole(pc)
 	}
 	if _, set := pc.ConnConfig.RuntimeParams["statement_timeout"]; !set {
 		pc.ConnConfig.RuntimeParams["statement_timeout"] = "30000"
@@ -129,9 +150,10 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 		d.Push = push
 	}
 
-	f, sys := server.New(d)
+	f, bg := server.New(d)
+	bg.AnnounceSetup(ctx)
 	daily := make(chan struct{})
-	go func() { sys.RunDaily(ctx); close(daily) }()
+	go func() { bg.Run(ctx); close(daily) }()
 	errc := make(chan error, 1)
 	go func() { errc <- f.Listen(fmt.Sprintf(":%d", cfg.Port)) }()
 	slog.Info("api listening", "port", cfg.Port, "env", cfg.Env)
@@ -152,40 +174,64 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 }
 
-// SuperAdminRoleID is fixed so seed is idempotent across environments.
-const SuperAdminRoleID = "019a0000-0000-7000-8000-000000000001"
-
+// seed syncs permissions and system roles, then the Super Admin from env
+// when SUPER_ADMIN_* is set (otherwise the setup wizard creates it).
 func seed(ctx context.Context, cfg config.Config, q *store.Queries) error {
-	keys := make([]string, len(policy.Permissions))
-	for i, p := range policy.Permissions {
-		keys[i] = p.Key()
-		if err := q.SyncPermission(ctx, store.SyncPermissionParams{ID: kernel.NewID(), Resource: p.Resource, Action: p.Action}); err != nil {
-			return err
-		}
-	}
-	if err := q.DeleteUnknownPermissions(ctx, keys); err != nil {
+	if err := setupinfra.SeedRoles(ctx, q); err != nil {
 		return err
-	}
-	desc := "Full system access"
-	if err := q.UpsertSystemRole(ctx, store.UpsertSystemRoleParams{ID: SuperAdminRoleID, Name: "Super Admin", Description: &desc}); err != nil {
-		return err
-	}
-	for _, p := range policy.Permissions {
-		if err := q.UpsertRolePermission(ctx, store.UpsertRolePermissionParams{ID: kernel.NewID(), RoleID: SuperAdminRoleID, Resource: p.Resource, Action: p.Action, Scope: "all"}); err != nil {
-			return err
-		}
 	}
 	if cfg.SuperAdminEmail == "" || cfg.SuperAdminPassword == "" {
-		return fmt.Errorf("SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are required")
+		slog.Info("seed done; no SUPER_ADMIN_* set, create the admin in the setup wizard", "permissions", len(policy.Permissions))
+		return nil
 	}
 	hash, err := crypto.HashPassword(cfg.SuperAdminPassword)
 	if err != nil {
 		return err
 	}
-	if err := q.UpsertSuperAdmin(ctx, store.UpsertSuperAdminParams{ID: kernel.NewID(), Email: cfg.SuperAdminEmail, RoleID: SuperAdminRoleID, PasswordHash: &hash}); err != nil {
+	if err := q.UpsertSuperAdmin(ctx, store.UpsertSuperAdminParams{ID: kernel.NewID(), Email: cfg.SuperAdminEmail, RoleID: setupdomain.SuperAdminRoleID, PasswordHash: &hash}); err != nil {
 		return err
 	}
-	slog.Info("seed done", "permissions", len(keys), "superAdmin", cfg.SuperAdminEmail)
+	slog.Info("seed done", "permissions", len(policy.Permissions), "superAdmin", cfg.SuperAdminEmail)
+	return nil
+}
+
+// backupCmd runs on the server host only: shell access there is the Super
+// Admin boundary for restore (PRD Ops "restore hanya Super Admin").
+func backupCmd(ctx context.Context, cmd string, pool *pgxpool.Pool, dbURL string, args []string) error {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	out := fs.String("out", "", "archive to write")
+	in := fs.String("in", "", "archive to restore")
+	confirm := fs.Bool("confirm", false, "required: restore replaces every table")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if cmd == "backup" {
+		if *out == "" {
+			return errors.New("backup: --out FILE is required")
+		}
+		if err := postgres.Backup(ctx, dbURL, *out); err != nil {
+			return err
+		}
+		slog.Info("backup written", "file", *out)
+		return nil
+	}
+	if *in == "" || !*confirm {
+		return errors.New("restore: --in FILE and --confirm are required; it replaces all data")
+	}
+	if err := postgres.Restore(ctx, pool, dbURL, *in); err != nil {
+		return err
+	}
+	cur, latest, err := postgres.Versions(ctx, pool)
+	if err != nil {
+		return err
+	}
+	if cur > latest {
+		return fmt.Errorf("%w (backup v%d, binary v%d)", postgres.ErrNewerSchema, cur, latest)
+	}
+	slog.Info("restore done", "file", *in, "schema", cur, "pending", latest-cur)
+	if cur < latest {
+		slog.Warn("backup is from an older release; run `api migrate` next")
+	}
 	return nil
 }
 

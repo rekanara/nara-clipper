@@ -1,17 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package http mounts /auth and the account security endpoints.
 package http
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 
-	"govite/internal/auth/application"
-	"govite/internal/auth/domain"
-	"govite/internal/platform/httpx"
-	"govite/internal/policy"
-	rbac "govite/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/auth/application"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
 )
 
 const (
@@ -25,6 +29,16 @@ type Handler struct {
 	Grants func(c *fiber.Ctx, roleID string) ([]rbac.Grant, error)
 	// AvatarURL turns a stored key into a public URL ("" when none).
 	AvatarURL func(key string) string
+	// Google is nil when sign-in with Google is not configured.
+	Google GoogleClient
+	// WebURL is where the Google callback sends the browser back to.
+	WebURL string
+}
+
+// GoogleClient is the OIDC adapter (infrastructure.Google).
+type GoogleClient interface {
+	AuthURL(ctx context.Context, state, nonce, verifier string) (string, error)
+	Exchange(ctx context.Context, code, verifier, nonce string) (domain.Identity, error)
 }
 
 // Authenticate requires a valid Bearer access token and sets the Principal.
@@ -165,6 +179,7 @@ func noContent(c *fiber.Ctx, err error) error {
 // from the global limit, so loosening THROTTLE_LIMIT never loosens login.
 func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) {
 	g := r.Group("/auth")
+	h.googleRoutes(g, loginLimit)
 
 	g.Post("/login", loginLimit, body(func(c *fiber.Ctx, b loginReq) error {
 		sess, ch, err := h.Svc.Login(c.UserContext(), b.Email, b.Password, client(c))

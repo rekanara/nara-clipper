@@ -1,34 +1,50 @@
-# govite-fullstack
+# Nara Clipper
 
-Reusable fullstack starter: Go API + Vite/React admin. Each side runs on its own.
+Open source (AGPL-3.0) clip engine for clippers and clipping agencies: upload a long video or paste a YouTube link, press one button, download vertical clips with word-by-word captions. Self-hostable, with a local path for every AI step.
+
+Status: **v1.0 release candidate** (Phase 1, the clip engine). Install guides and the recipe schema reference are in the project site, a separate static repo: [rekanara/nara-clipper-site](https://github.com/rekanara/nara-clipper-site); changes in [`CHANGELOG.md`](CHANGELOG.md). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
 
 ```
-be/   Go 1.26, Fiber v2, pgx + sqlc, goose migrations
-fe/   pnpm workspace: apps/admin (Vite SPA), packages/ui (shadcn), packages/contracts (zod)
+engine/          Python 3.12 package `naraclipper`: core (analysis, recipe, render), worker, CLI
+be/              Server: Go 1.26, Fiber v2, pgx + sqlc, goose migrations
+fe/              Dashboard: pnpm workspace, apps/admin (Vite SPA), packages/ui (shadcn), packages/contracts
+schema/recipe/   Clip recipe JSON Schema, source of the Python/Go/TS types (`make schema`)
+fixtures/        Small offline test media and the Indonesian test set
+eval/            Golden set manifest for the quality metrics
 ```
 
-![Dashboard](screenshots/dashboard.png)
+The server and dashboard are built on Rekanara's `govite-fullstack` boilerplate; the sections below describe what it already provides.
+
+![Results](screenshots/clipper-results.png)
 
 ## Screenshots
 
-The admin uses the Nara theme on top of shadcn/ui: Inter, flat bordered cards, one indigo accent, and a checked dark mode. Names and emails in the screenshots are made-up demo data.
+Dark mode with the Nara theme is the default; the dashboard follows the browser language (Bahasa Indonesia or English, switchable in one click; these shots use English). Names, emails and the demo video are made up.
+
+Clipper (one-click flow):
 
 | | |
 | --- | --- |
-| ![Sign in](screenshots/login-light.png) Sign in | ![Users](screenshots/users.png) Users: filters, bulk actions, export/import |
-| ![User detail](screenshots/user-detail.png) User detail | ![Roles](screenshots/roles.png) Roles: permission matrix with scopes |
+| ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
+| ![Results](screenshots/clipper-results.png) Results: word-by-word captions, MP4/ZIP, rerun | ![History](screenshots/clipper-history.png) History |
+| ![Workers](screenshots/clipper-workers.png) Workers and install command | ![Settings](screenshots/clipper-settings.png) Clip defaults |
+| ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Users, light](screenshots/users-light.png) Users, light |
+| ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
+
+Admin (from the boilerplate, plus the worker queue):
+
+| | |
+| --- | --- |
+| ![Sign in](screenshots/login-dark.png) Sign in | ![Sign in, light](screenshots/login-light.png) Sign in, light |
+| ![Jobs](screenshots/jobs.png) Jobs: worker queue | ![Workers](screenshots/admin-workers.png) Workers and tokens |
+| ![AI provider](screenshots/ai-provider.png) AI provider: model chain with fallback and round robin | ![Dashboard](screenshots/dashboard.png) Dashboard |
+| ![Users](screenshots/users.png) Users: filters, bulk actions, export/import | ![User detail](screenshots/user-detail.png) User detail |
+| ![Roles](screenshots/roles.png) Roles: permission matrix with scopes | ![Permissions](screenshots/permissions.png) Permission catalog |
 | ![Settings](screenshots/settings.png) Settings | ![Audit log](screenshots/audit-log.png) Audit log |
 | ![Announcements](screenshots/announcements.png) Announcements | ![Notifications](screenshots/notifications.png) Notifications |
 | ![System status](screenshots/system-status.png) System status | ![Account](screenshots/account.png) Account: profile, 2FA, sessions |
-| ![Permissions](screenshots/permissions.png) Permission catalog | ![Search](screenshots/search.png) Menu search (Ctrl K) |
 | ![Webhooks](screenshots/webhooks.png) Webhook events | ![API keys](screenshots/api-keys.png) API keys |
-
-Dark mode:
-
-| | |
-| --- | --- |
-| ![Dashboard, dark](screenshots/dashboard-dark.png) Dashboard | ![Users, dark](screenshots/users-dark.png) Users |
-| ![Roles, dark](screenshots/roles-dark.png) Roles | ![Sign in, dark](screenshots/login-dark.png) Sign in |
+| ![Search](screenshots/search.png) Menu search (Ctrl K) | |
 
 ## Features
 
@@ -47,6 +63,7 @@ Dark mode:
 docker compose up -d postgres redis mailpit minio     # postgres :5434, redis :6380, mailpit :8025, MinIO console :9101
 cd be && cp .env.example .env && make migrate seed
 cd fe && pnpm install && cp apps/admin/.env.example apps/admin/.env
+cd engine && uv sync && uv run naraclipper doctor     # needs FFmpeg >= 6
 ```
 
 ## Development
@@ -67,6 +84,8 @@ Outside production, Swagger UI is at `/api/docs`; raw OpenAPI is at `/api/docs-j
 cd be && make lint test
 docker compose up -d postgres_test && make test-e2e
 cd fe && pnpm lint && pnpm typecheck && pnpm test && pnpm build
+cd engine && uv run ruff check && uv run mypy && uv run pytest
+make schema-check && scripts/spdx.py --check && scripts/check-licenses.py
 scripts/e2e.sh                                                # browser e2e (Playwright), needs postgres_test
 API_BASE_URL=http://localhost:3000/api/v1 scripts/smoke.sh   # SUPER_ADMIN_* must not require 2FA
 ```
@@ -82,15 +101,15 @@ Add `"@app/ui": "workspace:*"` (and `@astrojs/react` for React islands), import 
 
 ## Production checklist
 
-- `APP_ENV=production`, strong `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`.
+- `APP_ENV=production`, strong `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `APP_ENCRYPTION_KEYS`, `SUPER_ADMIN_PASSWORD`.
 - Serve web and API on one origin behind HTTPS (refresh cookie is `Secure`, path `/api/v1/auth`). If they must be on separate origins, set `CORS_ORIGIN` and `VITE_API_BASE_URL`.
 - Behind a reverse proxy set `TRUST_PROXY=true` so rate limits see the client IP.
 - Set `REDIS_URL` when running more than one API instance (shared rate limits, permission cache).
 - Run `api migrate` before serving traffic; `api seed` after changing the permission catalog.
-- Replace every placeholder from `.env.example` (`JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`, MinIO keys). With `APP_ENV=production` the API refuses to boot while the JWT secret or pepper still contains `change-me`.
+- Replace every placeholder from `.env.example` (`JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `SUPER_ADMIN_PASSWORD`, MinIO keys). With `APP_ENV=production` the API refuses to boot while the JWT secret or pepper still contains `change-me`, or `APP_ENCRYPTION_KEYS` is still the example key.
 - Turn on required 2FA for the Super Admin role after the first sign-in.
-- Optional production stack: `docker-compose.prod.yml` serves the SPA and proxies `/api` to the API.
+- Production stack: `docker-compose.prod.yml` (public GHCR images; MinIO under profile `storage`, worker under profile `worker`). Set `BACKUP_DIR` so `api migrate` backs up first; schedule `api backup` with cron.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+[AGPL-3.0-only](LICENSE). Contributions need a one-time [CLA](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).

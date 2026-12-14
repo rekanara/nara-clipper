@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package kernel_test
 
 // Fast domain checks (no DB) for the rules most likely to regress.
@@ -7,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	audit "govite/internal/audit/domain"
-	rbac "govite/internal/rbac/domain"
-	roles "govite/internal/roles/domain"
-	users "govite/internal/users/domain"
+	audit "github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	rbac "github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	roles "github.com/rekanara/nara-clipper/be/internal/roles/domain"
+	users "github.com/rekanara/nara-clipper/be/internal/users/domain"
 )
 
 func TestUserCheckUpdate(t *testing.T) {

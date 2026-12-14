@@ -1,0 +1,9 @@
+{
+  "description": "Tiny hand-made example so the metric pipeline runs before M1 produces real transcripts.",
+  "transcripts": [
+    { "lang": "id", "reference": "jadi gaji naik sepuluh persen tapi harga naik lima belas persen", "hypothesis": "jadi gaji naik sepuluh persen tapi harga naik lima belas persen" },
+    { "lang": "id", "reference": "kenapa kita selalu merasa kurang", "hypothesis": "kenapa kita selalu rasa kurang" },
+    { "lang": "en", "reference": "this is the part that matters", "hypothesis": "this is a part that matters" }
+  ],
+  "timings": { "reference_ms": [0, 320, 610, 980, 1400], "predicted_ms": [20, 300, 690, 1000, 1390] }
+}

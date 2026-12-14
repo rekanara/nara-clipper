@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 package crypto
 
 import (
@@ -18,7 +21,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/argon2"
 
-	"govite/internal/policy"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 // Argon2id parameters match node-argon2 defaults, so hashes move both ways.

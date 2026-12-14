@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application records and queries the audit log.
 package application
 
@@ -5,8 +8,8 @@ import (
 	"context"
 	"log/slog"
 
-	"govite/internal/audit/domain"
-	"govite/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/audit/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
 // ponytail: exports are built in memory; stream rows when this cap is hit.
@@ -20,6 +23,7 @@ func (s *Service) Record(ctx context.Context, action, entityType, entityID strin
 	e := domain.Entry{
 		ID: kernel.NewID(), ActorUserID: kernel.Ptr(kernel.PrincipalFrom(ctx).ID), Action: action,
 		EntityType: entityType, EntityID: entityID, Before: domain.Redact(before), After: domain.Redact(after),
+		TenantID: kernel.Ptr(kernel.TenantFrom(ctx)),
 	}
 	if err := s.Repo.Insert(ctx, e); err != nil {
 		slog.ErrorContext(ctx, "audit write failed", "err", err, "action", action)

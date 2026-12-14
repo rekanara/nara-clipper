@@ -1,7 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { formatDuration, SECURITY_POLICY } from "@app/contracts"
+import {
+  DEFAULT_RUN_SETTINGS,
+  formatDuration,
+  SECURITY_POLICY,
+} from "@app/contracts"
 import { Button } from "@app/ui/components/button"
 import { Checkbox } from "@app/ui/components/checkbox"
 import {
@@ -35,6 +42,11 @@ const SECTIONS = [
     id: "contact",
     title: "Contact & location",
     description: "Support contact and operating address.",
+  },
+  {
+    id: "clips",
+    title: "Clips & storage",
+    description: "Sources, retention and feature switches.",
   },
   {
     id: "notifications",
@@ -115,6 +127,21 @@ export function SettingsPage() {
       longitude: num(form.get("longitude")),
       maintenanceRetentionDays: Number(form.get("maintenanceRetentionDays")),
       pushNotificationsEnabled: form.get("pushNotificationsEnabled") === "on",
+      features: {
+        urlDownload: form.get("urlDownload") === "on",
+        llmMoments: form.get("llmMoments") === "on",
+      },
+      sourceRetentionDays: Number(form.get("sourceRetentionDays")),
+      resultRetentionDays: Number(form.get("resultRetentionDays")),
+      uploadMaxBytes: Math.round(Number(form.get("uploadMaxGb")) * 2 ** 30),
+      urlMaxDurationMin: Number(form.get("urlMaxDurationMin")),
+      urlMaxBytes: Math.round(Number(form.get("urlMaxGb")) * 2 ** 30),
+      queue: {
+        runsPerUser: Number(form.get("runsPerUser")),
+        runsPerInstall: Number(form.get("runsPerInstall")),
+      },
+      // Edited on /app/settings; keep it as stored.
+      clipDefaults: settings.data?.clipDefaults ?? DEFAULT_RUN_SETTINGS,
     })
   }
 
@@ -440,6 +467,143 @@ export function SettingsPage() {
                       placeholder="106.816666"
                     />
                   </div>
+                </Row>
+              </>
+            )}
+
+            {panel(
+              "clips",
+              <>
+                <Row
+                  label="YouTube links"
+                  hint="Users confirm they have the rights; each confirmation is audited"
+                >
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <Checkbox
+                      name="urlDownload"
+                      defaultChecked={data.features.urlDownload}
+                    />
+                    Allow adding sources from YouTube links
+                  </label>
+                </Row>
+                <Row
+                  label="AI moment picking"
+                  hint="Off: clips are picked with offline heuristics"
+                >
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <Checkbox
+                      name="llmMoments"
+                      defaultChecked={data.features.llmMoments}
+                    />
+                    Use the AI provider to pick moments
+                  </label>
+                </Row>
+                <Row
+                  label="Keep source videos"
+                  hint="Days; then the video is deleted and the source archived"
+                  htmlFor="sourceRetentionDays"
+                >
+                  <Input
+                    id="sourceRetentionDays"
+                    name="sourceRetentionDays"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    defaultValue={data.sourceRetentionDays}
+                  />
+                </Row>
+                <Row
+                  label="Keep rendered clips"
+                  hint="Days"
+                  htmlFor="resultRetentionDays"
+                >
+                  <Input
+                    id="resultRetentionDays"
+                    name="resultRetentionDays"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    required
+                    defaultValue={data.resultRetentionDays}
+                  />
+                </Row>
+                <Row
+                  label="Upload limit"
+                  hint="GB per file"
+                  htmlFor="uploadMaxGb"
+                >
+                  <Input
+                    id="uploadMaxGb"
+                    name="uploadMaxGb"
+                    type="number"
+                    min={0.001}
+                    max={1024}
+                    step="any"
+                    required
+                    defaultValue={+(data.uploadMaxBytes / 2 ** 30).toFixed(3)}
+                  />
+                </Row>
+                <Row
+                  label="Link video duration"
+                  hint="Max minutes for YouTube/link downloads"
+                  htmlFor="urlMaxDurationMin"
+                >
+                  <Input
+                    id="urlMaxDurationMin"
+                    name="urlMaxDurationMin"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    required
+                    defaultValue={data.urlMaxDurationMin}
+                  />
+                </Row>
+                <Row
+                  label="Link download limit"
+                  hint="GB per downloaded video"
+                  htmlFor="urlMaxGb"
+                >
+                  <Input
+                    id="urlMaxGb"
+                    name="urlMaxGb"
+                    type="number"
+                    min={0.001}
+                    max={100}
+                    step="any"
+                    required
+                    defaultValue={+(data.urlMaxBytes / 2 ** 30).toFixed(3)}
+                  />
+                </Row>
+                <Row
+                  label="Runs per user"
+                  hint="Active clip runs one user may have at once"
+                  htmlFor="runsPerUser"
+                >
+                  <Input
+                    id="runsPerUser"
+                    name="runsPerUser"
+                    type="number"
+                    min={1}
+                    max={50}
+                    required
+                    defaultValue={data.queue.runsPerUser}
+                  />
+                </Row>
+                <Row
+                  label="Runs per workspace"
+                  hint="Active clip runs in the workspace at once"
+                  htmlFor="runsPerInstall"
+                >
+                  <Input
+                    id="runsPerInstall"
+                    name="runsPerInstall"
+                    type="number"
+                    min={1}
+                    max={1000}
+                    required
+                    defaultValue={data.queue.runsPerInstall}
+                  />
                 </Row>
               </>
             )}

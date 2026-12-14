@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package xport reads and writes CSV and minimal XLSX with no dependencies.
 package xport
 

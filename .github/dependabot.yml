@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /be
+    schedule: { interval: weekly }
+    groups: { minor-patch: { update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /fe
+    schedule: { interval: weekly }
+    groups: { minor-patch: { update-types: [minor, patch] } }
+  - package-ecosystem: uv
+    directory: /engine
+    schedule: { interval: weekly }
+    groups: { minor-patch: { update-types: [minor, patch] } }
+  - package-ecosystem: docker
+    directories: [/be, /engine, /fe/apps/admin]
+    schedule: { interval: weekly }
+    groups: { minor-patch: { update-types: [minor, patch] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { minor-patch: { update-types: [minor, patch] } }

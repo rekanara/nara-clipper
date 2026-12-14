@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package rbac wires permission resolution layers and re-exports the guarded
 // router used by feature routes.
 package rbac
@@ -6,11 +9,11 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/redis/go-redis/v9"
 
-	"govite/internal/platform/postgres/store"
-	"govite/internal/rbac/application"
-	"govite/internal/rbac/domain"
-	"govite/internal/rbac/infrastructure"
-	rbachttp "govite/internal/rbac/interface/http"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/application"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/domain"
+	"github.com/rekanara/nara-clipper/be/internal/rbac/infrastructure"
+	rbachttp "github.com/rekanara/nara-clipper/be/internal/rbac/interface/http"
 )
 
 type (

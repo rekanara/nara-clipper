@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import { z } from "zod"
 import { ACTIONS, isKnownPermission, RESOURCES, SCOPES } from "./permissions"
 import { PasswordSchema } from "./security"
@@ -185,7 +188,7 @@ export interface UserImportResult {
 }
 
 export const AppSettingsSchema = z.object({
-  appName: z.string().trim().min(1).max(100).default("Rekanara"),
+  appName: z.string().trim().min(1).max(100).default("Nara Clipper"),
   tagline: z.string().trim().max(150).nullable().default(null),
   description: z.string().trim().max(1000).nullable().default(null),
   supportEmail: z.email().nullable().default(null),
@@ -206,6 +209,51 @@ export const AppSettingsSchema = z.object({
   longitude: z.number().min(-180).max(180).nullable().default(null),
   maintenanceRetentionDays: z.number().int().min(7).max(3650).default(90),
   pushNotificationsEnabled: z.boolean().default(true),
+  // Nara Clipper (PRD 4.18).
+  features: z
+    .object({
+      urlDownload: z.boolean().default(true),
+      llmMoments: z.boolean().default(true),
+    })
+    .default({ urlDownload: true, llmMoments: true }),
+  sourceRetentionDays: z.number().int().min(1).max(3650).default(30),
+  resultRetentionDays: z.number().int().min(1).max(3650).default(90),
+  uploadMaxBytes: z
+    .number()
+    .int()
+    .min(1 << 20)
+    .max(2 ** 40)
+    .default(10 * 2 ** 30),
+  urlMaxDurationMin: z.number().int().min(1).max(1440).default(180),
+  urlMaxBytes: z
+    .number()
+    .int()
+    .min(1 << 20)
+    .max(100 * 2 ** 30)
+    .default(4 * 2 ** 30),
+  queue: z
+    .object({
+      runsPerUser: z.number().int().min(1).max(50).default(2),
+      runsPerInstall: z.number().int().min(1).max(1000).default(20),
+    })
+    .default({ runsPerUser: 2, runsPerInstall: 20 }),
+  clipDefaults: z
+    .object({
+      clips: z.number().int().min(1).max(30),
+      minMs: z.number().int().min(5000).max(180_000),
+      maxMs: z.number().int().min(5000).max(180_000),
+      aspect: z.enum(["9:16", "1:1", "16:9", "4:5"]),
+      style: z.string().min(1).max(60),
+      language: z.string().min(2).max(10).nullable(),
+    })
+    .default({
+      clips: 10,
+      minMs: 30_000,
+      maxMs: 60_000,
+      aspect: "9:16",
+      style: "karaoke-tebal",
+      language: null,
+    }),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
 
@@ -218,7 +266,8 @@ export type PublicAppSettings = Pick<
   | "bannerUrl"
   | "loginNotice"
   | "supportEmail"
->
+  | "clipDefaults"
+> & { urlDownload: boolean }
 
 export const WebhookEventQuerySchema = PaginationQuerySchema.extend({
   provider: z.string().trim().max(50).optional(),

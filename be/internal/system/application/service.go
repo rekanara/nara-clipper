@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package application holds health checks and the daily cleanup.
 package application
 
@@ -6,7 +9,7 @@ import (
 	"log/slog"
 	"time"
 
-	"govite/internal/system/domain"
+	"github.com/rekanara/nara-clipper/be/internal/system/domain"
 )
 
 var Started = time.Now()

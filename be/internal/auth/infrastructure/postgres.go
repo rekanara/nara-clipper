@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package infrastructure implements the auth ports: Postgres, crypto,
 // TOTP and the transactional mails.
 package infrastructure
@@ -6,10 +9,11 @@ import (
 	"context"
 	"time"
 
-	"govite/internal/auth/domain"
-	"govite/internal/kernel"
-	"govite/internal/platform/postgres"
-	"govite/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/auth/domain"
+	"github.com/rekanara/nara-clipper/be/internal/kernel"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres"
+	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
 type Repository struct{ DB *postgres.DB }
@@ -48,6 +52,13 @@ func (r Repository) SetPassword(ctx context.Context, userID, hash string) error 
 
 func (r Repository) AcceptInvite(ctx context.Context, userID, fullName, hash string) error {
 	return r.DB.Q(ctx).AcceptInvite(ctx, store.AcceptInviteParams{ID: userID, FullName: &fullName, PasswordHash: &hash})
+}
+
+func (r Repository) CreateUser(ctx context.Context, id, email, fullName, roleID, hash string) error {
+	if err := r.DB.Q(ctx).CreateUser(ctx, store.CreateUserParams{ID: id, Email: email, FullName: &fullName, RoleID: roleID, PasswordHash: &hash}); err != nil {
+		return err
+	}
+	return r.DB.Q(ctx).MarkEmailVerified(ctx, id)
 }
 
 func (r Repository) MarkEmailVerified(ctx context.Context, userID string) error {
@@ -146,7 +157,7 @@ func (r Repository) IssueToken(ctx context.Context, userID, purpose, channel, ha
 }
 
 func (r Repository) FindToken(ctx context.Context, purpose, hash string) (domain.OneTimeToken, error) {
-	t, err := r.DB.Q(ctx).FindUserToken(ctx, store.FindUserTokenParams{TokenHash: hash, Purpose: purpose})
+	t, err := r.DB.Q(ctx).FindUserToken(ctx, store.FindUserTokenParams{TokenHash: hash, Purpose: purpose, Attempts: int32(policy.Security.MaxCodeAttempts)})
 	return domain.OneTimeToken{ID: t.ID, UserID: t.UserID, TokenHash: t.TokenHash}, postgres.Err(err)
 }
 

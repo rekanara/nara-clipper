@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 let currentToken: string | null = null
 
 export function getAccessToken(): string | null {

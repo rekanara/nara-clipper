@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 import * as React from "react"
 
 type Theme = "dark" | "light" | "system"
@@ -111,6 +114,8 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      // --nc-* tokens switch on data-theme; .dark drives shadcn's dark: variant.
+      root.dataset.theme = resolvedTheme
 
       if (restoreTransitions) {
         restoreTransitions()

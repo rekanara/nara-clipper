@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package policy is the single source of truth for the permission catalog and
 // security limits. `make gen` mirrors it into fe/packages/contracts.
 package policy
@@ -20,6 +23,11 @@ var Resources = []string{
 	"announcements",
 	"webhooks",
 	"apiKeys",
+	"sources",
+	"aiProviders",
+	"runs",
+	"workers",
+	"jobs",
 }
 
 type Permission struct {
@@ -40,6 +48,14 @@ var Permissions = []Permission{
 	{"announcements", "manage"},
 	{"webhooks", "manage"},
 	{"apiKeys", "manage"},
+	{"sources", "view"},
+	{"sources", "create"},
+	{"aiProviders", "manage"},
+	{"runs", "view"},
+	{"runs", "create"},
+	{"workers", "manage"},
+	{"jobs", "view"},
+	{"jobs", "manage"},
 }
 
 func IsKnown(resource, action string) bool {

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "source": {
+    "id": "src_1",
+    "sha256": "ab",
+    "duration_ms": 60000,
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  "segments": [
+    {
+      "start_ms": 1000,
+      "end_ms": 31000.5
+    }
+  ],
+  "outputs": [
+    {
+      "aspect": "9:16",
+      "width": 1080,
+      "height": 1920,
+      "preset": "tiktok"
+    }
+  ],
+  "captions": {
+    "style": "karaoke-tebal",
+    "position": "lower_safe",
+    "words": []
+  },
+  "meta": {
+    "language": "id",
+    "title": "Contoh"
+  },
+  "provenance": {
+    "created_by": "user",
+    "engine_version": "0.1.0"
+  }
+}

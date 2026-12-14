@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rekanara
+
 // Package kernel holds the framework-free vocabulary every layer may import:
 // domain errors, the authenticated principal, and ID generation.
 package kernel
@@ -20,6 +23,7 @@ const (
 	Conflict
 	TooLarge
 	Unavailable
+	Outdated // the client must upgrade (HTTP 426)
 )
 
 // Error is a domain error: stable machine code plus human message.
