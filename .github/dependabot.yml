@@ -16,6 +16,8 @@ updates:
     directories: [/be, /engine, /fe/apps/admin]
     schedule: { interval: weekly }
     groups: { minor-patch: { update-types: [minor, patch] } }
+    # CUDA major waits for a GPU test run (CHANGELOG known limitations).
+    ignore: [{ dependency-name: nvidia/cuda, update-types: ["version-update:semver-major"] }]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
