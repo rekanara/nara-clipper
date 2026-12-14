@@ -22,4 +22,4 @@ jobs:
           path-to-signatures: signatures/cla.json
           path-to-document: https://github.com/rekanara/nara-clipper/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: dependabot[bot],github-actions[bot]
+          allowlist: rekanara,zidhaanfa,dependabot[bot],github-actions[bot]
