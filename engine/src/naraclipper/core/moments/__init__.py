@@ -226,6 +226,10 @@ def no_speech_moments(signals: dict[str, Any], s: Settings, dur: int) -> list[Mo
 # --- LLM ----------------------------------------------------------------------------------------
 
 
+# The prompt is in Indonesian; without naming the video's language the model drifts into Indonesian for `reason`.
+LANG_NAMES = {"id": "Indonesia", "en": "Inggris"}
+
+
 def _user_message(sents: list[Sentence], lo: int, hi: int, s: Settings, language: str, error: str | None) -> str:
     lines = []
     for k in range(lo, hi + 1):
@@ -234,7 +238,9 @@ def _user_message(sents: list[Sentence], lo: int, hi: int, s: Settings, language
         lines.append(f"[{k}] {t // 60:02}:{t % 60:02} {text}")
     ask = (
         f"Pilih sampai {s.clips} momen dengan durasi {s.min_ms // 1000}–{s.max_ms // 1000} detik. "
-        f"Bahasa video: {language}. Nomor kalimat yang sah: {lo}–{hi}."
+        f"Bahasa video: {language}. "
+        f"Tulis `reason`, `title`, dan `hashtags` dalam bahasa {LANG_NAMES.get(language, language)}. "
+        f"Nomor kalimat yang sah: {lo}–{hi}."
     )
     if error:
         ask += f"\nJawaban sebelumnya ditolak: {error}. Perbaiki dan kirim ulang JSON yang sah."

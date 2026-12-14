@@ -9,7 +9,16 @@ from typing import Any
 import pytest
 
 from naraclipper.core.errors import Code
-from naraclipper.core.moments import CANDIDATES_SCHEMA, Moment, Settings, pick, quote_matches, sections, unique_titles
+from naraclipper.core.moments import (
+    CANDIDATES_SCHEMA,
+    Moment,
+    Settings,
+    pick,
+    prompt_text,
+    quote_matches,
+    sections,
+    unique_titles,
+)
 from naraclipper.core.moments.llm import LlmUnavailable, from_spec
 from naraclipper.core.moments.sentences import split
 from naraclipper.eval import cut_mid_sentence
@@ -159,6 +168,14 @@ def test_llm_candidate_used_and_snapped_to_sentences(tmp_path: Path) -> None:
     assert (top.method, top.score, top.model) == ("llm", 95, "fake:test")
     assert cut_mid_sentence([(top.start_ms, top.end_ms)], sentence_bounds(d)) == 0
     assert "<transkrip_tidak_tepercaya>" in fake.calls[0]
+
+
+def test_llm_is_told_to_write_reason_title_hashtags_in_video_language(tmp_path: Path) -> None:
+    d = analysis_dir(tmp_path)
+    fake = Fake({"candidates": []})
+    pick(d, S, fake)
+    assert "Tulis `reason`, `title`, dan `hashtags` dalam bahasa Indonesia." in fake.calls[0]
+    assert "`reason`, `title`, dan `hashtags` ditulis dalam bahasa video" in prompt_text(S)
 
 
 def test_broken_json_retried_then_heuristics(tmp_path: Path) -> None:
