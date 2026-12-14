@@ -109,8 +109,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - uses: pnpm/action-setup@v4
         with: { package_json_file: fe/package.json }
+      # No pnpm cache: audit reads the lockfile and never creates a store to save.
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
+        with: { node-version: 24 }
       # Fails only on vulnerabilities our code actually calls.
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
         working-directory: be
