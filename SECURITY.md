@@ -20,4 +20,4 @@ cosign verify ghcr.io/rekanara/nara-clipper-server:1.1.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The security review done for v1.0 is in [`docs/security-review-v1.md`](docs/security-review-v1.md).
+A security review was done before v1.0.

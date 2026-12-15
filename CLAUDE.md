@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 AGENTS.md (imported above) covers the existing boilerplate: layout, commands, backend and frontend rules. This file adds what is specific to Nara Clipper.
 
+`docs/` is local only: it is in `.gitignore` and never committed. Don't add its files to git or link to them from public files (README, CONTRIBUTING, SECURITY, the site).
+
 ## What this repo is becoming
 
 Server and dashboard are the `govite-fullstack` boilerplate (Go/Fiber API + Vite admin), the base for **Nara Clipper**, an AGPL-3.0 tool that turns long videos into vertical clips, built for clipper agencies. The spec lives in `docs/` (in Indonesian):
