@@ -312,11 +312,11 @@ func (r Repository) QueueStats(ctx context.Context) (map[string]map[string]int64
 func (r Repository) EnsureAnalysis(ctx context.Context, sourceID string) (domain.Analysis, error) {
 	row, err := run(ctx, r, func(q *store.Queries) (store.Analysis, error) {
 		if err := q.InsertAnalysis(ctx, store.InsertAnalysisParams{
-			ID: kernel.NewID(), TenantID: kernel.TenantFrom(ctx), SourceID: sourceID, EngineVersion: domain.EngineLine,
+			ID: kernel.NewID(), TenantID: kernel.TenantFrom(ctx), SourceID: sourceID, EngineVersion: domain.AnalysisLine,
 		}); err != nil {
 			return store.Analysis{}, err
 		}
-		return q.LockAnalysisBySource(ctx, store.LockAnalysisBySourceParams{SourceID: sourceID, EngineVersion: domain.EngineLine})
+		return q.LockAnalysisBySource(ctx, store.LockAnalysisBySourceParams{SourceID: sourceID, EngineVersion: domain.AnalysisLine})
 	})
 	return toAnalysis(row), postgres.Err(err)
 }
