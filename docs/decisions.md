@@ -350,3 +350,10 @@ Memperluas PRD §4.18 (satu provider per workspace). Plan: `docs/plan/M7b-ai-pro
 - Model diekspor ke ONNX sekali dan diunduh engine dengan checksum; runtime memakai `onnxruntime`, tanpa torch. Ini menggantikan M3 A7 (wajah terbesar) dan memenuhi PRD 6.4 (wajah yang bicara disorot).
 - Pengaturan `layout` per proses: `auto` (default), `speaker`, `stack`, `full`. `auto` mengikuti pembicara dan memakai `stack` di bagian yang bersahut-sahutan (≥ 3 pergantian dalam 10 s). Durasi tampil minimal 1,5 s, pergantian dengan potongan tegas.
 - Skema resep mendapat tipe layout `stack` (`top`, `bottom`). Perubahannya aditif, `version` tetap 1, migrator v1→v1 identitas. `stack` hanya untuk 9:16 dan 4:5; rasio lain turun ke `speaker`. Ini memajukan "dua pembicara bertumpuk" dan "layout per segmen" dari Fase 2 PRD 4.4 ke v1.1.
+
+## D52 · Versi 1.1: worker wajib 1.1, analisis 1.0 tetap dipakai
+
+- `EngineLine` naik ke `1.1`: server 1.1 hanya menerima worker 1.1.x. Worker 1.0 tidak mengenal `layout` dan pembicara aktif, jadi kalau dibiarkan, klipnya diam-diam kembali mengikuti wajah terbesar. Worker lama mendapat `WORKER_VERSION_UNSUPPORTED` ("minimum engine 1.1.0").
+- Kunci analisis dipisah menjadi `AnalysisLine` (tetap `1.0`). Bentuk artefak tahap tidak berubah di 1.1: pembicara aktif dihitung saat resep dibuat dari `work.mp4` dan `faces.json` yang sudah ada, potongan kata Whisper disambung dan bendera layar dikoreksi saat resep dibuat. Jadi video lama tidak ditranskrip ulang setelah upgrade. `AnalysisLine` hanya naik kalau artefak tahap berubah bentuk.
+- Dipilih pemilik 2026-12-15 lewat picker; tag `v1.1.0` dibuat setelah PR rilis di-merge.
+

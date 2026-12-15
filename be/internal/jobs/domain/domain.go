@@ -16,9 +16,15 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
-// EngineLine is the engine version family this server speaks to; analyses
-// are keyed by it. Pre-1.0, a minor bump may change stage artifacts.
-const EngineLine = "1.0"
+// EngineLine is the engine version family this server speaks to: a worker
+// must be on the same major.minor. 1.1 added layouts and the active speaker,
+// which a 1.0 worker would silently ignore (D52).
+const EngineLine = "1.1"
+
+// AnalysisLine keys stored analyses. It moves only when stage artifacts
+// change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
+// after an upgrade (D52).
+const AnalysisLine = "1.0"
 
 // SchemaVersions are the recipe schema versions the server stores.
 var SchemaVersions = []int{1}
@@ -141,7 +147,7 @@ var (
 	ErrClipNotRetryable   = kernel.E(kernel.Conflict, "CLIP_NOT_RETRYABLE", "Only a failed clip with a valid recipe can be retried")
 )
 
-// SupportedEngine accepts any 1.0.x engine (same EngineLine).
+// SupportedEngine accepts any engine on EngineLine (1.1.x).
 func SupportedEngine(v string) bool {
 	parts := strings.SplitN(strings.TrimPrefix(v, "v"), ".", 3)
 	if len(parts) < 2 {
