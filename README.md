@@ -15,9 +15,9 @@ eval/            Golden set manifest for the quality metrics
 
 The server and dashboard are built on Rekanara's `govite-fullstack` boilerplate; the sections below describe what it already provides.
 
-[![Demo: a 30-minute podcast uploaded in the dashboard, ten clips back, clip 1 playing](screenshots/demo.gif)](https://clipper.rekanara.id/#demo)
+[![Demo: a 30-minute podcast uploaded in the dashboard, ten clips back, clip 1 following the speaker and splitting top and bottom](screenshots/demo.gif)](https://clipper.rekanara.id/#demo)
 
-A real run, sped up: 17 minutes of processing on a CPU-only worker. [Watch the full demo](https://clipper.rekanara.id/#demo).
+A real run, sped up: 12 minutes of processing on a CPU-only worker. Clip 1 follows whoever is talking and splits top and bottom when both talk. [Watch the full demo](https://clipper.rekanara.id/#demo).
 
 ## Screenshots
 
