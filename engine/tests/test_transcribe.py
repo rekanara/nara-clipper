@@ -17,12 +17,35 @@ from naraclipper.core.transcribe import (
     TWord,
     chunk_cuts,
     filter_hallucinations,
+    join_parts,
     merge,
     plan_chunks,
 )
 from naraclipper.core.transcribe.adapters import OpenAICompatible
 
 MIN = 60_000
+
+
+def test_join_parts_glues_split_words() -> None:
+    w = lambda t0, text, p=0.9: TWord(t0, t0 + 100, text, p)  # noqa: E731
+    cached = [
+        w(0, "part"),
+        w(100, "-time"),
+        w(200, "14"),
+        w(300, ",000", 0.5),
+        w(400, "teman"),
+        w(500, "-teman."),
+        w(600, "it"),
+        w(700, "'s"),
+        w(800, "-"),
+        w(900, "ok"),
+    ]
+    got = join_parts(cached)
+    assert [x.text for x in got] == ["part-time", "14,000", "teman-teman.", "it's", "-", "ok"]
+    assert (got[1].t0_ms, got[1].t1_ms, got[1].prob) == (200, 400, 0.5)
+    # Fresh faster-whisper tokens: a leading space starts a word, anything else continues it.
+    fresh = [w(0, "re"), w(100, "-pul"), w(200, "led"), w(300, "car")]
+    assert [x.text for x in join_parts(fresh, starts=[True, False, False, True])] == ["re-pulled", "car"]
 
 
 def test_short_audio_is_one_chunk() -> None:

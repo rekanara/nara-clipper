@@ -14,7 +14,7 @@ from urllib import request
 import numpy as np
 
 from naraclipper.core.media import SAMPLE_RATE
-from naraclipper.core.transcribe import Audio, TSegment, TWord
+from naraclipper.core.transcribe import Audio, TSegment, TWord, join_parts
 
 # Pinned model revisions (all MIT); huggingface_hub verifies file sha256 on download.
 # The turbo repo moved from mobiuslabsgmbh to dropbox-dash.
@@ -74,11 +74,16 @@ class FasterWhisper:
             lang = language or (
                 self._language(seg_audio) if s.end - s.start >= 1.5 else (out[-1].language if out else info.language)
             )
-            words = [
-                TWord(round(w.start * 1000), round(w.end * 1000), w.word.strip(), round(w.probability, 3))
-                for w in (s.words or [])
-                if w.word.strip()
-            ]
+            raw = [w for w in (s.words or []) if w.word.strip()]
+            starts = [w.word[:1].isspace() for w in raw]
+            words = join_parts(
+                [
+                    TWord(round(w.start * 1000), round(w.end * 1000), w.word.strip(), round(w.probability, 3))
+                    for w in raw
+                ],
+                # Scripts without spaces (Chinese, Japanese) mark no word starts: fall back to the piece shapes.
+                starts if sum(starts) * 2 > len(starts) else None,
+            )
             out.append(
                 TSegment(
                     round(s.start * 1000),

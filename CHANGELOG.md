@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A restarted worker no longer waits about 100 s for its old lease to expire: when it registers again, the job its previous process held goes straight back to the queue (the crashed attempt still counts).
 - Choosing the 4:5 aspect ratio no longer fails the whole run: the engine now has a 1080×1350 output for it (the dashboard offered 4:5, but the engine knew only 9:16, 1:1 and 16:9). `naraclipper auto --aspect 4:5` works too.
 
+
 ## [1.0.0] - 2026-12-14
 
 First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or paste a YouTube link, get vertical clips, download them.

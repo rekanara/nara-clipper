@@ -30,6 +30,7 @@ from naraclipper.core.transcribe import (
     TSegment,
     TWord,
     filter_hallucinations,
+    join_parts,
     merge,
     plan_chunks,
     speech_map,
@@ -141,6 +142,7 @@ def transcript(
         return _transcript_json([], model, transcriber, speech), [no_speech]
     segments = filter_hallucinations(merge(chunks, results), speech, filters)
     for s in segments:
+        s.words = join_parts(s.words)
         norm_words = normalize_words([Word(w.t0_ms, w.t1_ms, w.text) for w in s.words])
         s.words = [TWord(w.t0_ms, w.t1_ms, w.text, 1.0 if w.raw else _prob(s.words, w), w.raw) for w in norm_words]
         s.text = " ".join(w.text for w in s.words) or s.text
