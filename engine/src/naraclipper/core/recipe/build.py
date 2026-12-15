@@ -13,7 +13,12 @@ from naraclipper.core.errors import Warning
 from naraclipper.core.recipe.presets import PRESETS
 
 # aspect -> (width, height, preset)
-OUTPUTS = {"9:16": (1080, 1920, "tiktok"), "1:1": (1080, 1080, "square"), "16:9": (1920, 1080, "landscape")}
+OUTPUTS = {
+    "9:16": (1080, 1920, "tiktok"),
+    "4:5": (1080, 1350, "portrait"),
+    "1:1": (1080, 1080, "square"),
+    "16:9": (1920, 1080, "landscape"),
+}
 
 
 def _load(analysis: Path, name: str) -> Any:
