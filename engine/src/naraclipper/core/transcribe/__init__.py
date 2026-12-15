@@ -30,6 +30,27 @@ class TWord:
     aligned: bool = False  # True once a forced aligner re-timed it (A5: not yet in M1)
 
 
+# A piece whisper split off a word: "-time", ",000", "'s" (a lone "-" is a dash, not a piece).
+_PIECE = re.compile(r"^(?:-\w|[,.]\d|'\w)")
+
+
+def join_parts(words: list[TWord], starts: list[bool] | None = None) -> list[TWord]:
+    """Glue pieces back onto the word before them ("part" "-time" -> "part-time", "14" ",000" -> "14,000").
+
+    `starts` marks the tokens that begin a word (faster-whisper's leading space). Without it (older cached
+    transcripts, other providers) pieces are recognised by their shape.
+    """
+    out: list[TWord] = []
+    for i, w in enumerate(words):
+        piece = not starts[i] if starts is not None else bool(_PIECE.match(w.text))
+        if out and piece:
+            p = out[-1]
+            out[-1] = replace(p, t1_ms=w.t1_ms, text=p.text + w.text, prob=min(p.prob, w.prob))
+        else:
+            out.append(w)
+    return out
+
+
 @dataclass
 class TSegment:
     start_ms: int

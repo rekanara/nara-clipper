@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 - A restarted worker no longer waits about 100 s for its old lease to expire: when it registers again, the job its previous process held goes straight back to the queue (the crashed attempt still counts).
+- Captions no longer split words Whisper breaks into pieces ("part -time", "14 ,000", "teman -teman"). New transcripts keep the word boundaries, and clips made from older analyses are glued back when their recipe is built, without transcribing again.
 
 ## [1.0.0] - 2026-12-14
 
