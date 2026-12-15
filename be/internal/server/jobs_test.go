@@ -474,6 +474,17 @@ func TestWorkerIsolationReleaseAndFailures(t *testing.T) {
 	if e.count(`SELECT count(*) FROM jobs WHERE id = $1 AND status = 'QUEUED' AND attempts = 0 AND run_after <= now()`, j["id"]) != 1 {
 		t.Fatal("released job goes straight back with the attempt refunded")
 	}
+	// A restarted worker (a fresh /register) gets its job back at once, not after the lease;
+	// the crashed attempt still counts, so a job that keeps killing its worker ends up failed.
+	j = e.claim(shared)
+	expect(t, e.wdo("/register", shared, goodCaps), 200)
+	if again := e.claim(shared); again == nil || again["id"] != j["id"] {
+		t.Fatalf("restarted worker: %v", again)
+	}
+	if e.count(`SELECT count(*) FROM jobs WHERE id = $1 AND attempts = 2 AND error_code = 'E_LEASE_EXPIRED'`, j["id"]) != 1 {
+		t.Fatal("restart counts the crashed attempt")
+	}
+	expect(t, e.wdo("/jobs/"+j["id"].(string)+"/fail", shared, map[string]any{"code": "INTERNAL", "message": "shutting down", "released": true}), 200)
 	// Revoking a worker that holds a job puts the job back.
 	wk := e.newWorker(admin, "w1")
 	j = e.claim(wk)
