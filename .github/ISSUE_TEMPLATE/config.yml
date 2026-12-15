@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question or help
+    url: https://github.com/rekanara/nara-clipper/discussions/categories/q-a
+    about: How to install, configure or use Nara Clipper. Ask in Discussions.
   - name: Security vulnerability
     url: https://github.com/rekanara/nara-clipper/security/advisories/new
     about: Report privately, not in a public issue.
