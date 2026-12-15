@@ -4,10 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- The camera follows whoever is speaking. With two or more people on screen, an active speaker model (LR-ASD, MIT, about 3 MB, downloaded once with a checksum) scores each face, and the clip cuts to the speaker instead of holding the largest face. Shots last at least 1.5 s, so short replies don't make it flicker.
+- A layout choice per run, in Create clips, the rerun dialog and Settings: **Automatic** (follows the speaker, and puts both faces top and bottom where they talk back and forth), **Follow speaker**, **Top and bottom**, and **Full frame**. Top and bottom works at 9:16 and 4:5; other ratios follow the speaker. Captions sit on the seam between the two faces. A rerun with only a new layout keeps the moments, so no AI call is made. CLI: `naraclipper auto --layout auto|speaker|stack|full`.
+- Recipe layout type `stack` with `top` and `bottom` source regions. The change is additive: v1 recipes stay valid.
+
 ### Fixed
 - A restarted worker no longer waits about 100 s for its old lease to expire: when it registers again, the job its previous process held goes straight back to the queue (the crashed attempt still counts).
 - Captions no longer split words Whisper breaks into pieces ("part -time", "14 ,000", "teman -teman"). New transcripts keep the word boundaries, and clips made from older analyses are glued back when their recipe is built, without transcribing again.
 - Choosing the 4:5 aspect ratio no longer fails the whole run: the engine now has a 1080×1350 output for it (the dashboard offered 4:5, but the engine knew only 9:16, 1:1 and 16:9). `naraclipper auto --aspect 4:5` works too.
+- Wide podcast shots with two people in front of a busy backdrop (posters, banners) are no longer taken for a screen recording, which put the clip in the screen + facecam layout. Analyses made before this fix get the right layout when their recipe is built again.
 
 ## [1.0.0] - 2026-12-14
 

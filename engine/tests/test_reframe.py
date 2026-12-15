@@ -4,8 +4,17 @@
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+
 from naraclipper.core.errors import Code
-from naraclipper.core.reframe import camera_path, layout
+from naraclipper.core.reframe import (
+    camera_path,
+    layout,
+    plan_layout,
+    speaker_shots,
+    speaker_turns,
+    stack_windows,
+)
 from naraclipper.core.render import camera_at, crop_rect
 
 SW, SH, OW, OH = 1920, 1080, 1080, 1920
@@ -108,3 +117,83 @@ def test_multi_segment_clip_time() -> None:
     segs = [{"start_ms": 1000, "end_ms": 4000}, {"start_ms": 20_000, "end_ms": 22_000}]
     keys = camera_path({"tracks": tracks}, [scene(0, 30_000)], segs, SW, SH, OW, OH)
     assert keys[0]["t_ms"] == 0 and keys[-1]["t_ms"] < 5000
+
+
+def logits(spans: list[tuple[int, int, float]], secs: int) -> np.ndarray:
+    """25 fps logits: `value` in [a s, b s), -2 elsewhere."""
+    out = np.full(secs * 25, -2.0)
+    for a, b, v in spans:
+        out[a * 25 : b * 25] = v
+    return out
+
+
+def test_speaker_turns_follow_the_face_that_speaks_not_the_biggest() -> None:
+    # Face 1 (big, silent listener) and face 2 (small, talking); 2 answers briefly at 6 s for 0.3 s noise.
+    scores = {1: logits([(10, 14, 2.0)], 20), 2: logits([(0, 10, 1.5), (14, 20, 1.0)], 20)}
+    scores[1][150:157] = 3.0  # 0.28 s flip: noise
+    turns = speaker_turns(scores, 1000)
+    assert turns == [(1000, 11000, 2), (11000, 15000, 1), (15000, 21000, 2)]
+    tracks = [track(1, 0, 22000, lambda t: 0.2, w=0.14), track(2, 0, 22000, lambda t: 0.7, w=0.08)]
+    keys = camera_path(
+        {"tracks": tracks},
+        [scene(0, 22000, faces=2)],
+        [{"start_ms": 1000, "end_ms": 21000}],
+        SW,
+        SH,
+        OW,
+        OH,
+        speaker_shots(turns, 21000),
+    )
+    cx = [camera_at(keys, t * 1000)[0] for t in (1, 11, 17)]  # clip time: speaker 2, 1, 2
+    assert cx[0] > 0.7 and cx[1] < 0.3 and cx[2] > 0.7  # the speaker's face, not the biggest one
+
+
+def test_silence_holds_the_last_speaker_and_nobody_speaking_means_no_turns() -> None:
+    scores = {1: logits([(0, 3, 1.0)], 10), 2: logits([], 10)}
+    assert speaker_turns(scores, 0) == [(0, 10000, 1)]
+    assert speaker_turns({1: logits([], 5)}, 0) == []
+
+
+def test_short_turns_keep_the_shot_for_at_least_1_5_s() -> None:
+    turns = [(0, 4000, 1), (4000, 5000, 2), (5000, 9000, 1), (9000, 9800, 2), (9800, 12000, 1)]
+    assert speaker_shots(turns, 12000) == [(0, 12000, 1)]
+    assert speaker_shots([(0, 4000, 1), (4000, 8000, 2)], 9000) == [(0, 4000, 1), (4000, 9000, 2)]
+
+
+def test_back_and_forth_becomes_a_stack_window() -> None:
+    turns = [(0, 8000, 1), (8000, 10000, 2), (10000, 12000, 1), (12000, 14000, 2), (14000, 30000, 1)]
+    assert stack_windows(turns, 0, 30000) == [(7000, 15000)]
+    assert stack_windows([(0, 8000, 1), (8000, 20000, 2), (20000, 30000, 1)], 0, 30000) == []
+
+
+def test_plan_layout_modes() -> None:
+    tracks = [track(1, 0, 30000, lambda t: 0.7, w=0.08), track(2, 0, 30000, lambda t: 0.2, w=0.12)]
+    seg = {"start_ms": 0, "end_ms": 30000}
+    base = {"from_ms": 0, "to_ms": 30000, "type": "crop_follow"}
+    turns = [(0, 8000, 1), (8000, 10000, 2), (10000, 12000, 1), (12000, 14000, 2), (14000, 30000, 1)]
+    spans, shots = plan_layout("auto", base, tracks, seg, turns, SW, SH, OW, OH)
+    assert [(s["type"], s["from_ms"], s["to_ms"]) for s in spans] == [
+        ("crop_follow", 0, 7000),
+        ("stack", 7000, 15000),
+        ("crop_follow", 15000, 30000),
+    ]
+    stack = spans[1]
+    assert stack["top"]["x"] < 0.5 < stack["bottom"]["x"]  # the left face on top
+    for r in (stack["top"], stack["bottom"]):  # each half keeps the output's half aspect (1080 x 960)
+        assert abs(r["w"] * SW / (r["h"] * SH) - OW / (OH / 2)) < 0.01
+        assert r["x"] >= 0 and r["x"] + r["w"] <= 1.0001 and r["y"] >= 0 and r["y"] + r["h"] <= 1.0001
+    assert shots
+    assert plan_layout("speaker", base, tracks, seg, turns, SW, SH, OW, OH)[0] == [base]
+    assert plan_layout("stack", base, tracks, seg, turns, SW, SH, OW, OH)[0][0]["type"] == "stack"
+    assert plan_layout("stack", base, tracks, seg, turns, SW, SH, 1920, 1080)[0] == [base]  # landscape: no stack
+    assert plan_layout("full", base, tracks, seg, turns, SW, SH, OW, OH)[0][0]["type"] == "full_blur"
+    facecam = {**base, "type": "screen_facecam", "facecam": {"x": 0, "y": 0, "w": 0.1, "h": 0.1}}
+    assert plan_layout("stack", facecam, tracks, seg, turns, SW, SH, OW, OH)[0] == [facecam]
+
+
+def test_two_small_faces_on_a_busy_backdrop_are_a_podcast_not_a_screen() -> None:
+    tracks = [track(1, 0, 30000, lambda t: 0.2, w=0.07), track(2, 0, 30000, lambda t: 0.7, w=0.06)]
+    span, warns = layout(
+        {"tracks": tracks}, [scene(0, 30000, faces=2, screen=True)], [{"start_ms": 0, "end_ms": 30000}], 30000
+    )
+    assert span["type"] == "crop_follow" and not warns

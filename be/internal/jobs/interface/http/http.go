@@ -139,6 +139,7 @@ type settingsReq struct {
 	MaxMs    *int    `json:"maxMs" validate:"omitempty,min=5000,max=180000"`
 	Aspect   *string `json:"aspect" validate:"omitempty,oneof=9:16 1:1 16:9 4:5"`
 	Style    *string `json:"style" validate:"omitempty,min=1,max=60"`
+	Layout   *string `json:"layout" validate:"omitempty,oneof=auto speaker stack full"`
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
 }
 
@@ -157,6 +158,9 @@ func (b settingsReq) settings(st domain.Settings) (domain.Settings, error) {
 	}
 	if b.Style != nil {
 		st.Style = *b.Style
+	}
+	if b.Layout != nil {
+		st.Layout = *b.Layout
 	}
 	if b.Language != nil {
 		st.Language = b.Language

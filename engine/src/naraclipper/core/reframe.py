@@ -20,6 +20,13 @@ HOLD_MS = 1000  # keep the last position this long when the face is lost
 MAX_GAP_MS = 1000  # face box interpolation bridges gaps up to this
 MAX_FACE_CUT = 0.10
 SMALL_FACE = 0.04  # area fraction: a facecam, not a presenter
+FPS = 25  # active speaker scores per second (core.speaker)
+MIN_SHOT_MS = 1500  # a speaker shot lasts at least this long (plan M8 A2)
+FLIP_MS = 500  # shorter speaker changes are noise, not a turn
+STACK_SWITCHES, STACK_WINDOW_MS, STACK_PAD_MS = 3, 10_000, 1000  # back-and-forth -> stack (plan M8 A4)
+STACK_HEADROOM = 3.0  # stack region height in face heights
+
+Shot = tuple[int, int, int]  # source from_ms, to_ms, track id
 
 
 @dataclass(frozen=True)
@@ -95,23 +102,32 @@ def camera_path(
     sh: int,
     ow: int,
     oh: int,
+    shots: list[Shot] | None = None,
 ) -> list[dict[str, float]]:
-    """Keyframes in clip time following the main face; hard cuts at scene changes and segment joins."""
+    """Keyframes in clip time following the speaker (`shots`) or else the main face of each scene.
+
+    Hard cuts at scene changes, speaker changes and segment joins.
+    """
     tracks = faces["tracks"]
+    by_id = {tr["id"]: tr for tr in tracks}
     cw = crop_width(sw, sh, ow, oh)
     keys: list[dict[str, float]] = []
     clip0 = 0
     for seg in segments:
         cx = cy = 0.5
-        scene_k, lost_ms, last_key = -1, 0, -KEY_MS
+        scene_k, shot_id, lost_ms, last_key = -1, -1, 0, -KEY_MS
         target: dict[str, Any] | None = None
         for t in range(seg["start_ms"], seg["end_ms"], STEP_MS):
             clip_t = clip0 + t - seg["start_ms"]
             k = _scene_at(scenes, t) if scenes else 0
-            cut = k != scene_k
+            sid = next((tid for a, b, tid in shots or [] if a <= t < b), -1)
+            cut = k != scene_k or sid != shot_id
             if cut:
-                scene_k = k
-                target = _target_track(tracks, scenes[k], seg["start_ms"], seg["end_ms"]) if scenes else None
+                scene_k, shot_id = k, sid
+                if sid in by_id:
+                    target = by_id[sid]
+                else:
+                    target = _target_track(tracks, scenes[k], seg["start_ms"], seg["end_ms"]) if scenes else None
             face = box_at(target, t) if target else None
             if face is None:
                 lost_ms = lost_ms + STEP_MS if not cut else HOLD_MS + 1
@@ -179,6 +195,8 @@ def layout(
             Warning(Code.FACE_NONE, "no scene data: full frame with blurred background")
         ]
     scene = max(scenes, key=overlap)
+    if scene.get("faces", 0) >= 2:  # analyses made before vision knew this (plan M8): people, not a screen
+        scene = {**scene, "screen": False}
     a, b = min(g["start_ms"] for g in segments), max(g["end_ms"] for g in segments)
     track = _target_track(faces["tracks"], scene, a, b)
     if scene["screen"] and track is not None:
@@ -200,3 +218,144 @@ def layout(
     if scene["screen"]:
         return span | {"type": "full_blur"}, []
     return span, []
+
+
+# --- active speaker (plan M8) -------------------------------------------------------------------------------
+
+
+def _runs(ids: list[int]) -> list[list[int]]:
+    """[first frame, end frame, id] per run of equal ids."""
+    out: list[list[int]] = []
+    for i, x in enumerate(ids):
+        if out and out[-1][2] == x:
+            out[-1][1] = i + 1
+        else:
+            out.append([i, i + 1, x])
+    return out
+
+
+def speaker_turns(scores: dict[int, Any], a_ms: int) -> list[Shot]:
+    """Who speaks when: the face with the highest logit above 0, held through pauses, flips < FLIP_MS ignored."""
+    if not scores:
+        return []
+    ids = list(scores)
+    import numpy as np
+
+    m = np.stack([np.nan_to_num(np.asarray(scores[i], dtype=float), nan=-np.inf) for i in ids])
+    best = m.argmax(0)
+    active = [ids[b] if m[b, f] > 0 else -1 for f, b in enumerate(best)]
+    first = next((x for x in active if x != -1), -1)
+    if first == -1:
+        return []
+    held, cur = [], first
+    for x in active:
+        cur = x if x != -1 else cur
+        held.append(cur)
+    flip = FLIP_MS * FPS // 1000
+    merged: list[list[int]] = []
+    for r in _runs(held):
+        if merged and (r[1] - r[0] < flip or r[2] == merged[-1][2]):
+            merged[-1][1] = r[1]
+        else:
+            merged.append(r)
+    return [(a_ms + r[0] * 1000 // FPS, a_ms + r[1] * 1000 // FPS, r[2]) for r in merged]
+
+
+def speaker_shots(turns: list[Shot], b_ms: int) -> list[Shot]:
+    """Turns merged so every shot lasts at least MIN_SHOT_MS: a short turn keeps the shot before it."""
+    out: list[list[int]] = []
+    for a, b, tid in turns:
+        if out and (b - a < MIN_SHOT_MS or tid == out[-1][2] or a - out[-1][0] < MIN_SHOT_MS):
+            out[-1][1] = b
+        else:
+            out.append([a, b, tid])
+    if len(out) > 1 and out[0][1] - out[0][0] < MIN_SHOT_MS:  # a short first shot joins the next one
+        out[1][0] = out.pop(0)[0]
+    if out:
+        out[-1][1] = b_ms
+    return [(a, b, tid) for a, b, tid in out]
+
+
+def stack_windows(turns: list[Shot], a_ms: int, b_ms: int) -> list[tuple[int, int]]:
+    """Source ranges with >= STACK_SWITCHES speaker changes within STACK_WINDOW_MS (merged, padded)."""
+    switches = [t[0] for t in turns[1:]]
+    out: list[list[int]] = []
+    for i in range(len(switches) - STACK_SWITCHES + 1):
+        lo, hi = switches[i], switches[i + STACK_SWITCHES - 1]
+        if hi - lo <= STACK_WINDOW_MS:
+            lo, hi = max(a_ms, lo - STACK_PAD_MS), min(b_ms, hi + STACK_PAD_MS)
+            if out and lo <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], hi)
+            else:
+                out.append([lo, hi])
+    return [(lo, hi) for lo, hi in out]
+
+
+def stack_rects(
+    tracks: list[dict[str, Any]], a_ms: int, b_ms: int, sw: int, sh: int, ow: int, oh: int
+) -> dict[str, dict[str, float]] | None:
+    """Top and bottom source regions for the two faces seen most in a..b (left face on top)."""
+    seen = []
+    for tr in tracks:
+        bs = [x for x in tr["boxes"] if a_ms <= x["t_ms"] < b_ms]
+        if bs:
+            seen.append((len(bs), tr["id"], bs))
+    if len(seen) < 2:
+        return None
+    two = sorted(sorted(seen, key=lambda s: -s[0])[:2], key=lambda s: sorted(b["x"] for b in s[2])[len(s[2]) // 2])
+    aspect = ow / (oh / 2)  # width / height of one half, in pixels
+    rects = []
+    for _, _, bs in two:
+        med = {f: sorted(b[f] for b in bs)[len(bs) // 2] for f in ("x", "y", "w", "h")}
+        hp = med["h"] * sh * STACK_HEADROOM
+        wp = hp * aspect
+        if wp > sw:
+            wp, hp = sw, sw / aspect
+        if hp > sh:
+            hp, wp = sh, sh * aspect
+        cx, cy = (med["x"] + med["w"] / 2) * sw, (med["y"] + med["h"] / 2) * sh + 0.1 * hp
+        x, y = min(max(cx - wp / 2, 0), sw - wp), min(max(cy - hp / 2, 0), sh - hp)
+        rects.append({"x": round(x / sw, 4), "y": round(y / sh, 4), "w": round(wp / sw, 4), "h": round(hp / sh, 4)})
+    return {"top": rects[0], "bottom": rects[1]}
+
+
+def plan_layout(
+    mode: str,
+    base: dict[str, Any],
+    tracks: list[dict[str, Any]],
+    seg: dict[str, int],
+    turns: list[Shot],
+    sw: int,
+    sh: int,
+    ow: int,
+    oh: int,
+) -> tuple[list[dict[str, Any]], list[Shot]]:
+    """Layout spans (clip time) and speaker shots (source time) for a one-segment clip (plan M8 A3-A5).
+
+    `base` is the fallback layout from the scene rules (PRD 6.4); only crop_follow clips with two or more
+    faces change. `stack` needs a portrait output; elsewhere it follows the speaker.
+    """
+    a, b = seg["start_ms"], seg["end_ms"]
+    dur = b - a
+    shots = speaker_shots(turns, b)
+    if mode == "full":
+        return [{"from_ms": 0, "to_ms": dur, "type": "full_blur"}], []
+    if base["type"] != "crop_follow":
+        return [base], shots
+    portrait = oh > ow
+    rects = stack_rects(tracks, a, b, sw, sh, ow, oh) if portrait and mode in ("stack", "auto") else None
+    if rects is None or mode == "speaker":
+        return [base], shots
+    if mode == "stack":
+        return [{"from_ms": 0, "to_ms": dur, "type": "stack", **rects}], []
+    spans: list[dict[str, Any]] = []
+    t = 0
+    for lo, hi in stack_windows(turns, a, b):
+        r = stack_rects(tracks, lo, hi, sw, sh, ow, oh) or rects
+        if lo - a > t:
+            spans.append({"from_ms": t, "to_ms": lo - a, "type": "crop_follow"})
+        spans.append({"from_ms": lo - a, "to_ms": hi - a, "type": "stack", **r})
+        t = hi - a
+    if t < dur:
+        spans.append({"from_ms": t, "to_ms": dur, "type": "crop_follow"})
+    return spans, shots

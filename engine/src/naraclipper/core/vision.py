@@ -170,6 +170,8 @@ def summarize(
         dom = max((t for t in inside if t.boxes), key=Track.area, default=None)
         biggest = max((x.w * x.h for t in inside for x in t.boxes), default=0.0)
         density = [d for t, d in edges if a <= t < b]
-        screen = biggest < small_face and bool(density) and float(np.mean(density)) > screen_edge_density
+        # Two or more faces at once are people in a room (a wide podcast shot on a busy backdrop), not a screen.
+        busy = bool(density) and float(np.mean(density)) > screen_edge_density
+        screen = faces < 2 and biggest < small_face and busy
         out.append(Scene(a, b, faces, dom.id if dom else None, screen))
     return out

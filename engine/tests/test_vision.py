@@ -56,3 +56,10 @@ def test_signals_energy_and_pauses() -> None:
     assert len(s.energy_db) == 20
     assert s.energy_db[0] == pytest.approx(-6.0, abs=0.1) and s.energy_db[-1] == -90.0
     assert s.pauses == [(1000, 2000)]
+
+
+def test_two_small_faces_on_a_busy_backdrop_are_not_a_screen() -> None:
+    small = [Box(t, x, 0.3, 0.07, 0.12, 0.9) for t in (0, 200) for x in (0.2, 0.7)]
+    samples = [[x for x in small if x.t_ms == t] for t in (0, 200)]
+    scenes = vision.summarize([], 400, samples, [(0, 0.2), (200, 0.2)], link(samples, []))
+    assert [(s.faces, s.screen) for s in scenes] == [(2, False)]

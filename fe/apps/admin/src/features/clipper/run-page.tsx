@@ -79,6 +79,7 @@ function Summary({ s }: { s: RunSettings }) {
   const t = useT()
   const rows: [string, string][] = [
     [t("settings.aspect"), s.aspect],
+    [t("settings.layout"), t(`layout.${s.layout || "auto"}` as "layout.auto")],
     [
       t("settings.duration"),
       t("settings.seconds", { min: s.minMs / 1000, max: s.maxMs / 1000 }),

@@ -67,9 +67,10 @@ def capabilities(kinds: list[str]) -> dict[str, Any]:
         encoders = [pick_encoder()]
     except Exception:  # noqa: BLE001 - reported to the server as "no encoder"
         pass
-    from naraclipper.core.models import YUNET, models_dir
+    from naraclipper.core.models import ASD, YUNET, models_dir
 
-    models = ["yunet"] if (models_dir() / YUNET.sha256[:16] / YUNET.name).exists() else []
+    have = {"yunet": YUNET, "lr-asd": ASD}
+    models = [k for k, m in have.items() if (models_dir() / m.sha256[:16] / m.name).exists()]
     return {
         "engine_version": __version__,
         "schema_versions": SCHEMA_VERSIONS,

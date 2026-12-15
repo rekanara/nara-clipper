@@ -92,12 +92,14 @@ def gpu_check() -> Check:
 
 
 def models_check() -> Check:
-    from naraclipper.core.models import YUNET, models_dir
+    from naraclipper.core.models import ASD, YUNET, models_dir
     from naraclipper.core.transcribe.adapters import WHISPER_MODELS
 
     missing = []
     if not (models_dir() / YUNET.sha256[:16] / YUNET.name).exists():
         missing.append("YuNet face model")
+    if not (models_dir() / ASD.sha256[:16] / ASD.name).exists():
+        missing.append("LR-ASD active speaker model")
     try:
         from huggingface_hub import try_to_load_from_cache
 

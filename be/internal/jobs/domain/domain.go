@@ -263,11 +263,12 @@ type Settings struct {
 	MaxMs    int     `json:"maxMs" validate:"min=5000,max=180000,gtefield=MinMs"`
 	Aspect   string  `json:"aspect" validate:"oneof=9:16 1:1 16:9 4:5"`
 	Style    string  `json:"style" validate:"min=1,max=60"`
+	Layout   string  `json:"layout" validate:"omitempty,oneof=auto speaker stack full"` // plan M8 A3; empty = auto (older runs)
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
 }
 
 func DefaultSettings() Settings {
-	return Settings{Clips: 10, MinMs: 30_000, MaxMs: 60_000, Aspect: "9:16", Style: "karaoke-tebal"}
+	return Settings{Clips: 10, MinMs: 30_000, MaxMs: 60_000, Aspect: "9:16", Style: "karaoke-tebal", Layout: "auto"}
 }
 
 type Run struct {

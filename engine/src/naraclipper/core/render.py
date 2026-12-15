@@ -145,6 +145,12 @@ def compose(src: Frame, span: dict[str, Any] | None, cam: tuple[float, float, fl
         out[:top] = _cover(screen, ow, top)
         out[top:] = _cover(face, ow, oh - top)
         return out
+    if kind == "stack" and span is not None:
+        half = oh // 2
+        out = np.empty((oh, ow, 3), np.uint8)
+        out[:half] = _cover(_region(src, span["top"]), ow, half)
+        out[half:] = _cover(_region(src, span["bottom"]), ow, oh - half)
+        return out
     cx, cy, cw = crop_rect(sw, sh, ow, oh, *cam)
     return _warp(src, cx, cy, cw, ow, oh)
 
@@ -267,18 +273,14 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
         yield from [buf] * (total - n)
 
     try:
+        seam = (oh - band.height) // 2  # stack: captions between the two faces, not over the lower one
         for n, buf in enumerate(islice(source_frames(), total)):
             t = n * 1000 / fps
-            frame = compose(
-                np.frombuffer(buf, np.uint8).reshape(sh, sw, 3),
-                next((sp for sp in spans if sp["from_ms"] <= t < sp["to_ms"]), None),
-                camera_at(keyframes, t),
-                ow,
-                oh,
-            )
+            span = next((sp for sp in spans if sp["from_ms"] <= t < sp["to_ms"]), None)
+            frame = compose(np.frombuffer(buf, np.uint8).reshape(sh, sw, 3), span, camera_at(keyframes, t), ow, oh)
             img = next(im for start, im in reversed(events) if start <= t)
             if img is not None:
-                blend(frame, img, band.y)
+                blend(frame, img, seam if span and span["type"] == "stack" else band.y)
             enc.stdin.write(frame.tobytes())
         enc.stdin.close()
         err = enc.stderr.read().decode(errors="replace") if enc.stderr else ""

@@ -10120,6 +10120,17 @@
             "type": "string",
             "default": "karaoke-tebal"
           },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "speaker",
+              "stack",
+              "full"
+            ],
+            "default": "auto",
+            "description": "auto: follow the speaker, both faces top and bottom where they talk back and forth; speaker: follow the speaker; stack: two faces top and bottom (9:16 and 4:5; other ratios follow the speaker); full: whole frame over a blurred fill."
+          },
           "language": {
             "type": "string",
             "nullable": true
@@ -10274,6 +10285,17 @@
           "style": {
             "type": "string",
             "default": "karaoke-tebal"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "speaker",
+              "stack",
+              "full"
+            ],
+            "default": "auto",
+            "description": "auto: follow the speaker, both faces top and bottom where they talk back and forth; speaker: follow the speaker; stack: two faces top and bottom (9:16 and 4:5; other ratios follow the speaker); full: whole frame over a blurred fill."
           },
           "language": {
             "type": "string",

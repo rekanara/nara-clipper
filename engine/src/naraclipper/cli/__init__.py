@@ -119,6 +119,7 @@ def auto(args: argparse.Namespace) -> int:
         max_ms=round(args.max * 1000),
         aspect=args.aspect,
         style=args.style,
+        layout=args.layout,
         language=args.language,
         whisper_model=args.model,
         llm=_llm(args.llm),
@@ -191,6 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("--out", type=Path, required=True)
     au.add_argument("--aspect", default="9:16", choices=["9:16", "4:5", "1:1", "16:9"])
     au.add_argument("--style", default="karaoke-tebal", help="karaoke-tebal | bersih | kotak")
+    au.add_argument(
+        "--layout",
+        default="auto",
+        choices=["auto", "speaker", "stack", "full"],
+        help="auto: follow the speaker, stack back-and-forth; speaker; stack: two faces top/bottom; full",
+    )
     au.add_argument("--language", help="force one language (ISO 639-1)")
     au.add_argument("--model", help="whisper model")
     au.add_argument("--encoder", help="force an encoder")

@@ -152,7 +152,7 @@ Detail per endpoint:
 | `analysis.transcribe` | `audio-NNN.npy` | `{index, span:[a,b], language, model}` | `segments-NNN.json` | `{}` |
 | `analysis.vision` | `work.mp4`, `media.json` | `{scene_threshold}` | `scenes.json`, `faces.json` | `{warnings:[…]}` |
 | `analysis.align` | `chunks.json`, `media.json`, `segments-000.json`…, | `{model}` | `transcript.json` | `{language, warnings:[…]}` |
-| `moments.suggest` | `media.json`, `transcript.json`, `signals.json`, `scenes.json`, `faces.json` | `{clips, min_ms, max_ms, aspect, style, language, llm:{protocol, base_url, api_key, model}\|null}` | – | `{clips:[{rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe}], warnings:[…]}` |
+| `moments.suggest` | `media.json`, `transcript.json`, `signals.json`, `scenes.json`, `faces.json`, `work.mp4` (sejak M8, untuk deteksi pembicara aktif) | `{clips, min_ms, max_ms, aspect, style, layout, language, llm:{protocol, base_url, api_key, model}\|null}` (`layout` sejak M8: `auto\|speaker\|stack\|full`) | – | `{clips:[{rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe}], warnings:[…]}` |
 | `render.final` | `work.mp4` | `{recipe, encoder?}` | `clip.mp4`, `clip.srt` | `{duration_ms, size_bytes, warnings:[…]}` |
 
 Catatan per kolom:

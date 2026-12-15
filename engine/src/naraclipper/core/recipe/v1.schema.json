@@ -252,9 +252,17 @@
         "facecam": {
           "$ref": "#/$defs/Rect",
           "description": "screen_facecam: source region of the face camera shown below. Required for screen_facecam."
+        },
+        "top": {
+          "$ref": "#/$defs/Rect",
+          "description": "stack: source region shown in the top half. Required for stack."
+        },
+        "bottom": {
+          "$ref": "#/$defs/Rect",
+          "description": "stack: source region shown in the bottom half. Required for stack."
         }
       },
-      "description": "Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below."
+      "description": "Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below; stack: two speakers, top and bottom halves, with the captions on the seam between them."
     },
     "Captions": {
       "type": "object",
@@ -417,7 +425,8 @@
       "enum": [
         "full_blur",
         "crop_follow",
-        "screen_facecam"
+        "screen_facecam",
+        "stack"
       ]
     },
     "CaptionPosition": {

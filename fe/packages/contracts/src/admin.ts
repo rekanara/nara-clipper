@@ -244,6 +244,8 @@ export const AppSettingsSchema = z.object({
       maxMs: z.number().int().min(5000).max(180_000),
       aspect: z.enum(["9:16", "1:1", "16:9", "4:5"]),
       style: z.string().min(1).max(60),
+      // Saved before layouts existed: "" or missing reads as auto (plan M8 A3).
+      layout: z.enum(["auto", "speaker", "stack", "full", ""]).default("auto"),
       language: z.string().min(2).max(10).nullable(),
     })
     .default({
@@ -252,6 +254,7 @@ export const AppSettingsSchema = z.object({
       maxMs: 60_000,
       aspect: "9:16",
       style: "karaoke-tebal",
+      layout: "auto",
       language: null,
     }),
 })

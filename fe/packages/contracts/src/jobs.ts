@@ -73,6 +73,9 @@ export interface JobResponse {
 /** Caption presets of the engine (core/captions STYLES). */
 export const CAPTION_STYLES = ["karaoke-tebal", "bersih", "kotak"] as const
 export const ASPECTS = ["9:16", "1:1", "16:9", "4:5"] as const
+/** How faces are framed (plan M8 A3). `stack` needs a portrait ratio; elsewhere it follows the speaker. */
+export const LAYOUTS = ["auto", "speaker", "stack", "full"] as const
+export type Layout = (typeof LAYOUTS)[number]
 
 export interface RunSettings {
   clips: number
@@ -80,6 +83,8 @@ export interface RunSettings {
   maxMs: number
   aspect: (typeof ASPECTS)[number]
   style: string
+  /** "" on runs made before layouts existed (treated as auto) */
+  layout: Layout | ""
   /** null = detect automatically */
   language: string | null
 }
@@ -92,6 +97,7 @@ export const DEFAULT_RUN_SETTINGS: RunSettings = {
   maxMs: 60_000,
   aspect: "9:16",
   style: "karaoke-tebal",
+  layout: "auto",
   language: null,
 }
 

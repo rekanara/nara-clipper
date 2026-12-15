@@ -24,6 +24,7 @@ class Code(StrEnum):
     HDR_NOT_TONEMAPPED = "W_HDR_NOT_TONEMAPPED"
     # Not in the PRD table: a model in the chain failed and the next one took over (decision D50).
     LLM_FALLBACK = "W_LLM_FALLBACK"
+    SPEAKER_UNAVAILABLE = "W_SPEAKER_UNAVAILABLE"
 
 
 class ExitCode(IntEnum):
