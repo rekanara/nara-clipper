@@ -29,6 +29,7 @@ PRESETS = {
         Preset("shorts", 1080, 1920, 30, 3 * MIN),
         Preset("reels", 1080, 1920, 30, 3 * MIN),
         Preset("square", 1080, 1080, 30, 10 * MIN, safe_top=0.08, safe_bottom=0.12),
+        Preset("portrait", 1080, 1350, 30, 10 * MIN, safe_top=0.08, safe_bottom=0.14),
         Preset("landscape", 1920, 1080, 30, 60 * MIN, safe_top=0.06, safe_bottom=0.10, safe_side=0.05),
     )
 }

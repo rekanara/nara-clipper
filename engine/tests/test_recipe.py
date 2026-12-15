@@ -96,3 +96,10 @@ def test_builder_makes_valid_recipe(tmp_path: Path) -> None:
     assert r["segments"] == [{"start_ms": 10_000, "end_ms": 20_000}]
     assert r["captions"]["words"][0] == {"t0_ms": 0, "t1_ms": 300, "text": "w10000"}
     assert r["outputs"][0]["width"] == r["outputs"][0]["height"] == 1080
+    # Every aspect the schema (and so the dashboard) offers has an output size and preset.
+    from naraclipper.core.recipe.generated import Aspect
+
+    for a in Aspect:
+        out = load(new(tmp_path, 10_000, 20_000, a.value))["outputs"][0]
+        w, h = (int(x) for x in a.value.split(":"))
+        assert abs(out["width"] / out["height"] - w / h) < 0.01, a
