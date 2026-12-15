@@ -7,3 +7,6 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+
+# Internal spec, plans and decisions: local only
+/docs/

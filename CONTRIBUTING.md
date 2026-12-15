@@ -12,7 +12,6 @@ Nara Clipper is AGPL-3.0-only. Your first pull request asks you to sign the ligh
 | `schema/recipe/` | Clip recipe JSON Schema: the single source for Python, Go and TS types |
 | `fixtures/` | Small offline test media and the Indonesian test set |
 | `eval/` | Golden set manifest and sample input for the metrics in `naraclipper.eval` |
-| `docs/` | PRD, design, milestone plans (`docs/plan/`), decisions (`docs/decisions.md`) |
 
 ## Setup and checks
 
@@ -49,4 +48,4 @@ scripts/check-licenses.py    # every dependency is AGPL-3.0 compatible
 - **No ML models or copyrighted media** in the repo. Models download at runtime with a checksum; large test media go in a manifest with URL, license and sha256.
 - **Engine features** must be testable offline with the fixtures in `fixtures/`.
 - Backend and dashboard conventions are in `AGENTS.md` and `be/ARCHITECTURE.md`.
-- Product behavior follows `docs/PRD-Nara-Clipper.md`; UI follows `docs/DESIGN.md`.
+- For a new feature or a large change, open an issue or a discussion first, so the behavior and UI can be agreed before you write code.
