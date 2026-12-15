@@ -53,3 +53,12 @@ def fetch(m: ModelFile) -> Path:
         raise ValueError(f"{m.name}: sha256 mismatch ({digest} != {m.sha256})")
     os.replace(tmp.name, dst)
     return dst
+
+
+# LR-ASD active speaker model (MIT, Junhua Liao), AVA weights, exported by scripts/export-asd.py (decision D51).
+ASD = ModelFile(
+    "lr-asd-ava.onnx",
+    "https://github.com/rekanara/nara-clipper/releases/download/models-asd-1/lr-asd-ava.onnx",
+    "762f69d41cbd186ea9ea8b0aa4ed51b0dffddc2bbb3f2b82724b07159d17f9da",
+    "MIT",
+)

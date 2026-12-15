@@ -108,7 +108,7 @@ func TestRunResults(t *testing.T) {
 	// Settings defaults apply when the form sends nothing (decision M6 A9).
 	r := e.do("POST", "/runs", map[string]any{"sourceId": src}, bearer(tok), func(r *http.Request) { r.Header.Set("Idempotency-Key", "defaults-1") })
 	expect(t, r, 201)
-	if st := r.data()["settings"].(map[string]any); st["clips"].(float64) != 10 || st["aspect"] != "9:16" || st["maxMs"].(float64) != 60000 {
+	if st := r.data()["settings"].(map[string]any); st["clips"].(float64) != 10 || st["aspect"] != "9:16" || st["layout"] != "auto" || st["maxMs"].(float64) != 60000 {
 		t.Fatalf("defaults: %v", st)
 	}
 	id := r.data()["id"].(string)
@@ -202,10 +202,14 @@ func TestRunResults(t *testing.T) {
 		}
 		return r.data()["id"].(string)
 	}
-	id2 := rerun("rerun-0001", map[string]any{"aspect": "1:1"})
+	// A layout outside the four choices is rejected (plan M8 A3).
+	bad := e.do("POST", "/runs/"+id+"/rerun", map[string]any{"layout": "grid"}, bearer(tok), func(r *http.Request) { r.Header.Set("Idempotency-Key", "rerun-bad") })
+	expect(t, bad, 400)
+	// A new aspect or layout keeps the moments (no model call).
+	id2 := rerun("rerun-0001", map[string]any{"aspect": "1:1", "layout": "stack"})
 	mj := e.claim(wk)
 	p := mj["params"].(map[string]any)
-	if mj["kind"] != "moments.suggest" || len(p["candidates"].([]any)) != 2 || p["llms"] != nil || p["aspect"] != "1:1" || p["clips"].(float64) != 10 {
+	if mj["kind"] != "moments.suggest" || len(p["candidates"].([]any)) != 2 || p["llms"] != nil || p["aspect"] != "1:1" || p["layout"] != "stack" || p["clips"].(float64) != 10 {
 		t.Fatalf("rerun moments: %v", p)
 	}
 	e.work(wk, mj)

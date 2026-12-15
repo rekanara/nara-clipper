@@ -285,7 +285,7 @@ func TestRunPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("each finished stage runs once: %v", seen)
 	}
 	p := mj["params"].(map[string]any)
-	if e.runStatus(tok, id)["status"] != "SELECTING" || p["clips"].(float64) != 2 || p["aspect"] != "9:16" || len(mj["inputs"].(map[string]any)) != 5 {
+	if e.runStatus(tok, id)["status"] != "SELECTING" || p["clips"].(float64) != 2 || p["aspect"] != "9:16" || p["layout"] != "auto" || len(mj["inputs"].(map[string]any)) != 6 || mj["inputs"].(map[string]any)["work.mp4"] == nil {
 		t.Fatalf("moments payload: %v", mj)
 	}
 	e.work(wk, mj)

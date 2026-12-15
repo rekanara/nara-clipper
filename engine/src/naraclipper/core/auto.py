@@ -28,6 +28,7 @@ class Options:
     max_ms: int = 60_000
     aspect: str = "9:16"
     style: str = "karaoke-tebal"
+    layout: str = "auto"  # auto | speaker | stack | full (plan M8 A3)
     language: str | None = None
     whisper_model: str | None = None
     llm: LlmAdapter | Sequence[LlmAdapter] | None = None  # a list is a fallback chain (decision D50)
@@ -89,6 +90,7 @@ def _clip(analysis: Path, out_dir: Path, n: int, m: moments.Moment, o: Options) 
         hashtags=m.hashtags,
         language=m.language or None,
         moment_id=m.id,
+        layout=o.layout,
     )
     stem.with_suffix(".json").write_text(json.dumps(recipe, ensure_ascii=False, indent=1) + "\n")
     clip = Clip(

@@ -76,6 +76,20 @@ export const en: Record<MessageKey, string> = {
   "settings.language.auto": "Detect automatically",
   "settings.language.id": "Indonesian",
   "settings.language.en": "English",
+  "settings.layout": "Layout",
+  "settings.layout.stackNote":
+    "Top and bottom needs 9:16 or 4:5; at this ratio the clip follows the speaker.",
+  "layout.auto": "Automatic",
+  "layout.auto.desc":
+    "Follows the speaker, both faces when they talk back and forth.",
+  "layout.speaker": "Follow speaker",
+  "layout.speaker.desc": "One face: whoever is talking.",
+  "layout.stack": "Top and bottom",
+  "layout.stack.desc": "Two faces, one above the other.",
+  "layout.full": "Full frame",
+  "layout.full.desc": "The whole video over a blurred background.",
+  "warn.W_SPEAKER_UNAVAILABLE":
+    "Speaker detection was skipped, so the camera followed the largest face.",
   "settings.style": "Caption style",
   "style.karaoke-tebal": "Bold karaoke",
   "style.karaoke-tebal.desc": "Words light up one by one.",

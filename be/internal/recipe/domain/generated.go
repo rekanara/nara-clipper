@@ -121,8 +121,12 @@ type Keyframe struct {
 
 // Layout over a clip-time range. crop_follow: crop following the camera path;
 // full_blur: whole frame centered over a blurred fill; screen_facecam: screen on
-// top, facecam below.
+// top, facecam below; stack: two speakers, top and bottom halves, with the
+// captions on the seam between them.
 type LayoutSpan struct {
+	// stack: source region shown in the bottom half. Required for stack.
+	Bottom *Rect `json:"bottom,omitempty"`
+
 	// screen_facecam: source region of the face camera shown below. Required for
 	// screen_facecam.
 	Facecam *Rect `json:"facecam,omitempty"`
@@ -136,6 +140,9 @@ type LayoutSpan struct {
 	// ToMs corresponds to the JSON schema field "to_ms".
 	ToMs Ms `json:"to_ms"`
 
+	// stack: source region shown in the top half. Required for stack.
+	Top *Rect `json:"top,omitempty"`
+
 	// Type corresponds to the JSON schema field "type".
 	Type LayoutType `json:"type"`
 }
@@ -145,6 +152,7 @@ type LayoutType string
 const LayoutTypeCropFollow LayoutType = "crop_follow"
 const LayoutTypeFullBlur LayoutType = "full_blur"
 const LayoutTypeScreenFacecam LayoutType = "screen_facecam"
+const LayoutTypeStack LayoutType = "stack"
 
 type Meta struct {
 	// Hashtags corresponds to the JSON schema field "hashtags".

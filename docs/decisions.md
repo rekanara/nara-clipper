@@ -343,3 +343,10 @@ Memperluas PRD §4.18 (satu provider per workspace). Plan: `docs/plan/M7b-ai-pro
 - Uji koneksi berjalan lewat worker (job `llm.ping`), bukan dari server, karena yang diuji adalah jaringan worker.
 - Endpoint `/ai-providers` diganti `/ai-connections` dan `/ai-models`. Permission tetap `aiProviders.manage`.
 - Peringatan `W_LLM_FALLBACK` dipakai bila sebuah model dilewati tetapi momen tetap dipilih LLM. `E_LLM_UNAVAILABLE`/`E_LLM_INVALID` hanya muncul bila hasil akhirnya heuristik. Tabel API PRD §8 masih menulis `GET/PUT /ai-providers`; keputusan ini yang berlaku.
+
+## D51 · Pembicara aktif dan pilihan layout (M8)
+
+- Pembicara aktif dideteksi dengan **LR-ASD** (kode MIT) memakai bobot **AVA** (`pretrain_AVA.model`, commit `1b6dcd2d`). Bobot TalkSet lebih akurat tetapi tidak dipakai, karena data latihnya (LRS3, VoxCeleb2) berlisensi riset dan pertanyaan redistribusi komersial ke penulis belum dijawab.
+- Model diekspor ke ONNX sekali dan diunduh engine dengan checksum; runtime memakai `onnxruntime`, tanpa torch. Ini menggantikan M3 A7 (wajah terbesar) dan memenuhi PRD 6.4 (wajah yang bicara disorot).
+- Pengaturan `layout` per proses: `auto` (default), `speaker`, `stack`, `full`. `auto` mengikuti pembicara dan memakai `stack` di bagian yang bersahut-sahutan (≥ 3 pergantian dalam 10 s). Durasi tampil minimal 1,5 s, pergantian dengan potongan tegas.
+- Skema resep mendapat tipe layout `stack` (`top`, `bottom`). Perubahannya aditif, `version` tetap 1, migrator v1→v1 identitas. `stack` hanya untuk 9:16 dan 4:5; rasio lain turun ke `speaker`. Ini memajukan "dua pembicara bertumpuk" dan "layout per segmen" dari Fase 2 PRD 4.4 ke v1.1.

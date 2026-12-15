@@ -5,6 +5,7 @@ import { MinusIcon, PlusIcon } from "lucide-react"
 import {
   ASPECTS,
   CAPTION_STYLES,
+  LAYOUTS,
   DEFAULT_RUN_SETTINGS,
   type RunSettings,
   type RunSettingsRequest,
@@ -24,6 +25,7 @@ export const toRequest = (s: RunSettings): RunSettingsRequest => ({
   maxMs: s.maxMs,
   aspect: s.aspect,
   style: s.style,
+  layout: s.layout || "auto",
   language: s.language ?? "auto",
 })
 
@@ -66,6 +68,38 @@ export function SettingsControls({
             </button>
           ))}
         </div>
+      </fieldset>
+      <fieldset>
+        <legend className="contents">
+          <Label>{t("settings.layout")}</Label>
+        </legend>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
+          {LAYOUTS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={(value.layout || "auto") === l}
+              onClick={() => set({ layout: l })}
+              className="grid gap-2 rounded-clip bg-surface-2 p-3 text-left aria-pressed:ring-2 aria-pressed:ring-mint-graphic"
+            >
+              <span className="grid h-16 place-items-center rounded-sm bg-video-frame">
+                <LayoutSample layout={l} />
+              </span>
+              <span className="text-sm font-semibold">
+                {t(`layout.${l}` as MessageKey)}
+              </span>
+              <span className="text-xs text-text-muted">
+                {t(`layout.${l}.desc` as MessageKey)}
+              </span>
+            </button>
+          ))}
+        </div>
+        {value.layout === "stack" &&
+          (value.aspect === "1:1" || value.aspect === "16:9") && (
+            <p className="mt-2 text-xs text-text-muted">
+              {t("settings.layout.stackNote")}
+            </p>
+          )}
       </fieldset>
       <fieldset>
         <legend className="contents">
@@ -171,6 +205,38 @@ function StyleSample({ style }: { style: string }) {
   return (
     <span className="text-xs font-extrabold text-white uppercase">
       Naik <span className="text-mint">terus</span>
+    </span>
+  )
+}
+
+/** A 9:16 frame sketch of each layout; the video frame stays dark in both themes (DESIGN 1.6). */
+function LayoutSample({ layout }: { layout: string }) {
+  const frame =
+    "relative grid h-12 w-[27px] overflow-hidden rounded-[3px] bg-white/15"
+  const face = (cls = "") => (
+    <span className={`mx-auto size-2.5 rounded-full bg-white ${cls}`} />
+  )
+  const stack = (
+    <span className={`${frame} grid-rows-2 divide-y divide-video-frame`}>
+      <span className="grid place-items-center">{face()}</span>
+      <span className="grid place-items-center">{face("bg-mint")}</span>
+    </span>
+  )
+  const single = (
+    <span className={`${frame} place-items-center`}>{face("bg-mint")}</span>
+  )
+  if (layout === "stack") return stack
+  if (layout === "speaker") return single
+  if (layout === "full")
+    return (
+      <span className={`${frame} place-items-center`}>
+        <span className="h-3.5 w-full bg-white/60" />
+      </span>
+    )
+  return (
+    <span className="flex items-center gap-1.5">
+      {single}
+      {stack}
     </span>
   )
 }

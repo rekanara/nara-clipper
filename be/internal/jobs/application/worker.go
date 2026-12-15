@@ -285,7 +285,8 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 			return nil, err
 		}
 		j.AnalysisID = run.AnalysisID
-		if _, err := analysis("media.json", "transcript.json", "signals.json", "scenes.json", "faces.json"); err != nil {
+		// work.mp4: the active speaker model reads the clip ranges (plan M8 A1).
+		if _, err := analysis("media.json", "transcript.json", "signals.json", "scenes.json", "faces.json", "work.mp4"); err != nil {
 			return nil, err
 		}
 		st := run.Settings
@@ -301,7 +302,7 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 				return nil, err
 			}
 		}
-		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "language": st.Language,
+		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "layout": st.Layout, "language": st.Language,
 			"llms": llm, "candidates": cands}
 	case domain.KindRender:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)

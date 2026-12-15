@@ -55,5 +55,5 @@ mypy_path = "src"
 testpaths = ["tests"]
 
 [[tool.mypy.overrides]]
-module = ["faster_whisper.*", "ctranslate2.*"]
+module = ["faster_whisper.*", "ctranslate2.*", "onnxruntime.*"]
 ignore_missing_imports = true

@@ -41,6 +41,8 @@ def check(r: dict[str, Any]) -> list[tuple[str, str]]:
         prev = ly["to_ms"]
         if ly["type"] == "screen_facecam" and "facecam" not in ly:
             errs.append((f"/layout/{i}", "screen_facecam needs a facecam box"))
+        if ly["type"] == "stack" and not ("top" in ly and "bottom" in ly):
+            errs.append((f"/layout/{i}", "stack needs a top and a bottom box"))
     prev = 0
     for i, w in enumerate(r["captions"]["words"]):
         span(f"/captions/words/{i}", w["t0_ms"], w["t1_ms"])

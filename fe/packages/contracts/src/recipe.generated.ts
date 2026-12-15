@@ -8,7 +8,7 @@
 export type Ms = number;
 export type Aspect = "9:16" | "1:1" | "4:5" | "16:9";
 export type CameraMode = "track_face" | "fixed" | "manual";
-export type LayoutType = "full_blur" | "crop_follow" | "screen_facecam";
+export type LayoutType = "full_blur" | "crop_follow" | "screen_facecam" | "stack";
 export type CaptionPosition = "lower_safe" | "middle" | "upper_safe";
 export type OverlayType = "watermark" | "title" | "part_label" | "cta" | "progress_bar";
 export type OverlayAnchor = "top_left" | "top_right" | "bottom_left" | "bottom_right" | "center";
@@ -78,7 +78,7 @@ export interface Keyframe {
   zoom: number;
 }
 /**
- * Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below.
+ * Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below; stack: two speakers, top and bottom halves, with the captions on the seam between them.
  */
 export interface LayoutSpan {
   from_ms: Ms;
@@ -86,6 +86,8 @@ export interface LayoutSpan {
   type: LayoutType;
   screen?: Rect;
   facecam?: Rect1;
+  top?: Rect2;
+  bottom?: Rect3;
 }
 /**
  * screen_facecam: source region shown on top (default: whole frame).
@@ -100,6 +102,24 @@ export interface Rect {
  * screen_facecam: source region of the face camera shown below. Required for screen_facecam.
  */
 export interface Rect1 {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * stack: source region shown in the top half. Required for stack.
+ */
+export interface Rect2 {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/**
+ * stack: source region shown in the bottom half. Required for stack.
+ */
+export interface Rect3 {
   x: number;
   y: number;
   w: number;

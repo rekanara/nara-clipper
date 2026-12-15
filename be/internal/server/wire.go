@@ -197,7 +197,7 @@ func wire(d Deps) (handlers, Background) {
 		Limits: func(ctx context.Context) jobsdomain.Limits {
 			v, _ := settings.Get(ctx)
 			cd := v.ClipDefaults
-			return jobsdomain.Limits{Defaults: jobsdomain.Settings{Clips: cd.Clips, MinMs: cd.MinMs, MaxMs: cd.MaxMs, Aspect: cd.Aspect, Style: cd.Style, Language: cd.Language},
+			return jobsdomain.Limits{Defaults: jobsdomain.Settings{Clips: cd.Clips, MinMs: cd.MinMs, MaxMs: cd.MaxMs, Aspect: cd.Aspect, Style: cd.Style, Layout: cd.Layout, Language: cd.Language},
 				RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
 				URLMaxSeconds: v.URLMaxDurationMin * 60, URLMaxBytes: v.URLMaxBytes, LLMMoments: v.Features.LLMMoments}
 		},

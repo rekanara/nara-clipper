@@ -108,6 +108,7 @@ class LayoutType(StrEnum):
     FULL_BLUR = "full_blur"
     CROP_FOLLOW = "crop_follow"
     SCREEN_FACECAM = "screen_facecam"
+    STACK = "stack"
 
 
 class CaptionPosition(StrEnum):
@@ -163,7 +164,7 @@ class Camera(BaseModel):
 
 class LayoutSpan(BaseModel):
     """
-    Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below.
+    Layout over a clip-time range. crop_follow: crop following the camera path; full_blur: whole frame centered over a blurred fill; screen_facecam: screen on top, facecam below; stack: two speakers, top and bottom halves, with the captions on the seam between them.
     """
 
     model_config = ConfigDict(
@@ -178,6 +179,12 @@ class LayoutSpan(BaseModel):
     facecam: Annotated[
         Rect | None,
         Field(description="screen_facecam: source region of the face camera shown below. Required for screen_facecam."),
+    ] = None
+    top: Annotated[
+        Rect | None, Field(description="stack: source region shown in the top half. Required for stack.")
+    ] = None
+    bottom: Annotated[
+        Rect | None, Field(description="stack: source region shown in the bottom half. Required for stack.")
     ] = None
 
 

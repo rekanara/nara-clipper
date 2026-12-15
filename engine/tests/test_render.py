@@ -134,3 +134,16 @@ def test_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_unknown_aspect_rejected(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="aspect"):
         render.render(recipe(), SRC, tmp_path / "clip.mp4", aspect="1:1", encoder="libx264")
+
+
+def test_stack_puts_each_region_in_its_half() -> None:
+    src = np.zeros((1080, 1920, 3), np.uint8)
+    src[:, :960] = (0, 0, 255)  # left: red (BGR)
+    src[:, 960:] = (255, 0, 0)  # right: blue
+    span = {
+        "from_ms": 0, "to_ms": 1000, "type": "stack",
+        "top": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.5}, "bottom": {"x": 0.6, "y": 0.2, "w": 0.3, "h": 0.5},
+    }  # fmt: skip
+    out = render.compose(src, span, (0.5, 0.5, 1.0), 1080, 1920)
+    assert out.shape == (1920, 1080, 3)
+    assert tuple(out[480, 540]) == (0, 0, 255) and tuple(out[1440, 540]) == (255, 0, 0)

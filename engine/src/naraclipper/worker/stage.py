@@ -131,6 +131,7 @@ def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
             hashtags=m.hashtags,
             language=m.language or p.get("language") or None,
             moment_id=m.id,
+            layout=p.get("layout") or "auto",
         )
         clips.append(
             {"rank": rank, "start_ms": m.start_ms, "end_ms": m.end_ms, "score": m.score, "title": m.title,

@@ -2,7 +2,21 @@
 
 export const SCOPES = ["self", "team", "all"] as const
 export const ACTIONS = ["manage", "view", "create", "edit", "delete"] as const
-export const RESOURCES = ["users", "roles", "permissions", "audit", "settings", "announcements", "webhooks", "apiKeys", "sources", "aiProviders", "runs", "workers", "jobs"] as const
+export const RESOURCES = [
+  "users",
+  "roles",
+  "permissions",
+  "audit",
+  "settings",
+  "announcements",
+  "webhooks",
+  "apiKeys",
+  "sources",
+  "aiProviders",
+  "runs",
+  "workers",
+  "jobs",
+] as const
 
 export const PERMISSIONS = [
   { resource: "users", action: "manage" },
