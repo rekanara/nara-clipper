@@ -70,7 +70,43 @@ func (s *Service) Register(ctx context.Context, w domain.Worker, c domain.Capabi
 		return err
 	}
 	raw, _ := json.Marshal(c)
-	return s.Repo.RegisterWorker(ctx, w.ID, raw, c.EngineVersion)
+	if err := s.Repo.RegisterWorker(ctx, w.ID, raw, c.EngineVersion); err != nil {
+		return err
+	}
+	if w.JobID == nil || w.JobTenantID == nil {
+		return nil
+	}
+	// A worker registers once per process start, so a job it still holds belongs to a
+	// process that is gone: hand it back now instead of after the lease (~100 s).
+	return s.Tx.Do(kernel.WithTenant(ctx, *w.JobTenantID), func(ctx context.Context) error {
+		j, err := s.Repo.LockJob(ctx, *w.JobID)
+		if errors.Is(err, kernel.ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if !j.Live() || j.WorkerID == nil || *j.WorkerID != w.ID {
+			return nil
+		}
+		slog.WarnContext(ctx, "worker restarted, job released", "job_id", j.ID, "kind", j.Kind, "run_id", deref(j.RunID), "worker_id", w.ID)
+		return s.abandon(ctx, j, "worker restarted", 0)
+	})
+}
+
+// abandon takes a live job from a worker that is gone: canceled if asked, failed after
+// the last attempt, otherwise queued again after delay.
+func (s *Service) abandon(ctx context.Context, j domain.Job, msg string, delay time.Duration) error {
+	if err := s.Repo.ClearWorkerJob(ctx, j.ID); err != nil {
+		return err
+	}
+	switch {
+	case j.CancelRequested:
+		return s.canceled(ctx, j)
+	case j.Attempts >= j.MaxAttempts:
+		return s.finishFailed(ctx, j, "E_LEASE_EXPIRED", msg)
+	}
+	code := "E_LEASE_EXPIRED"
+	return s.Repo.RequeueJob(ctx, j.ID, delay, false, &code, &msg)
 }
 
 // Claimed is the payload a worker gets (PRD 6.2, plan M5 §6.1).
@@ -507,21 +543,8 @@ func (s *Service) Tick(ctx context.Context) error {
 				return err
 			}
 			for _, j := range jobs {
-				if err := s.Repo.ClearWorkerJob(ctx, j.ID); err != nil {
-					return err
-				}
 				slog.WarnContext(ctx, "job lease expired", "job_id", j.ID, "kind", j.Kind, "run_id", deref(j.RunID), "worker_id", deref(j.WorkerID))
-				msg := "worker stopped reporting"
-				switch {
-				case j.CancelRequested:
-					err = s.canceled(ctx, j)
-				case j.Attempts >= j.MaxAttempts:
-					err = s.finishFailed(ctx, j, "E_LEASE_EXPIRED", msg)
-				default:
-					code := "E_LEASE_EXPIRED"
-					err = s.Repo.RequeueJob(ctx, j.ID, domain.Retry(j.Attempts), false, &code, &msg)
-				}
-				if err != nil {
+				if err := s.abandon(ctx, j, "worker stopped reporting", domain.Retry(j.Attempts)); err != nil {
 					return err
 				}
 			}

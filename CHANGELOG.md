@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Server, engine, worker images and dashboard share one version (`VERSION`).
 
+## [Unreleased]
+
+### Fixed
+- A restarted worker no longer waits about 100 s for its old lease to expire: when it registers again, the job its previous process held goes straight back to the queue (the crashed attempt still counts).
+
 ## [1.0.0] - 2026-12-14
 
 First release: **Nara Clipper Phase 1, the clip engine**. Upload a long video or paste a YouTube link, get vertical clips, download them.
