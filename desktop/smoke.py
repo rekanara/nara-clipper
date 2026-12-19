@@ -55,7 +55,9 @@ def main() -> None:
             if ready.wait(1) or proc.poll() is not None:
                 break
         if not links:
-            sys.exit(f"no sign-in link; see {folder / 'logs'}")
+            for log in sorted((folder / "logs").glob("*.log")):
+                print(f"--- {log.name}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-40:]))
+            sys.exit("no sign-in link")
         link = links[0]
         origin = link.split("/api/")[0]
         web = httpx.Client(base_url=origin, timeout=60)
@@ -113,7 +115,11 @@ def main() -> None:
             sys.exit("clip is not 1080x1920")
     finally:
         q = subprocess.run([app, "--quit"], env=env)  # what the uninstaller runs
-        code = proc.wait(120)
+        try:
+            code = proc.wait(120)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            code = -1
         print(f"quit: {q.returncode}, app exit {code}")
     pg = subprocess.run([res / "pgsql" / "bin" / f"pg_ctl{EXE}", "status", "-D", folder / "db"], capture_output=True)
     if q.returncode or code or pg.returncode != 3:

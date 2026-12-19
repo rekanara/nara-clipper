@@ -47,9 +47,18 @@ func (p *Postgres) URL(db string) string {
 func (p *Postgres) run(ctx context.Context, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, p.l.tool("pgsql/bin", "NARA_PG_BIN", name), args...)
 	hideWindow(cmd)
-	out, err := cmd.CombinedOutput()
+	// Output to a file, not a pipe: on Windows the server pg_ctl starts
+	// inherits the handle, and a pipe would keep us waiting until it exits.
+	out, err := os.CreateTemp(p.l.Path("logs"), "pg-*.out")
 	if err != nil {
-		return fmt.Errorf("%s: %w: %s", name, err, out)
+		return err
+	}
+	defer os.Remove(out.Name())
+	defer out.Close()
+	cmd.Stdout, cmd.Stderr = out, out
+	if err := cmd.Run(); err != nil {
+		msg, _ := os.ReadFile(out.Name())
+		return fmt.Errorf("%s: %w: %s", name, err, msg)
 	}
 	return nil
 }
