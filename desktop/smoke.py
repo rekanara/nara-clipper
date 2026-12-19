@@ -55,8 +55,6 @@ def main() -> None:
             if ready.wait(1) or proc.poll() is not None:
                 break
         if not links:
-            for log in sorted((folder / "logs").glob("*.log")):
-                print(f"--- {log.name}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-40:]))
             sys.exit("no sign-in link")
         link = links[0]
         origin = link.split("/api/")[0]
@@ -90,7 +88,7 @@ def main() -> None:
             )
         )
 
-        deadline, seen, v = time.time() + 1200, "", {}
+        deadline, seen, v = time.time() + 600, "", {}
         while time.time() < deadline:
             v = data(api.get(f"/runs/{run['id']}"))
             if v["status"] != seen:
@@ -113,6 +111,10 @@ def main() -> None:
         print(f"clip 1: {s['width']}x{s['height']} {s['codec_name']}")
         if (s["width"], s["height"]) != (1080, 1920):
             sys.exit("clip is not 1080x1920")
+    except BaseException:
+        for log in sorted((folder / "logs").glob("*.log")):
+            print(f"--- {log.name}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-60:]), flush=True)
+        raise
     finally:
         q = subprocess.run([app, "--quit"], env=env)  # what the uninstaller runs
         try:
