@@ -109,7 +109,7 @@ func chainModels(j map[string]any) string {
 }
 
 func TestAIChainRoundRobinAndPing(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	e.seedUser("admin@x.io", all...)
 	admin, _ := e.login("admin@x.io")

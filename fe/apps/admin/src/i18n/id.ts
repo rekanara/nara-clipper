@@ -32,6 +32,11 @@ export const id = {
   "login.title": "Masuk ke akun Anda",
   "login.description": "Masukkan email dan kata sandi untuk membuka dashboard.",
   "login.noAccount": "Belum punya akun? Minta undangan ke administrator.",
+  "login.desktop.title": "Buka Nara Clipper dari ikonnya",
+  "login.desktop.description":
+    "Aplikasi ini tidak memakai akun. Klik ikon Nara Clipper di menu bar (Mac) atau system tray (Windows), lalu pilih Buka Nara Clipper.",
+  "login.desktop.expired":
+    "Tautan itu sudah dipakai atau sudah lebih dari satu menit. Buka lagi aplikasinya dari ikonnya.",
   "login.or": "atau",
   "login.google": "Masuk dengan Google",
   "login.email": "Email",

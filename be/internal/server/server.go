@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -49,7 +50,16 @@ func New(d Deps) (*fiber.App, Background) {
 		// Without it c.IP() returns the raw header, whatever a client wrote.
 		EnableIPValidation: true,
 	})
-	f.Use(recoverPanic, requestID, accessLog(d.Cfg.LogLevel), helmet.New())
+	f.Use(recoverPanic, requestID, accessLog(d.Cfg.LogLevel))
+	if d.Cfg.Desktop {
+		f.Use(localOnly(d.Cfg.Port))
+	}
+	// The dashboard pulls clips and thumbnails from storage, another origin.
+	if d.Cfg.WebDir != "" {
+		f.Use(helmet.New(helmet.Config{CrossOriginEmbedderPolicy: "unsafe-none"}))
+	} else {
+		f.Use(helmet.New())
+	}
 	if !d.Cfg.Production() {
 		docs.Routes(f)
 	}
@@ -112,8 +122,43 @@ func New(d Deps) (*fiber.App, Background) {
 	})
 	h.jobs.WorkerRoutes(f.Group("/worker/v1", workerLimit))
 
+	if d.Cfg.WebDir != "" {
+		web(f, d.Cfg.WebDir)
+	}
 	f.Use(func(*fiber.Ctx) error { return fiber.ErrNotFound })
 	return f, bg
+}
+
+// web serves the built dashboard; unknown paths get index.html so the
+// client router can take them. API paths keep their JSON 404.
+func web(f *fiber.App, dir string) {
+	f.Static("/", dir, fiber.Static{Index: "index.html"})
+	f.Get("/*", func(c *fiber.Ctx) error {
+		p := c.Path()
+		if strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/worker/") {
+			return c.Next()
+		}
+		c.Set(fiber.HeaderCacheControl, "no-cache")
+		return c.SendFile(filepath.Join(dir, "index.html"))
+	})
+}
+
+// localOnly guards the desktop app (D53), which signs everyone in: the
+// server listens on 127.0.0.1, and a request must also name it in Host (so a
+// DNS-rebound page cannot reach it) and, when sent, in Origin (so another
+// site in the same browser cannot post to it).
+func localOnly(port int) fiber.Handler {
+	ok := map[string]bool{}
+	for _, h := range []string{"127.0.0.1", "localhost"} {
+		ok[fmt.Sprintf("%s:%d", h, port)] = true
+	}
+	return func(c *fiber.Ctx) error {
+		o := c.Get(fiber.HeaderOrigin)
+		if !ok[c.Hostname()] || (o != "" && !ok[strings.TrimPrefix(o, "http://")]) {
+			return httpx.E(403, "FORBIDDEN", "This app only answers on this computer")
+		}
+		return c.Next()
+	}
 }
 
 // tenant scopes the request to the caller's workspace (Phase 1: the one).

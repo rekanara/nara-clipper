@@ -19,7 +19,6 @@ import (
 	"testing"
 
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
-	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 	"github.com/rekanara/nara-clipper/be/internal/policy"
 )
 
@@ -124,12 +123,11 @@ func (e *env) work(tok string, job map[string]any) {
 func (e *env) readySource(owner string) string {
 	e.t.Helper()
 	ctx := context.Background()
-	st, err := storage.New(storage.Config{Endpoint: os.Getenv("TEST_MINIO_ENDPOINT"), AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test"})
-	must(e.t, err)
+	st := testStore(e.t)
 	id := kernel.NewID()
 	key := "sources/private/" + kernel.DefaultTenant + "/" + id + ".mp4"
 	must(e.t, st.Put(ctx, key, []byte("video"), "video/mp4"))
-	_, err = e.pool.Exec(ctx, `INSERT INTO source (id, tenant_id, owner_id, kind, status, filename, sha256, size_bytes, storage_key)
+	_, err := e.pool.Exec(ctx, `INSERT INTO source (id, tenant_id, owner_id, kind, status, filename, sha256, size_bytes, storage_key)
 		VALUES ($1, $2, $3, 'UPLOAD', 'READY', 'talk.mp4', $4, 5, $5)`, id, kernel.DefaultTenant, owner, hexSum([]byte(id)), key)
 	must(e.t, err)
 	return id
@@ -159,7 +157,7 @@ func (e *env) newRun(tok, source, key string) map[string]any {
 }
 
 func TestWorkerAuthAndVersion(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	e.seedUser("admin@x.io", all...)
 	admin, _ := e.login("admin@x.io")
@@ -210,7 +208,7 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 func (r res) Raw2() string { return string(r.Raw) }
 
 func TestRunPipelineEndToEnd(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	ctx := context.Background()
 	e.seedUser("admin@x.io", all...)
@@ -360,7 +358,7 @@ func (e *env) toTranscribing(wk, tok, src, key string) string {
 }
 
 func TestRunCancel(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	ctx := context.Background()
 	e.seedUser("admin@x.io", all...)
@@ -415,7 +413,7 @@ func TestRunCancel(t *testing.T) {
 }
 
 func TestFairQueue(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	a, _ := e.seedUser("a@x.io", runsView, runsCreate)
 	b, _ := e.seedUser("b@x.io", runsView, runsCreate)
@@ -442,7 +440,7 @@ func TestFairQueue(t *testing.T) {
 }
 
 func TestWorkerIsolationReleaseAndFailures(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	ctx := context.Background()
 	uid, roleID := e.seedUser("admin@x.io", all...)

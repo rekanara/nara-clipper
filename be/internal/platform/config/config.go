@@ -58,6 +58,13 @@ type Config struct {
 	GoogleRedirectURL    string
 	GoogleAllowedDomains []string
 	StorageQuotaBytes    int64
+
+	// Desktop app and single-machine installs (M9).
+	Desktop       bool   // APP_MODE=desktop: local only, no sign-in (D53)
+	Host          string // APP_HOST: bind address; desktop forces 127.0.0.1
+	StorageDir    string // STORAGE_DIR: local folder backend instead of MinIO
+	StorageListen string // STORAGE_LISTEN: address of the local file server
+	WebDir        string // WEB_DIR: serve the built dashboard from here
 }
 
 // GoogleEnabled: "Sign in with Google" is optional (PRD 6.5).
@@ -136,6 +143,31 @@ func Load() (Config, error) {
 		GoogleIssuer:               strings.TrimRight(str("GOOGLE_ISSUER", "https://accounts.google.com"), "/"),
 		GoogleRedirectURL:          str("GOOGLE_REDIRECT_URL", ""),
 		StorageQuotaBytes:          int64(num("STORAGE_QUOTA_GB", 0)) << 30,
+	}
+	switch mode := str("APP_MODE", "server"); mode {
+	case "server":
+	case "desktop":
+		c.Desktop = true
+	default:
+		errs = append(errs, "APP_MODE must be server or desktop")
+	}
+	c.Host = str("APP_HOST", "")
+	c.StorageDir = str("STORAGE_DIR", "")
+	c.StorageListen = str("STORAGE_LISTEN", "127.0.0.1:3100")
+	c.WebDir = str("WEB_DIR", "")
+	if c.StorageDir != "" && c.StoragePublicURL == "" {
+		c.StoragePublicURL = "http://" + c.StorageListen
+	}
+	if c.Desktop {
+		// Nothing listens beyond this machine, and the dashboard is same-origin.
+		c.Host = "127.0.0.1"
+		c.WebURL = fmt.Sprintf("http://127.0.0.1:%d", c.Port)
+		if c.StorageDir == "" {
+			errs = append(errs, "APP_MODE=desktop needs STORAGE_DIR")
+		}
+		if c.GoogleClientID != "" {
+			errs = append(errs, "APP_MODE=desktop has no sign-in; unset GOOGLE_CLIENT_ID")
+		}
 	}
 	if c.GoogleRedirectURL == "" {
 		c.GoogleRedirectURL = c.WebURL + "/api/v1/auth/google/callback"

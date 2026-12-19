@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	authapp "github.com/rekanara/nara-clipper/be/internal/auth/application"
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/config"
 	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
@@ -137,12 +138,25 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	}
 	d.Mail = mail.NewSMTP(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword, cfg.SMTPFrom, server.Brand(server.Settings(pool)))
 	var err error
-	d.Files, err = storage.New(storage.Config{Endpoint: cfg.MinioEndpoint, AccessKey: cfg.MinioAccessKey, SecretKey: cfg.MinioSecretKey, Bucket: cfg.MinioBucket, UseSSL: cfg.MinioUseSSL, PublicEndpoint: cfg.MinioPublicEndpoint, PublicURL: cfg.StoragePublicURL})
+	d.Files, err = storage.New(storage.Config{Endpoint: cfg.MinioEndpoint, AccessKey: cfg.MinioAccessKey, SecretKey: cfg.MinioSecretKey, Bucket: cfg.MinioBucket, UseSSL: cfg.MinioUseSSL, PublicEndpoint: cfg.MinioPublicEndpoint, PublicURL: cfg.StoragePublicURL,
+		Dir: cfg.StorageDir, SignKey: []byte(crypto.NewKeys(cfg.JWTSecret, cfg.RefreshPepper).HMAC("nara-clipper-storage-url"))})
 	if err != nil {
 		return err
 	}
 	if err := d.Files.EnsureBucket(ctx); err != nil {
 		return err
+	}
+	errc := make(chan error, 2)
+	if d.Files.Local() {
+		go func() {
+			if err := d.Files.Serve(ctx, cfg.StorageListen); err != nil {
+				errc <- fmt.Errorf("storage server: %w", err)
+			}
+		}()
+		slog.Info("local storage", "dir", cfg.StorageDir, "listen", cfg.StorageListen)
+	}
+	if cfg.Desktop {
+		d.Desktop = authapp.NewDesktopTokens()
 	}
 	if push, err := fcm.NewFCM(ctx, cfg.FirebaseServiceAccountPath); err != nil {
 		slog.Error("firebase init failed; push disabled", "err", err)
@@ -154,9 +168,12 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	bg.AnnounceSetup(ctx)
 	daily := make(chan struct{})
 	go func() { bg.Run(ctx); close(daily) }()
-	errc := make(chan error, 1)
-	go func() { errc <- f.Listen(fmt.Sprintf(":%d", cfg.Port)) }()
-	slog.Info("api listening", "port", cfg.Port, "env", cfg.Env)
+	go func() { errc <- f.Listen(fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)) }()
+	slog.Info("api listening", "host", cfg.Host, "port", cfg.Port, "env", cfg.Env)
+	if d.Desktop != nil {
+		// ponytail: printed until the M9b launcher opens the browser itself.
+		fmt.Printf("Open Nara Clipper: %s/api/v1/auth/desktop?t=%s\n", cfg.WebURL, d.Desktop.Mint())
+	}
 	select {
 	case err := <-errc:
 		return err
@@ -179,6 +196,10 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 func seed(ctx context.Context, cfg config.Config, q *store.Queries) error {
 	if err := setupinfra.SeedRoles(ctx, q); err != nil {
 		return err
+	}
+	if cfg.Desktop && cfg.SuperAdminEmail == "" {
+		// The desktop owner signs in through the launcher only (D53).
+		cfg.SuperAdminEmail, cfg.SuperAdminPassword = kernel.DesktopOwnerEmail, crypto.RandomToken(32)
 	}
 	if cfg.SuperAdminEmail == "" || cfg.SuperAdminPassword == "" {
 		slog.Info("seed done; no SUPER_ADMIN_* set, create the admin in the setup wizard", "permissions", len(policy.Permissions))

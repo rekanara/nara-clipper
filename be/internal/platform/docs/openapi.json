@@ -5007,7 +5007,7 @@
         "tags": [
           "Settings"
         ],
-        "description": "Also returns clipDefaults and the urlDownload flag so any signed-in role can prefill \"Buat klip\"."
+        "description": "Also returns clipDefaults and the urlDownload flag so any signed-in role can prefill \"Buat klip\", and desktop (true in the desktop app, which has no sign-in)."
       }
     },
     "/api/v1/settings": {
@@ -6102,6 +6102,52 @@
               "type": "string"
             }
           }
+        ]
+      }
+    },
+    "/api/v1/auth/desktop": {
+      "get": {
+        "operationId": "AuthController_desktop",
+        "summary": "Desktop app: trade the launcher's one-time link for a session",
+        "description": "Only in APP_MODE=desktop. Sets the refresh cookie and redirects to /app/new; a used or expired link redirects to /login?error=DESKTOP_LINK_EXPIRED.",
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One-time token minted by the launcher, valid 60 s"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the dashboard or the login page"
+          },
+          "404": {
+            "description": "Not running as the desktop app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
         ]
       }
     },

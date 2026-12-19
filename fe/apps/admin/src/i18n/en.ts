@@ -36,6 +36,11 @@ export const en: Record<MessageKey, string> = {
   "login.noAccount":
     "Don't have an account? Ask your administrator for an invite.",
   "login.or": "or",
+  "login.desktop.title": "Open Nara Clipper from its icon",
+  "login.desktop.description":
+    "This app has no accounts. Click the Nara Clipper icon in the menu bar (Mac) or the system tray (Windows), then choose Open Nara Clipper.",
+  "login.desktop.expired":
+    "That link was already used or is more than a minute old. Open the app again from its icon.",
   "login.google": "Sign in with Google",
   "login.email": "Email",
   "login.password": "Password",

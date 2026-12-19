@@ -9,9 +9,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -41,6 +45,11 @@ type Config struct {
 	UseSSL         bool
 	PublicEndpoint string // browser-facing base when it differs (proxy/CDN host)
 	PublicURL      string // base URL of public files; default <endpoint>/<bucket>
+
+	// Dir switches to the local backend (local.go): objects are files here and
+	// PublicURL is where Store.Serve is reachable. SignKey signs its URLs.
+	Dir     string
+	SignKey []byte
 }
 
 // Store is nil-safe: a nil *Store means storage is not configured.
@@ -50,10 +59,22 @@ type Store struct {
 	bucket     string
 	publicBase string
 	ready      sync.Once
+	dir        string // local backend when set
+	signKey    []byte
 }
 
 // New returns nil when credentials are missing; file features then answer 503.
 func New(cfg Config) (*Store, error) {
+	if cfg.Dir != "" {
+		if cfg.PublicURL == "" || len(cfg.SignKey) < 32 {
+			return nil, errors.New("storage: local backend needs a public URL and a 32-byte signing key")
+		}
+		dir, err := filepath.Abs(cfg.Dir)
+		if err != nil {
+			return nil, err
+		}
+		return &Store{dir: dir, signKey: cfg.SignKey, publicBase: strings.TrimRight(cfg.PublicURL, "/")}, nil
+	}
 	if cfg.Endpoint == "" || cfg.AccessKey == "" || cfg.SecretKey == "" {
 		return nil, nil
 	}
@@ -87,11 +108,17 @@ func New(cfg Config) (*Store, error) {
 
 func (s *Store) Enabled() bool { return s != nil }
 
+// Local reports the folder backend, which needs Serve running.
+func (s *Store) Local() bool { return s != nil && s.dir != "" }
+
 // EnsureBucket creates the bucket and allows anonymous reads only under
 // <feature>/public/. Failures are logged, never fatal.
 func (s *Store) EnsureBucket(ctx context.Context) error {
 	if s == nil {
 		return nil
+	}
+	if s.Local() {
+		return os.MkdirAll(s.dir, 0o700)
 	}
 	ok, err := s.client.BucketExists(ctx, s.bucket)
 	if err == nil && !ok {
@@ -138,12 +165,18 @@ func IsPublic(key string) bool {
 }
 
 func (s *Store) Put(ctx context.Context, key string, body []byte, contentType string) error {
+	if s.Local() {
+		return s.lPut(key, bytes.NewReader(body))
+	}
 	_, err := s.client.PutObject(ctx, s.bucket, key, bytes.NewReader(body), int64(len(body)), minio.PutObjectOptions{ContentType: contentType})
 	return err
 }
 
 // Remove is idempotent: a missing object is not an error.
 func (s *Store) Remove(ctx context.Context, key string) error {
+	if s.Local() {
+		return s.lRemove(key)
+	}
 	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
 }
 
@@ -164,6 +197,13 @@ func (s *Store) URL(key string) string {
 
 // SignedURL is a time-limited link; the way to hand out a private file.
 func (s *Store) SignedURL(ctx context.Context, key, downloadAs string, ttl time.Duration) (string, error) {
+	if s.Local() {
+		q := url.Values{}
+		if downloadAs != "" {
+			q.Set("dl", downloadAs)
+		}
+		return s.signedURL(http.MethodGet, key, q, ttl)
+	}
 	params := url.Values{}
 	if downloadAs != "" {
 		ascii := regexp.MustCompile(`[^\x20-\x7E]+|"`).ReplaceAllString(downloadAs, "_")

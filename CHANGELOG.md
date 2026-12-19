@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Local folder storage: set `STORAGE_DIR` instead of the `MINIO_*` variables and the API keeps uploads, analyses and clips on disk, with its own signed URLs on `STORAGE_LISTEN` (resumable uploads with part checksums, range requests for playback). For single-machine installs and the coming desktop app.
+- `APP_MODE=desktop`, the base of the desktop app: listens on 127.0.0.1 only, refuses requests that name another host or come from another site, has no sign-in (the app opens the dashboard with a one-time link), and hides accounts, users and roles. `WEB_DIR` serves the dashboard from the API, and `APP_HOST` sets the bind address.
+
 ## [1.1.0] - 2026-12-15
 
 The camera now follows whoever is talking, and each run gets a layout choice.
