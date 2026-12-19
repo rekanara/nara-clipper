@@ -270,7 +270,11 @@ export type PublicAppSettings = Pick<
   | "loginNotice"
   | "supportEmail"
   | "clipDefaults"
-> & { urlDownload: boolean }
+> & {
+  urlDownload: boolean
+  /** The desktop app: local only, no sign-in, no accounts (D53). */
+  desktop?: boolean
+}
 
 export const WebhookEventQuerySchema = PaginationQuerySchema.extend({
   provider: z.string().trim().max(50).optional(),

@@ -16,7 +16,10 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/settings/domain"
 )
 
-type Handler struct{ Svc *application.Service }
+type Handler struct {
+	Svc     *application.Service
+	Desktop bool // APP_MODE=desktop: the dashboard hides sign-in and accounts
+}
 
 // PublicRoutes: branding shown before sign-in.
 func (h Handler) PublicRoutes(r fiber.Router) {
@@ -26,7 +29,7 @@ func (h Handler) PublicRoutes(r fiber.Router) {
 			return err
 		}
 		return httpx.OK(c, fiber.Map{"appName": v.AppName, "tagline": v.Tagline, "logoUrl": v.LogoURL, "bannerUrl": v.BannerURL, "supportEmail": v.SupportEmail, "loginNotice": v.LoginNotice,
-			"clipDefaults": v.ClipDefaults, "urlDownload": v.Features.URLDownload})
+			"clipDefaults": v.ClipDefaults, "urlDownload": v.Features.URLDownload, "desktop": h.Desktop})
 	})
 }
 

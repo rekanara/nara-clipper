@@ -84,7 +84,7 @@ func (h Handler) googleRoutes(g fiber.Router, limit fiber.Handler) {
 		if ch != nil {
 			return back("/login", url.Values{"challenge": {ch.ChallengeToken}})
 		}
-		setRefreshCookie(c, sess.RefreshToken)
+		h.setRefreshCookie(c, sess.RefreshToken)
 		return back("/admin/dashboard", nil)
 	})
 }

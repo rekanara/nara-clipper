@@ -18,8 +18,10 @@ import {
 import type { Resource, Action } from "@app/contracts"
 import type { NavItem } from "@/features/shell/nav-main"
 import { useAuth } from "@/lib/auth-context"
+import { usePublicSettings } from "@/lib/public-settings"
 
-type Guarded = NavItem & { permission?: [Resource, Action] }
+/** People and access: meaningless in the desktop app, which has one owner. */
+type Guarded = NavItem & { permission?: [Resource, Action]; accounts?: true }
 
 const overview: Guarded[] = [
   {
@@ -35,6 +37,7 @@ const administration: Guarded[] = [
     url: "/admin/administration/users",
     icon: <UsersIcon />,
     permission: ["users", "manage"],
+    accounts: true,
   },
   {
     title: "Announcements",
@@ -47,12 +50,14 @@ const administration: Guarded[] = [
     url: "/admin/administration/roles",
     icon: <ShieldIcon />,
     permission: ["roles", "manage"],
+    accounts: true,
   },
   {
     title: "Permissions",
     url: "/admin/administration/permissions",
     icon: <KeyRoundIcon />,
     permission: ["permissions", "view"],
+    accounts: true,
   },
   {
     title: "Audit log",
@@ -107,8 +112,11 @@ const administration: Guarded[] = [
 /** Menu groups the current user may open; shared by the sidebar and search. */
 export function useNavGroups() {
   const { can } = useAuth()
+  const desktop = usePublicSettings().data?.desktop
   const visible = (items: Guarded[]) =>
-    items.filter((i) => !i.permission || can(...i.permission))
+    items.filter(
+      (i) => (!i.permission || can(...i.permission)) && !(desktop && i.accounts)
+    )
   return [
     { label: "Overview", items: visible(overview) },
     { label: "Administration", items: visible(administration) },

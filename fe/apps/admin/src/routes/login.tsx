@@ -6,6 +6,7 @@ import { Button } from "@app/ui/components/button"
 import { AuthLayout } from "@/features/auth/components/auth-layout"
 import { LoginForm } from "@/features/auth/components/login-form"
 import { useSetupStatus } from "@/features/setup/api"
+import { usePublicSettings } from "@/lib/public-settings"
 import { settledStatus } from "@/lib/auth-context"
 import { useT } from "@/i18n"
 
@@ -37,6 +38,22 @@ function LoginPage() {
   const t = useT()
   const { redirect: redirectTo, error, challenge } = Route.useSearch()
   const setup = useSetupStatus()
+  const settings = usePublicSettings()
+  if (settings.data?.desktop) {
+    // The desktop app signs in through the launcher's link only (D53).
+    return (
+      <AuthLayout
+        title={t("login.desktop.title")}
+        description={t("login.desktop.description")}
+      >
+        {error === "DESKTOP_LINK_EXPIRED" && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("login.desktop.expired")}
+          </p>
+        )}
+      </AuthLayout>
+    )
+  }
   if (setup.data?.needsAdmin) return <Navigate to="/setup" />
   return (
     <AuthLayout

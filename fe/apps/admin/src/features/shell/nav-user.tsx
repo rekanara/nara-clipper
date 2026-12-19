@@ -13,10 +13,12 @@ import {
   DropdownMenuTrigger,
 } from "@app/ui/components/dropdown-menu"
 import { useAuth } from "@/lib/auth-context"
+import { usePublicSettings } from "@/lib/public-settings"
 
 export function NavUser() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const desktop = usePublicSettings().data?.desktop
   if (!user) return null
   const name = user.fullName ?? user.email
   const initials = name.slice(0, 2).toUpperCase()
@@ -55,23 +57,28 @@ export function NavUser() {
             {identity}
           </div>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/admin/account">
-            <BadgeCheckIcon />
-            Account
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={async () => {
-            await logout()
-            await navigate({ to: "/login" })
-          }}
-        >
-          <LogOutIcon />
-          Log out
-        </DropdownMenuItem>
+        {/* The desktop app has one built-in owner: no account, no sign-out. */}
+        {!desktop && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/admin/account">
+                <BadgeCheckIcon />
+                Account
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={async () => {
+                await logout()
+                await navigate({ to: "/login" })
+              }}
+            >
+              <LogOutIcon />
+              Log out
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

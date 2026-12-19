@@ -33,6 +33,9 @@ type Handler struct {
 	Google GoogleClient
 	// WebURL is where the Google callback sends the browser back to.
 	WebURL string
+	// Desktop is set in APP_MODE=desktop: GET /auth/desktop trades a launcher
+	// token for a session, and cookies drop Secure (plain http on 127.0.0.1).
+	Desktop *application.DesktopTokens
 }
 
 // GoogleClient is the OIDC adapter (infrastructure.Google).
@@ -58,15 +61,15 @@ func (h Handler) Authenticate(c *fiber.Ctx) error {
 // Native apps send `X-Client: mobile`: refresh token travels in the JSON body.
 func isMobile(c *fiber.Ctx) bool { return strings.EqualFold(c.Get("X-Client"), "mobile") }
 
-func setRefreshCookie(c *fiber.Ctx, token string) {
+func (h Handler) setRefreshCookie(c *fiber.Ctx, token string) {
 	c.Cookie(&fiber.Cookie{
-		Name: refreshCookie, Value: token, Path: cookiePath, HTTPOnly: true, Secure: true, SameSite: "Strict",
+		Name: refreshCookie, Value: token, Path: cookiePath, HTTPOnly: true, Secure: h.Desktop == nil, SameSite: "Strict",
 		MaxAge: int(policy.Security.RefreshTokenTTL.Seconds()), Expires: time.Now().Add(policy.Security.RefreshTokenTTL),
 	})
 }
 
-func clearRefreshCookie(c *fiber.Ctx) {
-	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: "", Path: cookiePath, HTTPOnly: true, Secure: true, SameSite: "Strict", MaxAge: -1, Expires: time.Unix(0, 0)})
+func (h Handler) clearRefreshCookie(c *fiber.Ctx) {
+	c.Cookie(&fiber.Cookie{Name: refreshCookie, Value: "", Path: cookiePath, HTTPOnly: true, Secure: h.Desktop == nil, SameSite: "Strict", MaxAge: -1, Expires: time.Unix(0, 0)})
 }
 
 func readRefresh(c *fiber.Ctx) string {
@@ -99,7 +102,7 @@ type sessionUser struct {
 	RoleID string `json:"roleId"`
 }
 
-func deliver(c *fiber.Ctx, sess *domain.Session, ch *domain.Challenge) error {
+func (h Handler) deliver(c *fiber.Ctx, sess *domain.Session, ch *domain.Challenge) error {
 	if ch != nil {
 		return httpx.Created(c, struct {
 			RequiresTwoFactor bool `json:"requiresTwoFactor"`
@@ -114,7 +117,7 @@ func deliver(c *fiber.Ctx, sess *domain.Session, ch *domain.Challenge) error {
 	if isMobile(c) {
 		res.RefreshToken = sess.RefreshToken
 	} else {
-		setRefreshCookie(c, sess.RefreshToken)
+		h.setRefreshCookie(c, sess.RefreshToken)
 	}
 	return httpx.Created(c, res)
 }
@@ -180,13 +183,28 @@ func noContent(c *fiber.Ctx, err error) error {
 func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) {
 	g := r.Group("/auth")
 	h.googleRoutes(g, loginLimit)
+	// Desktop app only: the launcher's one-time link (D53).
+	g.Get("/desktop", loginLimit, func(c *fiber.Ctx) error {
+		if h.Desktop == nil {
+			return fiber.ErrNotFound
+		}
+		if !h.Desktop.Take(c.Query("t")) {
+			return c.Redirect("/login?error=DESKTOP_LINK_EXPIRED", fiber.StatusFound)
+		}
+		sess, err := h.Svc.DesktopSignIn(c.UserContext(), client(c))
+		if err != nil {
+			return err
+		}
+		h.setRefreshCookie(c, sess.RefreshToken)
+		return c.Redirect("/app/new", fiber.StatusFound)
+	})
 
 	g.Post("/login", loginLimit, body(func(c *fiber.Ctx, b loginReq) error {
 		sess, ch, err := h.Svc.Login(c.UserContext(), b.Email, b.Password, client(c))
 		if err != nil {
 			return err
 		}
-		return deliver(c, sess, ch)
+		return h.deliver(c, sess, ch)
 	}))
 
 	g.Post("/2fa/verify", loginLimit, body(func(c *fiber.Ctx, b verifyReq) error {
@@ -194,7 +212,7 @@ func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) 
 		if err != nil {
 			return err
 		}
-		return deliver(c, sess, nil)
+		return h.deliver(c, sess, nil)
 	}))
 
 	g.Post("/2fa/verify-backup", loginLimit, body(func(c *fiber.Ctx, b backupReq) error {
@@ -202,19 +220,19 @@ func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) 
 		if err != nil {
 			return err
 		}
-		return deliver(c, sess, nil)
+		return h.deliver(c, sess, nil)
 	}))
 
 	g.Post("/refresh", refreshLimit, func(c *fiber.Ctx) error {
 		tok := readRefresh(c)
 		if tok == "" {
-			clearRefreshCookie(c)
+			h.clearRefreshCookie(c)
 			return domain.ErrMissingRefresh
 		}
 		sess, err := h.Svc.Refresh(c.UserContext(), tok)
 		if err != nil {
 			if err == domain.ErrInvalidRefresh || err == domain.ErrReuseDetected {
-				clearRefreshCookie(c)
+				h.clearRefreshCookie(c)
 			}
 			return err
 		}
@@ -222,7 +240,7 @@ func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) 
 		if isMobile(c) {
 			res["refreshToken"] = sess.RefreshToken
 		} else {
-			setRefreshCookie(c, sess.RefreshToken)
+			h.setRefreshCookie(c, sess.RefreshToken)
 		}
 		return httpx.OK(c, res)
 	})
@@ -233,7 +251,7 @@ func (h Handler) Routes(r fiber.Router, loginLimit, refreshLimit fiber.Handler) 
 				return err
 			}
 		}
-		clearRefreshCookie(c)
+		h.clearRefreshCookie(c)
 		return httpx.NoContent(c)
 	})
 

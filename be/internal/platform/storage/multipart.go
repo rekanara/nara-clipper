@@ -23,6 +23,9 @@ func (s *Store) core() minio.Core { return minio.Core{Client: s.client} }
 
 // StartMultipart opens a multipart upload with SHA-256 part checksums.
 func (s *Store) StartMultipart(ctx context.Context, key string) (string, error) {
+	if s.Local() {
+		return s.lStartMultipart(key)
+	}
 	return s.core().NewMultipartUpload(ctx, s.bucket, key, minio.PutObjectOptions{
 		UserMetadata: map[string]string{"X-Amz-Checksum-Algorithm": "SHA256"},
 	})
@@ -34,6 +37,10 @@ func (s *Store) PartURL(ctx context.Context, key, uploadID string, n int, sha256
 	sum, err := hex.DecodeString(sha256Hex)
 	if err != nil || len(sum) != 32 {
 		return "", nil, errors.New("storage: bad sha256")
+	}
+	if s.Local() {
+		u, err := s.signedURL(http.MethodPut, key, url.Values{"upload": {uploadID}, "part": {strconv.Itoa(n)}, "sha": {sha256Hex}}, ttl)
+		return u, http.Header{}, err
 	}
 	h := http.Header{}
 	h.Set("X-Amz-Checksum-Sha256", base64.StdEncoding.EncodeToString(sum))
@@ -55,6 +62,9 @@ type Part struct {
 
 // Parts lists what storage already holds, so a client can resume.
 func (s *Store) Parts(ctx context.Context, key, uploadID string) ([]Part, error) {
+	if s.Local() {
+		return s.lParts(key, uploadID)
+	}
 	var out []Part
 	marker := 0
 	for {
@@ -74,6 +84,9 @@ func (s *Store) Parts(ctx context.Context, key, uploadID string) ([]Part, error)
 
 // CompleteMultipart assembles exactly these parts (as listed) into the object.
 func (s *Store) CompleteMultipart(ctx context.Context, key, uploadID string, parts []Part) error {
+	if s.Local() {
+		return s.lCompleteMultipart(key, uploadID, parts)
+	}
 	cp := make([]minio.CompletePart, len(parts))
 	for i, p := range parts {
 		cp[i] = minio.CompletePart{PartNumber: p.Number, ETag: p.ETag, ChecksumSHA256: p.SHA256}
@@ -84,6 +97,9 @@ func (s *Store) CompleteMultipart(ctx context.Context, key, uploadID string, par
 
 // AbortMultipart drops an upload and its parts; a missing upload is fine.
 func (s *Store) AbortMultipart(ctx context.Context, key, uploadID string) error {
+	if s.Local() {
+		return s.lAbortMultipart(uploadID)
+	}
 	err := s.core().AbortMultipartUpload(ctx, s.bucket, key, uploadID)
 	if minio.ToErrorResponse(err).Code == "NoSuchUpload" {
 		return nil
@@ -100,6 +116,9 @@ type Pending struct {
 // match by prefix; MinIO only by exact key (its own stale_uploads_expiry,
 // default 24 h, drops uploads nobody tracks).
 func (s *Store) PendingMultiparts(ctx context.Context, prefix string) ([]Pending, error) {
+	if s.Local() {
+		return s.lPendingMultiparts(prefix)
+	}
 	var out []Pending
 	keyMarker, idMarker := "", ""
 	for {
@@ -125,6 +144,9 @@ type Object struct {
 
 // Objects lists stored objects under prefix.
 func (s *Store) Objects(ctx context.Context, prefix string) ([]Object, error) {
+	if s.Local() {
+		return s.lObjects(prefix)
+	}
 	var out []Object
 	for o := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true}) {
 		if o.Err != nil {
@@ -137,6 +159,9 @@ func (s *Store) Objects(ctx context.Context, prefix string) ([]Object, error) {
 
 // PutURL is a presigned single PUT: how a worker uploads one output file.
 func (s *Store) PutURL(ctx context.Context, key string, ttl time.Duration) (string, error) {
+	if s.Local() {
+		return s.signedURL(http.MethodPut, key, url.Values{}, ttl)
+	}
 	u, err := s.signer.PresignedPutObject(ctx, s.bucket, key, ttl)
 	if err != nil {
 		return "", err
@@ -146,6 +171,9 @@ func (s *Store) PutURL(ctx context.Context, key string, ttl time.Duration) (stri
 
 // Stat returns the stored size of key.
 func (s *Store) Stat(ctx context.Context, key string) (int64, error) {
+	if s.Local() {
+		return s.lStat(key)
+	}
 	info, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
 	return info.Size, err
 }

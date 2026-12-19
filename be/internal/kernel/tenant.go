@@ -21,3 +21,7 @@ func TenantFrom(ctx context.Context) string {
 	id, _ := ctx.Value(tenantKey{}).(string)
 	return id
 }
+
+// DesktopOwnerEmail is the account the desktop app signs everyone in as
+// (D53): `api seed` creates it in APP_MODE=desktop, with a password nobody knows.
+const DesktopOwnerEmail = "owner@desktop.local"

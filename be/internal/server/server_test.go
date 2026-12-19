@@ -15,11 +15,13 @@ import (
 	"io"
 	"maps"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 
+	authapp "github.com/rekanara/nara-clipper/be/internal/auth/application"
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/config"
 	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
@@ -51,6 +54,7 @@ type env struct {
 	bg   server.Background
 	app  *pgxpool.Pool // nara_app, as the server runs (RLS applies)
 	cfg  config.Config
+	desk *authapp.DesktopTokens // APP_MODE=desktop only
 }
 
 const testEncryptionKeys = "t1:dGVzdC10ZXN0LXRlc3QtdGVzdC10ZXN0LXRlc3QtMzI="
@@ -89,17 +93,51 @@ func setup(t *testing.T) *env {
 	}
 	push := &fcm.Memory{}
 	d := server.Deps{Cfg: cfg, Pool: app, Mail: m, Push: push}
-	if endpoint := os.Getenv("TEST_MINIO_ENDPOINT"); endpoint != "" {
-		d.Files, err = storage.New(storage.Config{Endpoint: endpoint, AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test", PublicEndpoint: "http://" + endpoint})
-		if err != nil {
-			t.Fatal(err)
-		}
+	if d.Files = testStore(t); d.Files != nil {
 		if err := d.Files.EnsureBucket(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if cfg.Desktop {
+		d.Desktop = authapp.NewDesktopTokens()
+	}
 	f, bg := server.New(d)
-	return &env{t, f, store.New(pool), pool, m, push, bg, app, cfg}
+	return &env{t, f, store.New(pool), pool, m, push, bg, app, cfg, d.Desktop}
+}
+
+var local struct {
+	once  sync.Once
+	store *storage.Store
+}
+
+// testStore is the storage e2e tests use: MinIO when TEST_MINIO_ENDPOINT is
+// set, else the local folder backend when TEST_STORAGE_DIR is (with its file
+// server on a free port), else nil and storage tests skip.
+func testStore(t testing.TB) *storage.Store {
+	t.Helper()
+	if endpoint := os.Getenv("TEST_MINIO_ENDPOINT"); endpoint != "" {
+		st, err := storage.New(storage.Config{Endpoint: endpoint, AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test", PublicEndpoint: "http://" + endpoint})
+		must(t, err)
+		return st
+	}
+	dir := os.Getenv("TEST_STORAGE_DIR")
+	if dir == "" {
+		return nil
+	}
+	local.once.Do(func() {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		must(t, err)
+		local.store, err = storage.New(storage.Config{Dir: dir, PublicURL: "http://" + ln.Addr().String(), SignKey: bytes.Repeat([]byte("k"), 32)})
+		must(t, err)
+		go func() { _ = http.Serve(ln, local.store.Handler()) }()
+	})
+	return local.store
+}
+
+func needStorage(t *testing.T) {
+	if os.Getenv("TEST_MINIO_ENDPOINT") == "" && os.Getenv("TEST_STORAGE_DIR") == "" {
+		t.Skip("neither TEST_MINIO_ENDPOINT nor TEST_STORAGE_DIR is set")
+	}
 }
 
 // testCfg, when set by a test before setup, adjusts the server config.
@@ -203,7 +241,7 @@ func (e *env) login(email string) (token string, refresh *http.Cookie) {
 	return r.data()["accessToken"].(string), refresh
 }
 
-func must(t *testing.T, err error) {
+func must(t testing.TB, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
@@ -589,9 +627,7 @@ func TestMidtransWebhook(t *testing.T) {
 
 func TestStorageAvatarAttachmentsAndBranding(t *testing.T) {
 	e := setup(t)
-	if e.f == nil || os.Getenv("TEST_MINIO_ENDPOINT") == "" {
-		t.Skip("TEST_MINIO_ENDPOINT not set")
-	}
+	needStorage(t)
 	e.seedUser("admin@test.local", all...)
 	admin, _ := e.login("admin@test.local")
 	png := []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0}
@@ -606,7 +642,7 @@ func TestStorageAvatarAttachmentsAndBranding(t *testing.T) {
 	r = e.upload("/attachments", "file", "note.txt", []byte("private"), admin)
 	expect(t, r, 201)
 	attID := r.data()["id"].(string)
-	if !strings.Contains(r.data()["url"].(string), "X-Amz-Signature") {
+	if u := r.data()["url"].(string); !strings.Contains(u, "X-Amz-Signature") && !strings.Contains(u, "sig=") {
 		t.Fatalf("attachment URL is not signed: %s", r.Raw)
 	}
 	expect(t, e.do("DELETE", "/attachments/"+attID, nil, bearer(admin)), 204)

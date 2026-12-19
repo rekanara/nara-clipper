@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +28,6 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 	"github.com/rekanara/nara-clipper/be/internal/platform/config"
 	"github.com/rekanara/nara-clipper/be/internal/platform/crypto"
-	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 	"github.com/rekanara/nara-clipper/be/internal/policy"
 	setupinfra "github.com/rekanara/nara-clipper/be/internal/setup/infrastructure"
 	"github.com/rekanara/nara-clipper/be/internal/source/domain"
@@ -118,12 +116,6 @@ func newFile(size int) file {
 
 func hexSum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
 
-func needMinio(t *testing.T) {
-	if os.Getenv("TEST_MINIO_ENDPOINT") == "" {
-		t.Skip("TEST_MINIO_ENDPOINT not set")
-	}
-}
-
 // putPart asks the API for a signed URL bound to declared, then PUTs body
 // straight to storage (as the browser does). Returns storage's status.
 func (e *env) putPart(tok, uploadID string, n int, declared string, body []byte) int {
@@ -148,7 +140,7 @@ func (e *env) startUpload(tok string, f file) string {
 }
 
 func TestUploadResumeDedupAndSource(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	e.seedUser("up@x.io", sourcesView, sourcesCreate)
 	tok, _ := e.login("up@x.io")
@@ -280,13 +272,12 @@ func TestSourceFromURL(t *testing.T) {
 }
 
 func TestSweeper(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	ctx := context.Background()
 	e.seedUser("sw@x.io", sourcesView, sourcesCreate)
 	tok, _ := e.login("sw@x.io")
-	store, err := storage.New(storage.Config{Endpoint: os.Getenv("TEST_MINIO_ENDPOINT"), AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test"})
-	must(t, err)
+	store := testStore(t)
 
 	// An upload left half-way, past its 24 h.
 	f := newFile(1000)
@@ -294,7 +285,7 @@ func TestSweeper(t *testing.T) {
 	if got := e.putPart(tok, stale, 1, hexSum(f.parts[0]), f.parts[0]); got != 200 {
 		t.Fatal(got)
 	}
-	_, err = e.pool.Exec(ctx, `UPDATE upload_session SET expires_at = now() - interval '1 minute' WHERE id = $1`, stale)
+	_, err := e.pool.Exec(ctx, `UPDATE upload_session SET expires_at = now() - interval '1 minute' WHERE id = $1`, stale)
 	must(t, err)
 	var staleKey string
 	must(t, e.pool.QueryRow(ctx, `SELECT storage_key FROM upload_session WHERE id = $1`, stale).Scan(&staleKey))

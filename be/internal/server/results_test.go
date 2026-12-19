@@ -13,13 +13,11 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	jobsinfra "github.com/rekanara/nara-clipper/be/internal/jobs/infrastructure"
-	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 )
 
 // drive works every queued job until the queue is empty.
@@ -94,7 +92,7 @@ func waitStatus(t *testing.T, ch <-chan map[string]any, status string) map[strin
 }
 
 func TestRunResults(t *testing.T) {
-	needMinio(t)
+	needStorage(t)
 	e := setup(t)
 	ctx := context.Background()
 	base := e.serve()
@@ -247,8 +245,7 @@ func TestRunResults(t *testing.T) {
 	must(t, e.pool.QueryRow(ctx, `SELECT c.video_key, r.bundle_key FROM run_clip c JOIN clip_run r ON r.id = c.run_id WHERE r.id = $1 AND c.status = 'READY'`, id).Scan(&video, &zip))
 	expect(t, e.do("DELETE", "/runs/"+id, nil, bearer(tok)), 204)
 	expect(t, e.do("GET", "/runs/"+id, nil, bearer(tok)), 404, "RUN_NOT_FOUND")
-	st, err := storage.New(storage.Config{Endpoint: os.Getenv("TEST_MINIO_ENDPOINT"), AccessKey: "minio", SecretKey: "minio12345", Bucket: "app-test"})
-	must(t, err)
+	st := testStore(e.t)
 	for _, k := range []string{video, zip} {
 		if _, err := st.Stat(ctx, k); err == nil {
 			t.Fatalf("%s still stored", k)

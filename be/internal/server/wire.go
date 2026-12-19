@@ -84,6 +84,8 @@ type Deps struct {
 	Mail  mail.Sender
 	Files *storage.Store // nil when object storage is not configured
 	Push  fcm.Pusher     // nil when Firebase is not configured
+	// Desktop mints launcher sign-in links; set only in APP_MODE=desktop.
+	Desktop *authapp.DesktopTokens
 }
 
 // Settings reads the app settings without a full server, e.g. for the mail brand.
@@ -241,7 +243,7 @@ func wire(d Deps) (handlers, Background) {
 
 	storageCheck := func(ctx context.Context) error {
 		if d.Files == nil {
-			return errors.New("object storage is not configured: set MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY")
+			return errors.New("object storage is not configured: set MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY (or STORAGE_DIR for a local folder)")
 		}
 		return d.Files.Probe(ctx)
 	}
@@ -277,6 +279,7 @@ func wire(d Deps) (handlers, Background) {
 			AvatarURL: d.Files.URL,
 			Google:    google,
 			WebURL:    d.Cfg.WebURL,
+			Desktop:   d.Desktop,
 		},
 		account: accounthttp.Handler{Svc: &accountapp.Service{Repo: accountinfra.Repository{DB: db}, Audit: auditor}},
 		files:   fileshttp.Handler{Svc: &filesapp.Service{Repo: filesinfra.Repository{DB: db}, Store: files, Audit: auditor}},
@@ -287,7 +290,7 @@ func wire(d Deps) (handlers, Background) {
 		},
 		roles:    roleshttp.Handler{Svc: &rolesapp.Service{Repo: rolesinfra.Repository{DB: db}, Cache: rb, Tx: db, Audit: auditor}},
 		audit:    audithttp.Handler{Svc: auditor},
-		settings: settingshttp.Handler{Svc: settings},
+		settings: settingshttp.Handler{Svc: settings, Desktop: d.Cfg.Desktop},
 		announcements: annhttp.Handler{Svc: &annapp.Service{
 			Repo: anninfra.Repository{DB: db}, Images: d.Files, Push: anninfra.Broadcaster{Notify: notify}, Audit: auditor,
 		}},
