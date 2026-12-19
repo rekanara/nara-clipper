@@ -10,3 +10,7 @@ __pycache__/
 
 # Internal spec, plans and decisions: local only
 /docs/
+
+# Desktop app builds (desktop/build.py)
+/dist/
+/desktop/.cache/

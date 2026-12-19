@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -59,7 +60,8 @@ func run() error {
 		return healthcheck()
 	}
 	// The desktop launcher makes its own config (database, secrets, ports).
-	if len(os.Args) > 1 && os.Args[1] == "desktop" {
+	// The installed app runs the binary with no arguments (NaraClipper.exe, the .app).
+	if len(os.Args) > 1 && os.Args[1] == "desktop" || strings.HasPrefix(strings.ToLower(filepath.Base(os.Args[0])), "naraclipper") {
 		return desktopCmd()
 	}
 	cfg, err := config.Load()

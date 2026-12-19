@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -31,11 +32,21 @@ import (
 // desktopCmd is `api desktop`, what the installed app runs (M9b, D53): it
 // starts Postgres, migrates, starts the API and a worker, shows the tray icon
 // and opens the dashboard. Quitting from the menu stops all of it.
+//
+//	--quit      stop a running app and wait for it (the uninstaller)
+//	--headless  no tray, no browser: print the sign-in link (the smoke test)
 func desktopCmd() error {
 	l, err := desktop.Open()
 	if err != nil {
 		return err
 	}
+	if slices.Contains(os.Args, "--quit") {
+		if !l.Quit() {
+			return errors.New("the app did not stop")
+		}
+		return nil
+	}
+	headless := slices.Contains(os.Args, "--headless")
 	if l.Forward() {
 		return nil // already running: that launcher opened the dashboard
 	}
@@ -63,6 +74,15 @@ func desktopCmd() error {
 			(*fn)()
 		}
 	}
+	if headless {
+		show := func(url string) { fmt.Println("open:", url) }
+		err := launch(ctx, l, nil, &open, show, quit)
+		l.Done()
+		if err != nil {
+			slog.Error("desktop app failed", "err", err)
+		}
+		return err
+	}
 	desktop.RunTray(desktop.TrayActions{
 		Open:     openDashboard,
 		OpenData: func() { _ = desktop.OpenURL(l.Data) },
@@ -71,7 +91,13 @@ func desktopCmd() error {
 		Quit:     quit,
 	}, func(t *desktop.Tray) {
 		defer desktop.QuitTray()
-		if err := launch(ctx, l, t, &open); err != nil && ctx.Err() == nil {
+		defer l.Done()
+		show := func(url string) {
+			if err := desktop.OpenURL(url); err != nil {
+				slog.Error("open browser", "err", err)
+			}
+		}
+		if err := launch(ctx, l, t, &open, show, quit); err != nil && ctx.Err() == nil {
 			slog.Error("desktop app failed", "err", err)
 			t.Status("Could not start. Open the logs folder for details.")
 			<-ctx.Done() // keep the menu up so the logs can be opened
@@ -82,7 +108,7 @@ func desktopCmd() error {
 
 // launch runs everything until ctx ends, then stops it in reverse order:
 // worker, API, database.
-func launch(ctx context.Context, l *desktop.Launcher, t *desktop.Tray, open *atomic.Pointer[func()]) error {
+func launch(ctx context.Context, l *desktop.Launcher, t *desktop.Tray, open *atomic.Pointer[func()], show func(string), quit func()) error {
 	var ports [3]int
 	for i := range ports {
 		p, err := desktop.FreePort()
@@ -161,18 +187,14 @@ func launch(ctx context.Context, l *desktop.Launcher, t *desktop.Tray, open *ato
 	var wg sync.WaitGroup
 	defer wg.Wait() // the worker is gone before the database stops
 	return serve(ctx, cfg, pool, func(mint func() string) {
-		fn := func() {
-			if err := desktop.OpenURL(cfg.WebURL + "/api/v1/auth/desktop?t=" + mint()); err != nil {
-				slog.Error("open browser", "err", err)
-			}
-		}
+		fn := func() { show(cfg.WebURL + "/api/v1/auth/desktop?t=" + mint()) }
 		open.Store(&fn)
 		t.Ready()
 		wg.Add(2)
 		go func() { defer wg.Done(); l.RunWorker(ctx, cfg.WebURL, t.Status) }()
 		go func() {
 			defer wg.Done()
-			if err := l.Listen(ctx, fn); err != nil {
+			if err := l.Listen(ctx, fn, quit); err != nil {
 				slog.Error("launcher control port", "err", err)
 			}
 		}()

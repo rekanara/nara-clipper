@@ -59,6 +59,10 @@ Admin (from the boilerplate, plus the worker queue):
 - Optional MinIO/S3-compatible storage: avatars, branding, announcement images, private signed attachments.
 - Verified, idempotent Midtrans webhooks; API key management; daily cleanup with a Postgres advisory lock; optional Sentry.
 
+## Desktop app (beta)
+
+For one person on one computer: download the installer for macOS (Apple Silicon) or Windows (x64) from [Releases](https://github.com/rekanara/nara-clipper/releases/latest), open it, and the dashboard opens in your browser. No Docker, no terminal, no sign-in; everything (database, videos, clips) stays in your user folder. The installers are not signed yet, so macOS asks you to allow it once in **System Settings → Privacy & Security → Open Anyway**, and Windows SmartScreen needs **More info → Run anyway**. Check the SHA-256 in the release notes first.
+
 ## Setup
 
 ```bash

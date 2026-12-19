@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Rekanara Digital Labs
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -291,3 +292,26 @@ def test_sigterm_releases_job_after_grace(slow_stage: None) -> None:
     assert path == "/jobs/j3/fail" and body["released"] is True
     w.run()  # stopping: returns at once without claiming
     assert not any(p == "/claim" for p, _ in srv.calls)
+
+
+def test_lifeline_stdin_registers_and_stops(tmp_path: Path) -> None:
+    """Desktop mode: the worker registers while its stdin lifeline is open (on
+    Windows a pipe read by another thread used to hang every child start) and
+    stops once the launcher closes it."""
+    srv = FakeServer([], {})
+    env = {**os.environ, "NARACLIPPER_LIFELINE": "stdin", "NARACLIPPER_WORKER_TOKEN": "ncw_test",
+           "NARACLIPPER_SERVER": srv.url, "NARACLIPPER_CACHE": str(tmp_path)}  # fmt: skip
+    cmd = [sys.executable, "-m", "naraclipper", "worker", "--grace", "1"]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, env=env)
+    try:
+        deadline = time.monotonic() + 30
+        while not any(path == "/register" for path, _ in srv.calls) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert any(path == "/register" for path, _ in srv.calls)
+        assert p.poll() is None
+        assert p.stdin
+        p.stdin.close()
+        assert p.wait(20) == 0
+    finally:
+        if p.poll() is None:
+            p.kill()

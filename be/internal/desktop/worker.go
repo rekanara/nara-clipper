@@ -14,16 +14,18 @@ import (
 	"time"
 )
 
-// workerCmd is the shipped engine (Resources/engine), or NARA_WORKER_CMD
-// split on spaces in development, e.g. "uv run --project ../engine naraclipper".
+// workerCmd is the shipped Python running the engine (Resources/engine, a
+// relocatable python-build-standalone), or NARA_WORKER_CMD split on spaces in
+// development, e.g. "uv run --project ../engine naraclipper".
 func (l *Launcher) workerCmd() []string {
 	if c := strings.Fields(os.Getenv("NARA_WORKER_CMD")); len(c) > 0 {
 		return c
 	}
+	py := filepath.Join(l.Resources, "engine", "bin", "python3")
 	if runtime.GOOS == "windows" {
-		return []string{filepath.Join(l.Resources, "engine", "Scripts", "naraclipper.exe")}
+		py = filepath.Join(l.Resources, "engine", "python.exe")
 	}
-	return []string{filepath.Join(l.Resources, "engine", "bin", "naraclipper")}
+	return []string{py, "-m", "naraclipper"}
 }
 
 // RunWorker keeps one worker running against server until ctx ends, and

@@ -5,6 +5,7 @@ package desktop
 
 import (
 	_ "embed"
+	"log/slog"
 	"runtime"
 
 	"fyne.io/systray"
@@ -69,16 +70,30 @@ func RunTray(a TrayActions, ready func(*Tray)) {
 	}, nil)
 }
 
+// A nil *Tray (headless) logs instead.
+
 // Status shows one line of state at the top of the menu.
-func (t *Tray) Status(s string) { t.status.SetTitle(s) }
+func (t *Tray) Status(s string) {
+	if t == nil {
+		slog.Info("desktop status", "status", s)
+		return
+	}
+	t.status.SetTitle(s)
+}
 
 // Ready enables Open once the dashboard answers.
-func (t *Tray) Ready() { t.open.Enable() }
+func (t *Tray) Ready() {
+	if t != nil {
+		t.open.Enable()
+	}
+}
 
 // Offer shows the update notice.
 func (t *Tray) Offer(version string) {
-	t.update.SetTitle("Version " + version + " is available")
-	t.update.Show()
+	if t != nil {
+		t.update.SetTitle("Version " + version + " is available")
+		t.update.Show()
+	}
 }
 
 // QuitTray ends RunTray.
