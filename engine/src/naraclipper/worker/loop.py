@@ -241,11 +241,15 @@ class Worker:
 
 
 def _spawn(cmd: list[str]) -> "subprocess.Popen[bytes]":
-    """Start a stage in its own process group, so it and its FFmpeg can be killed together."""
+    """Start a stage in its own process group, so it and its FFmpeg can be killed together.
+
+    Its stdin is empty, never ours: ours may be the desktop lifeline pipe, and on
+    Windows starting a process that inherits a pipe another thread is reading hangs.
+    """
     if sys.platform == "win32":
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
-        return subprocess.Popen(cmd, creationflags=flags)
-    return subprocess.Popen(cmd, start_new_session=True)
+        return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, creationflags=flags)
+    return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def _kill_tree(p: "subprocess.Popen[bytes]") -> None:

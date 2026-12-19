@@ -113,7 +113,8 @@ def main() -> None:
             sys.exit("clip is not 1080x1920")
     except BaseException:
         for log in sorted((folder / "logs").glob("*.log")):
-            print(f"--- {log.name}\n" + "\n".join(log.read_text(errors="replace").splitlines()[-60:]), flush=True)
+            lines = [x for x in log.read_text(errors="replace").splitlines() if '"GET","path":"/api/v1/runs/' not in x]
+            print(f"--- {log.name}\n" + "\n".join(lines[-80:]), flush=True)
         raise
     finally:
         q = subprocess.run([app, "--quit"], env=env)  # what the uninstaller runs
