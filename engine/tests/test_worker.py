@@ -17,7 +17,7 @@ from test_transcribe import FakeAdapter
 from naraclipper.core import analyze
 from naraclipper.core.errors import Code, EngineError
 from naraclipper.core.sources import YtDlp
-from naraclipper.worker import stage
+from naraclipper.worker import loop, stage
 from naraclipper.worker.client import Client
 from naraclipper.worker.loop import Worker
 
@@ -265,12 +265,10 @@ def test_happy_path_uploads_and_completes(tmp_path: Path) -> None:
 
 
 @pytest.fixture
-def slow_stage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def slow_stage(monkeypatch: pytest.MonkeyPatch) -> None:
     """The stage process sleeps instead of working, so only a kill ends it early."""
-    script = tmp_path / "python"
-    script.write_text("#!/bin/sh\nsleep 30\n")
-    script.chmod(0o755)
-    monkeypatch.setattr(sys, "executable", str(script))
+    spawn = loop._spawn
+    monkeypatch.setattr(loop, "_spawn", lambda cmd: spawn([sys.executable, "-c", "import time; time.sleep(30)"]))
 
 
 def test_cancel_via_heartbeat_kills_stage(slow_stage: None) -> None:

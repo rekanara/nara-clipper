@@ -58,7 +58,7 @@ jobs:
     # pass on Windows and macOS, and so do the engine tests.
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, macos-14] }
+      matrix: { os: [windows-latest, macos-15] }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
