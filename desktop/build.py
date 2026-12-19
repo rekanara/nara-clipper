@@ -45,7 +45,10 @@ def fetch(name: str) -> Path:
         dest.parent.mkdir(exist_ok=True)
         print(f"download {dep['url']}", flush=True)
         tmp = dest.with_suffix(".part")
-        urllib.request.urlretrieve(dep["url"], tmp)  # pinned https URL, checked below
+        # Some mirrors refuse urllib's default User-Agent.
+        req = urllib.request.Request(dep["url"], headers={"User-Agent": "nara-clipper-build"})
+        with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)  # pinned https URL, checked below
         tmp.rename(dest)
     digest = hashlib.sha256(dest.read_bytes()).hexdigest()
     if digest != dep["sha256"]:
