@@ -296,9 +296,17 @@ def main(server: str, token: str, kinds: list[str] | None, health_addr: str | No
     if os.environ.get("NARACLIPPER_LIFELINE") == "stdin":
         # The desktop launcher holds our stdin open; EOF means it quit or died,
         # so stop too instead of polling a server that is gone. Works on Windows,
-        # where a windowless process gets no SIGTERM.
+        # where a windowless process gets no SIGTERM. The pipe moves to a private
+        # (non-inheritable) fd and stdin becomes empty: on Windows, starting any
+        # child that inherits a pipe another thread is reading hangs.
+        lifeline = os.dup(0)
+        null = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(null, 0)
+        os.close(null)
+
         def watch() -> None:
-            sys.stdin.buffer.read()
+            while os.read(lifeline, 4096):
+                pass
             w.shutdown()
 
         threading.Thread(target=watch, daemon=True).start()
