@@ -9,6 +9,7 @@
 //	api backup --out F  pg_dump the database (custom format)
 //	api restore --in F --confirm   replace the database with a backup
 //	api healthcheck     exit 0 when the local server answers /health/live
+//	api desktop         the desktop app: Postgres + API + worker + tray (desktop.go)
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -55,6 +57,10 @@ func run() error {
 	// not need DATABASE_URL or secrets.
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		return healthcheck()
+	}
+	// The desktop launcher makes its own config (database, secrets, ports).
+	if len(os.Args) > 1 && os.Args[1] == "desktop" {
+		return desktopCmd()
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -99,7 +105,7 @@ func run() error {
 	case "seed":
 		return seed(ctx, cfg, store.New(pool))
 	case "serve":
-		return serve(ctx, cfg, pool)
+		return serve(ctx, cfg, pool, nil)
 	default:
 		return fmt.Errorf("unknown command %q (serve|migrate|seed|backup|restore)", cmd)
 	}
@@ -123,7 +129,9 @@ func newPool(ctx context.Context, url string, appRole bool) (*pgxpool.Pool, erro
 	return pgxpool.NewWithConfig(ctx, pc)
 }
 
-func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
+// serve runs the API until ctx ends. In desktop mode, ready (when set) gets
+// the link minter once the API answers; without it the link is printed.
+func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, ready func(mint func() string)) error {
 	d := server.Deps{Cfg: cfg, Pool: pool}
 	if cfg.RedisURL != "" {
 		opt, err := redis.ParseURL(cfg.RedisURL)
@@ -171,8 +179,15 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) error {
 	go func() { errc <- f.Listen(fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)) }()
 	slog.Info("api listening", "host", cfg.Host, "port", cfg.Port, "env", cfg.Env)
 	if d.Desktop != nil {
-		// ponytail: printed until the M9b launcher opens the browser itself.
-		fmt.Printf("Open Nara Clipper: %s/api/v1/auth/desktop?t=%s\n", cfg.WebURL, d.Desktop.Mint())
+		if ready == nil {
+			fmt.Printf("Open Nara Clipper: %s/api/v1/auth/desktop?t=%s\n", cfg.WebURL, d.Desktop.Mint())
+		} else {
+			go func() {
+				if waitLive(ctx, cfg.Port) {
+					ready(d.Desktop.Mint)
+				}
+			}()
+		}
 	}
 	select {
 	case err := <-errc:
@@ -200,6 +215,11 @@ func seed(ctx context.Context, cfg config.Config, q *store.Queries) error {
 	if cfg.Desktop && cfg.SuperAdminEmail == "" {
 		// The desktop owner signs in through the launcher only (D53).
 		cfg.SuperAdminEmail, cfg.SuperAdminPassword = kernel.DesktopOwnerEmail, crypto.RandomToken(32)
+	}
+	if cfg.Desktop && cfg.DesktopWorkerToken != "" {
+		if err := seedDesktopWorker(ctx, q, cfg.DesktopWorkerToken); err != nil {
+			return err
+		}
 	}
 	if cfg.SuperAdminEmail == "" || cfg.SuperAdminPassword == "" {
 		slog.Info("seed done; no SUPER_ADMIN_* set, create the admin in the setup wizard", "permissions", len(policy.Permissions))
@@ -273,6 +293,28 @@ func healthcheck() error {
 	return nil
 }
 
+// waitLive polls /health/live until the API answers (true) or 30 s pass.
+func waitLive(ctx context.Context, port int) bool {
+	c := http.Client{Timeout: time.Second}
+	for range 60 {
+		if res, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/api/v1/health/live", port)); err == nil {
+			res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				return true
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	return false
+}
+
+// logOut is where the JSON log goes; the desktop app points it at a file.
+var logOut io.Writer = os.Stdout
+
 func setupLogger(level string) {
 	var l slog.Level
 	switch strings.ToLower(level) {
@@ -285,5 +327,5 @@ func setupLogger(level string) {
 	default:
 		l = slog.LevelInfo
 	}
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: l})))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(logOut, &slog.HandlerOptions{Level: l})))
 }

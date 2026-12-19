@@ -53,6 +53,28 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
+  desktop:
+    # The desktop app's systems (M9): launcher and local storage build and
+    # pass on Windows and macOS, and so do the engine tests.
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, macos-15] }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
+      - run: go vet ./cmd/... ./internal/desktop/ && go test ./internal/desktop/ ./internal/platform/storage/
+        working-directory: be
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: choco install ffmpeg -y --no-progress
+        if: runner.os == 'Windows'
+      - run: brew install ffmpeg
+        if: runner.os == 'macOS'
+      - run: uv sync --locked && uv run pytest
+        working-directory: engine
+        shell: bash
+
   repo:
     # Recipe bindings in sync with schema/recipe, SPDX headers, dependency licenses.
     runs-on: ubuntu-latest

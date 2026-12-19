@@ -98,7 +98,8 @@ def test_render_structure_audio_and_cache(tmp_path: Path) -> None:
 
 
 def _ssim_min(a: Path, b: Path, stats: Path) -> float:
-    out = ffmpeg.run(["-i", str(a), "-i", str(b), "-lavfi", f"ssim=stats_file={stats}", "-f", "null", "-"], 120)
+    path = stats.as_posix().replace(":", r"\:")  # a Windows drive colon would end the filter option
+    out = ffmpeg.run(["-i", str(a), "-i", str(b), "-lavfi", f"ssim=stats_file='{path}'", "-f", "null", "-"], 120)
     assert out.returncode == 0, out.stderr
     return min(float(m) for m in re.findall(r"All:([\d.]+)", stats.read_text()))
 
