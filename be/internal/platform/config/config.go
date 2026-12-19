@@ -65,6 +65,8 @@ type Config struct {
 	StorageDir    string // STORAGE_DIR: local folder backend instead of MinIO
 	StorageListen string // STORAGE_LISTEN: address of the local file server
 	WebDir        string // WEB_DIR: serve the built dashboard from here
+	// DesktopWorkerToken: `api seed` registers the app's own worker with it.
+	DesktopWorkerToken string
 }
 
 // GoogleEnabled: "Sign in with Google" is optional (PRD 6.5).
@@ -155,6 +157,7 @@ func Load() (Config, error) {
 	c.StorageDir = str("STORAGE_DIR", "")
 	c.StorageListen = str("STORAGE_LISTEN", "127.0.0.1:3100")
 	c.WebDir = str("WEB_DIR", "")
+	c.DesktopWorkerToken = str("DESKTOP_WORKER_TOKEN", "")
 	if c.StorageDir != "" && c.StoragePublicURL == "" {
 		c.StoragePublicURL = "http://" + c.StorageListen
 	}

@@ -259,11 +259,12 @@ func (s *Store) lCompleteMultipart(key, uploadID string, parts []Part) error {
 		return err
 	}
 	files := make([]*os.File, 0, len(parts))
-	defer func() {
+	closeAll := func() {
 		for _, f := range files {
 			f.Close()
 		}
-	}()
+	}
+	defer closeAll()
 	readers := make([]io.Reader, 0, len(parts))
 	for _, p := range parts {
 		f, err := os.Open(filepath.Join(d, strconv.Itoa(p.Number)+"-"+p.ETag))
@@ -276,6 +277,8 @@ func (s *Store) lCompleteMultipart(key, uploadID string, parts []Part) error {
 	if _, _, err := s.writeAtomic(dst, io.MultiReader(readers...)); err != nil {
 		return err
 	}
+	closeAll() // Windows cannot delete open files
+	files = nil
 	return os.RemoveAll(d)
 }
 

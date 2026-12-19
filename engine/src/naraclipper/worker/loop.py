@@ -220,7 +220,7 @@ class Worker:
             raise Interrupted
 
     def _stage(self, wd: Path, j: _Job) -> dict[str, Any]:
-        p = subprocess.Popen([sys.executable, "-m", "naraclipper.worker.stage", str(wd)], start_new_session=True)
+        p = _spawn([sys.executable, "-m", "naraclipper.worker.stage", str(wd)])
         try:
             while True:
                 try:
@@ -229,7 +229,7 @@ class Worker:
                 except subprocess.TimeoutExpired:
                     self._check(j)
         except Interrupted:
-            os.killpg(p.pid, signal.SIGKILL)
+            _kill_tree(p)
             p.wait()
             raise
         result = wd / "result.json"
@@ -238,6 +238,22 @@ class Worker:
             return {"error": {"code": "INTERNAL", "message": msg, "retryable": True}}
         out: dict[str, Any] = json.loads(result.read_text())
         return out
+
+
+def _spawn(cmd: list[str]) -> "subprocess.Popen[bytes]":
+    """Start a stage in its own process group, so it and its FFmpeg can be killed together."""
+    if sys.platform == "win32":
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+        return subprocess.Popen(cmd, creationflags=flags)
+    return subprocess.Popen(cmd, start_new_session=True)
+
+
+def _kill_tree(p: "subprocess.Popen[bytes]") -> None:
+    if sys.platform == "win32":
+        # No process groups to signal on Windows: taskkill /T walks the tree.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, check=False)
+    else:
+        os.killpg(p.pid, signal.SIGKILL)
 
 
 class _Health(BaseHTTPRequestHandler):
@@ -273,6 +289,15 @@ def main(server: str, token: str, kinds: list[str] | None, health_addr: str | No
     w = Worker(Client(server, token), kinds, grace_s)
     signal.signal(signal.SIGTERM, w.shutdown)
     signal.signal(signal.SIGINT, w.shutdown)
+    if os.environ.get("NARACLIPPER_LIFELINE") == "stdin":
+        # The desktop launcher holds our stdin open; EOF means it quit or died,
+        # so stop too instead of polling a server that is gone. Works on Windows,
+        # where a windowless process gets no SIGTERM.
+        def watch() -> None:
+            sys.stdin.buffer.read()
+            w.shutdown()
+
+        threading.Thread(target=watch, daemon=True).start()
     if health_addr:
         serve_health(w, health_addr)
     try:
