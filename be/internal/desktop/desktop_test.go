@@ -49,7 +49,9 @@ func TestSingleInstance(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	opened := make(chan struct{}, 1)
-	go func() { _ = l.Listen(ctx, func() { opened <- struct{}{} }) }()
+	go func() {
+		_ = l.Listen(ctx, func() { opened <- struct{}{} }, func() { cancel(); time.Sleep(50 * time.Millisecond); l.Done() })
+	}()
 	for i := 0; i < 50 && !fileExists(l.Path("launcher.port")); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -63,10 +65,12 @@ func TestSingleInstance(t *testing.T) {
 	}
 	other := *l
 	other.Secrets = map[string]string{"DESKTOP_LAUNCHER_KEY": "wrong"}
-	if other.Forward() {
+	if other.Forward() || other.call("/quit") {
 		t.Fatal("control port accepted a wrong key")
 	}
-	cancel()
+	if !l.Quit() || ctx.Err() == nil {
+		t.Fatal("quit did not stop the launcher")
+	}
 }
 
 func TestNewer(t *testing.T) {

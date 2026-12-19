@@ -1,0 +1,64 @@
+# Desktop app installers (M9c): build the .dmg (macOS arm64) and the Inno Setup
+# .exe (Windows x64), install each like a user would, and smoke-test it: one
+# upload becomes a 1080x1920 clip, then the app quits and its database stops.
+# Runs on PRs that touch the app, by hand, and from release.yml for a tag.
+name: Desktop
+on:
+  pull_request:
+    paths: ["desktop/**", "be/internal/desktop/**", "be/cmd/api/**", "engine/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: be/go.mod, cache-dependency-path: be/go.sum }
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: fe/package.json }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: fe/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile && pnpm --filter admin build
+        working-directory: fe
+      - uses: actions/cache@v4
+        with: { path: desktop/.cache, key: "desktop-deps-${{ runner.os }}-${{ hashFiles('desktop/deps.json') }}" }
+      - if: runner.os == 'Windows'
+        run: command -v iscc || test -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" || choco install innosetup -y --no-progress
+      - name: Build
+        run: uv run --project engine python desktop/build.py --version "${{ inputs.version }}" --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: |
+            dist/nara-clipper-*.dmg*
+            dist/nara-clipper-*.exe*
+      - name: Install and smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
+          cp -R "$RUNNER_TEMP/dmg/Nara Clipper.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          app="$RUNNER_TEMP/Nara Clipper.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/Resources/engine/bin/python3" desktop/smoke.py "$app/Contents/MacOS/NaraClipper" fixtures/media/scenes.mp4
+      - name: Install, smoke test and uninstall (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          dir="$(cygpath -w "$RUNNER_TEMP")\\Nara Clipper"
+          ./dist/nara-clipper-*-windows-x64.exe //VERYSILENT //SUPPRESSMSGBOXES //CURRENTUSER "//DIR=$dir"
+          "$dir\\engine\\python.exe" desktop/smoke.py "$dir\\NaraClipper.exe" fixtures/media/scenes.mp4
+          "$dir\\unins000.exe" //VERYSILENT //SUPPRESSMSGBOXES
+          for _ in $(seq 30); do test -e "$dir\\NaraClipper.exe" || break; sleep 2; done
+          test ! -e "$dir\\NaraClipper.exe"

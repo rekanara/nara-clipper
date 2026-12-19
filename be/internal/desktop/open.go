@@ -42,7 +42,21 @@ func OpenURL(url string) error {
 const keyHeader = "X-Nara-Launcher-Key"
 
 // Forward asks a running launcher to open the dashboard; false when none answers.
-func (l *Launcher) Forward() bool {
+func (l *Launcher) Forward() bool { return l.call("/open") }
+
+// Quit asks a running launcher to stop and waits (up to a minute) until it
+// has stopped the database too. True when no launcher is left running.
+func (l *Launcher) Quit() bool {
+	if !l.call("/quit") {
+		return !fileExists(l.Path("launcher.port"))
+	}
+	for i := 0; i < 600 && fileExists(l.Path("launcher.port")); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return !fileExists(l.Path("launcher.port"))
+}
+
+func (l *Launcher) call(path string) bool {
 	b, err := os.ReadFile(l.Path("launcher.port"))
 	if err != nil {
 		return false
@@ -51,7 +65,7 @@ func (l *Launcher) Forward() bool {
 	if err != nil {
 		return false
 	}
-	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+strconv.Itoa(port)+"/open", nil)
+	req, _ := http.NewRequest(http.MethodPost, "http://127.0.0.1:"+strconv.Itoa(port)+path, nil)
 	req.Header.Set(keyHeader, l.Secrets["DESKTOP_LAUNCHER_KEY"])
 	res, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
 	if err != nil {
@@ -61,8 +75,9 @@ func (l *Launcher) Forward() bool {
 	return res.StatusCode == http.StatusNoContent
 }
 
-// Listen serves the control port until ctx ends; open runs on each request.
-func (l *Launcher) Listen(ctx context.Context, open func()) error {
+// Listen serves the control port until ctx ends: POST /open runs open,
+// POST /quit runs quit (the smoke test, the uninstaller).
+func (l *Launcher) Listen(ctx context.Context, open, quit func()) error {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err
@@ -74,23 +89,26 @@ func (l *Launcher) Listen(ctx context.Context, open func()) error {
 	}
 	key := []byte(l.Secrets["DESKTOP_LAUNCHER_KEY"])
 	srv := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/open" || subtle.ConstantTimeCompare([]byte(r.Header.Get(keyHeader)), key) != 1 {
+		fn := map[string]func(){"/open": open, "/quit": quit}[r.URL.Path]
+		if r.Method != http.MethodPost || fn == nil || subtle.ConstantTimeCompare([]byte(r.Header.Get(keyHeader)), key) != 1 {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		go open()
+		go fn()
 		w.WriteHeader(http.StatusNoContent)
 	})}
 	go func() {
 		<-ctx.Done()
-		_ = srv.Close()
-		_ = os.Remove(l.Path("launcher.port"))
+		_ = srv.Close() // launcher.port goes when everything has stopped (Done)
 	}()
 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
 }
+
+// Done marks the launcher stopped: Quit is waiting for this.
+func (l *Launcher) Done() { _ = os.Remove(l.Path("launcher.port")) }
 
 // ReleasesURL is where the update notice points.
 const ReleasesURL = "https://github.com/rekanara/nara-clipper/releases/latest"

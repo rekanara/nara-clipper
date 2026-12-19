@@ -1,6 +1,7 @@
 name: Release
 # Tag vX.Y.Z: build server/web/worker (CPU multi-arch, CUDA amd64), scan, SBOM, push to GHCR,
-# sign with cosign (keyless), publish the GitHub Release from CHANGELOG.md.
+# sign with cosign (keyless), build and smoke-test the desktop installers (desktop.yml),
+# publish the GitHub Release from CHANGELOG.md with the installers and their SHA-256.
 # Manual run defaults to a dry run: build + scan + SBOM only, nothing pushed or signed.
 on:
   push: { tags: ["v*.*.*"] }
@@ -96,20 +97,29 @@ jobs:
           cosign sign --yes "$IMAGE"
           cosign attest --yes --type spdxjson --predicate "sbom-${{ matrix.image }}${{ matrix.suffix }}.spdx.json" "$IMAGE"
 
+  desktop:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/desktop.yml
+    with: { version: "${{ github.ref_name }}" }
+
   release:
-    needs: images
+    needs: [images, desktop]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with: { pattern: "sbom-*", merge-multiple: true, path: sbom }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "desktop-*", merge-multiple: true, path: desktop }
       - name: Notes from CHANGELOG.md
         run: |
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '/^## \[/{p = index($0, "## [" v "]") == 1; next} p' CHANGELOG.md > notes.md
           test -s notes.md || { echo "CHANGELOG.md has no section for $v"; exit 1; }
+          { echo; echo "### Desktop app (beta) SHA-256"; echo; echo '```'; cat desktop/*.sha256; echo '```'; } >> notes.md
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           pre=""; case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --title "Nara Clipper $GITHUB_REF_NAME" --notes-file notes.md $pre sbom/*.spdx.json
+          gh release create "$GITHUB_REF_NAME" --title "Nara Clipper $GITHUB_REF_NAME" --notes-file notes.md $pre \
+            sbom/*.spdx.json desktop/nara-clipper-*
