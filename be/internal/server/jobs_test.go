@@ -188,6 +188,11 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 	// A 1.0 worker would ignore layouts and the active speaker (D52).
 	old["engine_version"] = "1.0.3"
 	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
+	// 1.2 kept the worker contract: 1.2 workers and 1.1 workers both register (D54).
+	old["engine_version"] = "1.3.0"
+	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
+	old["engine_version"] = "1.2.0"
+	expect(t, e.wdo("/register", tok, old), 200)
 	expect(t, e.wdo("/register", tok, goodCaps), 200)
 	if d := e.claim(tok); d != nil {
 		t.Fatalf("empty queue: %v", d)

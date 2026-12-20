@@ -9,6 +9,7 @@ package domain
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,10 +17,11 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/kernel"
 )
 
-// EngineLine is the engine version family this server speaks to: a worker
-// must be on the same major.minor. 1.1 added layouts and the active speaker,
-// which a 1.0 worker would silently ignore (D52).
-const EngineLine = "1.1"
+// EngineLines are the engine version families (major.minor) this server
+// accepts. 1.1 added layouts and the active speaker, which a 1.0 worker would
+// silently ignore (D52); 1.2 changed nothing in the worker contract, so 1.1
+// workers keep working with a 1.2 server (D54).
+var EngineLines = []string{"1.1", "1.2"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
@@ -147,7 +149,7 @@ var (
 	ErrClipNotRetryable   = kernel.E(kernel.Conflict, "CLIP_NOT_RETRYABLE", "Only a failed clip with a valid recipe can be retried")
 )
 
-// SupportedEngine accepts any engine on EngineLine (1.1.x).
+// SupportedEngine accepts any engine on EngineLines (1.1.x, 1.2.x).
 func SupportedEngine(v string) bool {
 	parts := strings.SplitN(strings.TrimPrefix(v, "v"), ".", 3)
 	if len(parts) < 2 {
@@ -158,7 +160,7 @@ func SupportedEngine(v string) bool {
 			return false
 		}
 	}
-	return parts[0]+"."+parts[1] == EngineLine
+	return slices.Contains(EngineLines, parts[0]+"."+parts[1])
 }
 
 // Capabilities is what a worker reports at registration (PRD 6.2).
@@ -181,7 +183,7 @@ func (c Capabilities) Check() error {
 		}
 	}
 	if !SupportedEngine(c.EngineVersion) || !ok {
-		return ErrWorkerVersion.WithDetail("minimum engine " + EngineLine + ".0 with recipe schema v1; got engine " + c.EngineVersion)
+		return ErrWorkerVersion.WithDetail("minimum engine " + EngineLines[0] + ".0 with recipe schema v1; got engine " + c.EngineVersion)
 	}
 	return nil
 }

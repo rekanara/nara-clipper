@@ -4,12 +4,23 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
+Nara Clipper as a desktop app (beta) for macOS and Windows: download, open, make clips. No Docker, no terminal, no sign-in.
+
+### Upgrade
+- No action needed for server installs. A 1.2 server accepts both 1.1 and 1.2 workers, since the worker contract did not change, so workers can be upgraded later. Analyses from 1.0 and 1.1 are reused as they are.
+- Desktop app: download the installer for your system from the assets below and check its SHA-256. The app is not notarized or code-signed yet. On macOS, open it once, then go to **System Settings → Privacy & Security → Open Anyway**. On Windows, choose **More info → Run anyway** in SmartScreen. The dashboard opens in your browser, and the app lives in the menu bar (macOS) or the tray (Windows).
+
 ### Added
-- Local folder storage: set `STORAGE_DIR` instead of the `MINIO_*` variables and the API keeps uploads, analyses and clips on disk, with its own signed URLs on `STORAGE_LISTEN` (resumable uploads with part checksums, range requests for playback). For single-machine installs and the coming desktop app.
+- Local folder storage: set `STORAGE_DIR` instead of the `MINIO_*` variables and the API keeps uploads, analyses and clips on disk, with its own signed URLs on `STORAGE_LISTEN` (resumable uploads with part checksums, range requests for playback). For single-machine installs and the desktop app.
 - Desktop app installers (beta): `nara-clipper-<version>-macos-arm64.dmg` (macOS 13+, Apple Silicon, menu bar app) and `nara-clipper-<version>-windows-x64.exe` (Windows 10 22H2 / 11, per-user install without admin rights). Each bundles PostgreSQL 17, Python 3.12 with the engine, FFmpeg 9.1 and the dashboard, so nothing else needs installing. They are not notarized or code-signed yet: macOS asks once for *Open Anyway* in Privacy & Security, Windows SmartScreen for *More info → Run anyway*. Release notes list their SHA-256. Uninstalling on Windows asks before deleting your videos, clips and database.
 - `api desktop`, the desktop app's launcher: runs its own Postgres in a per-user data folder (created on first run, stopped cleanly on quit, recovered after a crash), updates and seeds the database, starts the API and a worker (registered automatically, restarted if it exits, stopped with the app), and shows a tray / menu bar icon to open the dashboard, the data and logs folders, and to quit. Starting it again only opens the dashboard. Once a day it checks GitHub for a newer release and says so in the menu.
 - The worker runs on Windows: a stage and its FFmpeg are stopped together there too, and `NARACLIPPER_LIFELINE=stdin` makes a worker stop when the process that started it goes away.
 - `APP_MODE=desktop`, the base of the desktop app: listens on 127.0.0.1 only, refuses requests that name another host or come from another site, has no sign-in (the app opens the dashboard with a one-time link), and hides accounts, users and roles. `WEB_DIR` serves the dashboard from the API, and `APP_HOST` sets the bind address.
+
+### Fixed
+- `semver` 6.3.2 in the dashboard build (ReDoS in range parsing, a moderate advisory).
 
 ## [1.1.0] - 2026-12-15
 

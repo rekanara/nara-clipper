@@ -1,6 +1,6 @@
 [project]
 name = "naraclipper"
-version = "1.1.0"
+version = "1.2.0"
 description = "Nara Clipper core engine: analysis, clip recipes, and rendering"
 readme = "README.md"
 license = "AGPL-3.0-only"
