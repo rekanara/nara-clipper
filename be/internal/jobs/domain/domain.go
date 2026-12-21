@@ -42,9 +42,12 @@ const (
 	KindRender     = "render.final"
 	KindBundle     = "bundle.zip"
 	KindPing       = "llm.ping" // connection test, no run (decision D50)
+	// KindRefit finishes an edited recipe whose segments changed (D56). Only
+	// workers that list it claim it (engine 1.3+).
+	KindRefit = "recipe.refit"
 )
 
-var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing}
+var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing, KindRefit}
 
 // BundleTTL is how long a run's ZIP is kept (PRD 6.5 "Siklus penyimpanan").
 const BundleTTL = 7 * 24 * time.Hour
@@ -147,6 +150,10 @@ var (
 	ErrBundleNotReady     = kernel.E(kernel.Conflict, "BUNDLE_NOT_READY", "The run has no finished clips to put in a ZIP yet")
 	ErrClipNotFound       = kernel.E(kernel.NotFound, "CLIP_NOT_FOUND", "Clip not found")
 	ErrClipNotRetryable   = kernel.E(kernel.Conflict, "CLIP_NOT_RETRYABLE", "Only a failed clip with a valid recipe can be retried")
+	ErrClipVersion        = kernel.E(kernel.Conflict, "CLIP_VERSION_CONFLICT", "The clip was saved again since you opened it")
+	ErrClipNotEditable    = kernel.E(kernel.Conflict, "CLIP_NOT_EDITABLE", "This clip cannot be edited while its run is in this state")
+	ErrClipVersionMissing = kernel.E(kernel.NotFound, "CLIP_VERSION_NOT_FOUND", "Clip version not found")
+	ErrRecipeInvalid      = kernel.E(kernel.Invalid, "RECIPE_INVALID", "The recipe is not valid")
 )
 
 // SupportedEngine accepts any engine on EngineLines (1.1.x, 1.2.x).
@@ -327,6 +334,7 @@ type Clip struct {
 	Method     string          `json:"method"`
 	Model      *string         `json:"model"` // the LLM that picked the moment; nil: heuristics
 	Recipe     json.RawMessage `json:"recipe"`
+	Version    int32           `json:"version"` // active recipe version (D56)
 	Status     string          `json:"status"`
 	VideoKey   *string         `json:"-"`
 	SrtKey     *string         `json:"-"`
@@ -334,6 +342,16 @@ type Clip struct {
 	SizeBytes  *int64          `json:"sizeBytes"`
 	Warnings   []Warning       `json:"warnings"`
 	Error      *string         `json:"error"`
+}
+
+// ClipVersion is one saved recipe of a clip (D56). Recipe is left out of lists.
+type ClipVersion struct {
+	Version       int32           `json:"version"`
+	Refit         bool            `json:"refit"` // waiting for recipe.refit, or abandoned by a newer save
+	CreatedBy     *string         `json:"createdBy"`
+	CreatedByName *string         `json:"createdByName"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	Recipe        json.RawMessage `json:"recipe,omitempty"`
 }
 
 // Source is the slice of a source the pipeline needs.
@@ -430,6 +448,14 @@ type Repository interface {
 	Clips(ctx context.Context, runID string) ([]Clip, error)
 	Clip(ctx context.Context, id string) (Clip, error)
 	UpdateClip(ctx context.Context, c Clip) error
+	LockClip(ctx context.Context, id string) (Clip, error)
+	SetClipRecipe(ctx context.Context, c Clip) error // recipe, version, title, status, warnings; clears error
+	InsertClipVersion(ctx context.Context, clipID string, v ClipVersion) error
+	ClipVersion(ctx context.Context, clipID string, version int32) (ClipVersion, error)
+	BaseVersion(ctx context.Context, clipID string, below int32) (ClipVersion, error) // newest finished version below
+	SetClipVersionRecipe(ctx context.Context, clipID string, version int32, recipe json.RawMessage) error
+	ClipVersions(ctx context.Context, clipID string) ([]ClipVersion, error)
+	CancelClipJobs(ctx context.Context, clipID string) error
 
 	Emit(ctx context.Context, typ string, payload any) error
 	PendingEvents(ctx context.Context) (int, error)

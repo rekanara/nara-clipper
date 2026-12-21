@@ -26,6 +26,7 @@ var Resources = []string{
 	"sources",
 	"aiProviders",
 	"runs",
+	"recipes",
 	"workers",
 	"jobs",
 }
@@ -53,6 +54,7 @@ var Permissions = []Permission{
 	{"aiProviders", "manage"},
 	{"runs", "view"},
 	{"runs", "create"},
+	{"recipes", "edit"}, // clip editor (D56)
 	{"workers", "manage"},
 	{"jobs", "view"},
 	{"jobs", "manage"},

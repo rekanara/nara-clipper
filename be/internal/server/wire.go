@@ -224,6 +224,9 @@ func wire(d Deps) (handlers, Background) {
 		},
 		ValidateRecipe: func(raw []byte) error {
 			fields, err := recipedomain.Validate(raw)
+			if err == nil && len(fields) == 0 {
+				fields, err = recipedomain.Check(raw)
+			}
 			if err != nil {
 				return err
 			}

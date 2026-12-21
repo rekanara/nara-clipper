@@ -73,7 +73,7 @@ func setup(t *testing.T) *env {
 	if err := postgres.Migrate(ctx, pool, "up"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device, source, upload_session, ai_connection, ai_model, worker, jobs, analysis, clip_run, run_clip, outbox_event CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE role, permission, "user", audit_log, app_setting, notification, announcement, webhook_event, api_key, attachment, fcm_device, source, upload_session, ai_connection, ai_model, worker, jobs, analysis, clip_run, run_clip, run_clip_version, outbox_event CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	pc, err := pgxpool.ParseConfig(url)

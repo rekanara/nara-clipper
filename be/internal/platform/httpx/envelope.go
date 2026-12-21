@@ -122,6 +122,10 @@ var messageInd = map[string]string{
 	"BUNDLE_NOT_READY":             "Belum ada klip selesai untuk dimasukkan ke ZIP",
 	"CLIP_NOT_FOUND":               "Klip tidak ditemukan",
 	"CLIP_NOT_RETRYABLE":           "Hanya klip gagal dengan resep valid yang bisa diulang",
+	"CLIP_VERSION_CONFLICT":        "Klip sudah disimpan lagi sejak kamu membukanya",
+	"CLIP_NOT_EDITABLE":            "Klip tidak bisa diedit saat run dalam status ini",
+	"CLIP_VERSION_NOT_FOUND":       "Versi klip tidak ditemukan",
+	"RECIPE_INVALID":               "Resep tidak valid",
 	"IDEMPOTENCY_KEY_REQUIRED":     "Header Idempotency-Key (8-100 karakter) wajib diisi",
 	"SHARED_WORKER_FORBIDDEN":      "Hanya Super Admin yang bisa membuat worker bersama",
 }

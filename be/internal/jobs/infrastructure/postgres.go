@@ -69,7 +69,11 @@ func toRun(r store.ClipRun) domain.Run {
 func toClip(c store.RunClip) domain.Clip {
 	return domain.Clip{ID: c.ID, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason,
 		Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
-		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error}
+		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error, Version: c.Version}
+}
+
+func toVersion(v store.RunClipVersion) domain.ClipVersion {
+	return domain.ClipVersion{Version: v.Version, Refit: v.Refit, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, Recipe: v.Recipe}
 }
 
 func mapped[S, D any](rows []S, err error, f func(S) D) ([]D, error) {
@@ -436,12 +440,67 @@ func (r Repository) JobByDedup(ctx context.Context, key string) (domain.Job, err
 	return toJob(row), postgres.Err(err)
 }
 
+// InsertClip stores a new clip and its recipe as version 1 (made by the AI).
 func (r Repository) InsertClip(ctx context.Context, c domain.Clip) error {
+	t := kernel.TenantFrom(ctx)
 	return exec(ctx, r, func(q *store.Queries) error {
-		return q.InsertRunClip(ctx, store.InsertRunClipParams{ID: c.ID, TenantID: kernel.TenantFrom(ctx), RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs,
+		if err := q.InsertRunClip(ctx, store.InsertRunClipParams{ID: c.ID, TenantID: t, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs,
 			EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Recipe: c.Recipe,
-			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings)), Model: c.Model})
+			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings)), Model: c.Model}); err != nil {
+			return err
+		}
+		return q.InsertClipVersion(ctx, store.InsertClipVersionParams{TenantID: t, ClipID: c.ID, Version: 1, Recipe: c.Recipe})
 	})
+}
+
+func (r Repository) LockClip(ctx context.Context, id string) (domain.Clip, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.RunClip, error) { return q.LockRunClip(ctx, id) })
+	return toClip(row), postgres.Err(err)
+}
+
+func (r Repository) SetClipRecipe(ctx context.Context, c domain.Clip) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.SetRunClipRecipe(ctx, store.SetRunClipRecipeParams{ID: c.ID, Recipe: c.Recipe, Version: c.Version, Title: c.Title,
+			Status: c.Status, StartMs: c.StartMs, EndMs: c.EndMs, Warnings: jsonOf(nonNil(c.Warnings))})
+	})
+}
+
+func (r Repository) InsertClipVersion(ctx context.Context, clipID string, v domain.ClipVersion) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.InsertClipVersion(ctx, store.InsertClipVersionParams{TenantID: kernel.TenantFrom(ctx), ClipID: clipID, Version: v.Version,
+			Recipe: v.Recipe, Refit: v.Refit, CreatedBy: v.CreatedBy})
+	})
+}
+
+func (r Repository) ClipVersion(ctx context.Context, clipID string, version int32) (domain.ClipVersion, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.RunClipVersion, error) {
+		return q.GetClipVersion(ctx, store.GetClipVersionParams{ClipID: clipID, Version: version})
+	})
+	return toVersion(row), postgres.Err(err)
+}
+
+func (r Repository) BaseVersion(ctx context.Context, clipID string, below int32) (domain.ClipVersion, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.RunClipVersion, error) {
+		return q.BaseClipVersion(ctx, store.BaseClipVersionParams{ClipID: clipID, Version: below})
+	})
+	return toVersion(row), postgres.Err(err)
+}
+
+func (r Repository) SetClipVersionRecipe(ctx context.Context, clipID string, version int32, recipe json.RawMessage) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.SetClipVersionRecipe(ctx, store.SetClipVersionRecipeParams{ClipID: clipID, Version: version, Recipe: recipe})
+	})
+}
+
+func (r Repository) ClipVersions(ctx context.Context, clipID string) ([]domain.ClipVersion, error) {
+	rows, err := run(ctx, r, func(q *store.Queries) ([]store.ListClipVersionsRow, error) { return q.ListClipVersions(ctx, clipID) })
+	return mapped(rows, err, func(v store.ListClipVersionsRow) domain.ClipVersion {
+		return domain.ClipVersion{Version: v.Version, Refit: v.Refit, CreatedBy: v.CreatedBy, CreatedByName: v.CreatedByName, CreatedAt: v.CreatedAt}
+	})
+}
+
+func (r Repository) CancelClipJobs(ctx context.Context, clipID string) error {
+	return exec(ctx, r, func(q *store.Queries) error { return q.CancelClipJobs(ctx, &clipID) })
 }
 
 func (r Repository) Clips(ctx context.Context, runID string) ([]domain.Clip, error) {

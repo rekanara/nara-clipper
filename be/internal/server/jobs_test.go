@@ -32,7 +32,7 @@ var (
 
 var goodCaps = map[string]any{
 	"engine_version": "1.1.0", "schema_versions": []int{1}, "gpu": false, "vram_gb": 0, "encoders": []string{"libx264"}, "models": []string{},
-	"kinds": []string{"source.download", "media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align", "moments.suggest", "render.final", "bundle.zip", "llm.ping"},
+	"kinds": []string{"source.download", "media.prepare", "analysis.transcribe", "analysis.vision", "analysis.align", "moments.suggest", "render.final", "bundle.zip", "llm.ping", "recipe.refit"},
 }
 
 // wdo calls the worker API with a worker token.
@@ -109,6 +109,8 @@ func (e *env) work(tok string, job map[string]any) {
 	case "render.final":
 		e.produce(tok, id, "clip.mp4", "clip.srt")
 		result = map[string]any{"duration_ms": 30000, "size_bytes": 1}
+	case "recipe.refit": // the engine fills the new parts; the fake hands the recipe back
+		result = map[string]any{"recipe": job["params"].(map[string]any)["recipe"], "warnings": []any{}}
 	case "bundle.zip":
 		e.produce(tok, id, "bundle.zip")
 	case "llm.ping":

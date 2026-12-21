@@ -309,6 +309,9 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		if err != nil {
 			return nil, err
 		}
+		if jobVersion(j) != clip.Version {
+			return nil, errStale
+		}
 		run, err := s.Repo.Run(ctx, clip.RunID)
 		if err != nil {
 			return nil, err
@@ -321,7 +324,20 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		if err := s.Repo.UpdateClip(ctx, clip); err != nil {
 			return nil, err
 		}
-		c.Params = map[string]any{"recipe": clip.Recipe, "encoder": nil}
+		c.Params = map[string]any{"recipe": clip.Recipe, "encoder": nil, "version": clip.Version}
+	case domain.KindRefit:
+		clip, err := s.Repo.Clip(ctx, *j.ClipID)
+		if err != nil {
+			return nil, err
+		}
+		run, err := s.Repo.Run(ctx, clip.RunID)
+		if err != nil {
+			return nil, err
+		}
+		j.AnalysisID = run.AnalysisID
+		if err := s.refitPayload(ctx, j, c, analysis); err != nil {
+			return nil, err
+		}
 	case domain.KindBundle:
 		if err := s.bundlePayload(ctx, j, c); err != nil {
 			return nil, err
@@ -389,7 +405,7 @@ func outputKey(t string, j domain.Job, run *domain.Run, name string) string {
 		return analysisKey(t, *j.AnalysisID, name)
 	case domain.KindRender:
 		if name == "clip.mp4" || name == "clip.srt" {
-			return renderKey(t, run.ID, *j.ClipID, name)
+			return renderKey(t, run.ID, *j.ClipID, renderName(name, jobVersion(j)))
 		}
 	case domain.KindBundle:
 		if h := jobHash(j); name == "bundle.zip" && h != "" {

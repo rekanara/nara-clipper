@@ -224,6 +224,14 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
     words = captions.words_from(recipe)
     band = captions.band(ow, oh, cap["position"], preset.safe_top, preset.safe_bottom, preset.safe_side)
     events = [(t, np.asarray(im) if im else None) for t, im in captions.timeline(words, cap["style"], band)]
+    # Title overlays only (plan M11 A2b); other overlay types are not drawn yet.
+    titles = []
+    for ov in recipe.get("overlays", []):
+        if ov["type"] == "title" and ov.get("text", "").strip():
+            card, y = captions.title(
+                ov["text"], ow, oh, ov.get("anchor", "top_left"), preset.safe_top, preset.safe_side
+            )
+            titles.append((ov["from_ms"], clip_ms if ov["to_ms"] is None else ov["to_ms"], np.asarray(card), y))
     keyframes = recipe.get("camera", {}).get(aspect, {}).get("keyframes", [])
     spans = recipe.get("layout", [])
     (out_dir / "clip.srt").write_text(captions.srt(words, captions.paginate(words, band.chars)))
@@ -281,6 +289,9 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
             img = next(im for start, im in reversed(events) if start <= t)
             if img is not None:
                 blend(frame, img, seam if span and span["type"] == "stack" else band.y)
+            for t0, t1, card_px, y in titles:
+                if t0 <= t < t1:
+                    blend(frame, card_px, y)
             enc.stdin.write(frame.tobytes())
         enc.stdin.close()
         err = enc.stderr.read().decode(errors="replace") if enc.stderr else ""

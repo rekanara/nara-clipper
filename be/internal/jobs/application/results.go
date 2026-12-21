@@ -206,7 +206,16 @@ func (s *Service) RetryClip(ctx context.Context, clipID string) (ClipView, error
 		if err := s.Repo.UpdateClip(ctx, clip); err != nil {
 			return err
 		}
-		if _, err := s.Repo.Enqueue(ctx, domain.NewJob{Kind: domain.KindRender, RunID: &run.ID, ClipID: &clip.ID, DedupKey: "c:" + clip.ID + ":render"}); err != nil {
+		v, err := s.Repo.ClipVersion(ctx, clip.ID, clip.Version)
+		if err != nil {
+			return err
+		}
+		if v.Refit {
+			err = s.enqueueRefit(ctx, clip)
+		} else {
+			err = s.enqueueRender(ctx, clip)
+		}
+		if err != nil {
 			return err
 		}
 		if run.Status != domain.RunRendering {

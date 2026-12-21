@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -321,6 +322,7 @@ func (h Handler) Routes(g rbac.Guarded) {
 		}
 		return httpx.OK(c, v)
 	})
+	h.editorRoutes(g)
 	g.Post("/runs/:id/cancel", "runs.create", func(c *fiber.Ctx) error {
 		id, err := httpx.ID(c, "id")
 		if err != nil {
@@ -455,4 +457,106 @@ func (h Handler) events(c *fiber.Ctx) error {
 		}
 	})
 	return nil
+}
+
+// Clip editor (M11, D56).
+
+type recipeReq struct {
+	Version int32           `json:"version" validate:"min=1"`
+	Recipe  json.RawMessage `json:"recipe" validate:"required"`
+}
+
+type restoreReq struct {
+	Version int32 `json:"version" validate:"min=1"` // the version the editor has open
+}
+
+func clipParams(c *fiber.Ctx) (string, string, error) {
+	run, err := httpx.ID(c, "id")
+	if err != nil {
+		return "", "", err
+	}
+	clip, err := httpx.ID(c, "clipId")
+	return run, clip, err
+}
+
+func versionParam(c *fiber.Ctx) (int32, error) {
+	v, err := c.ParamsInt("version")
+	if err != nil || v < 1 || v > math.MaxInt32 {
+		return 0, httpx.Validation("version: must be a positive integer")
+	}
+	return int32(v), nil
+}
+
+func (h Handler) editorRoutes(g rbac.Guarded) {
+	g.Get("/runs/:id/clips/:clipId/editor", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		v, err := h.Svc.Editor(c.UserContext(), run, clip)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Put("/runs/:id/clips/:clipId/recipe", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		var b recipeReq
+		if err := httpx.Body(c, &b); err != nil {
+			return err
+		}
+		v, err := h.Svc.SaveRecipe(c.UserContext(), run, clip, b.Version, b.Recipe)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Get("/runs/:id/clips/:clipId/versions", "runs.view", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		v, err := h.Svc.ClipVersions(c.UserContext(), run, clip)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Get("/runs/:id/clips/:clipId/versions/:version", "runs.view", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		ver, err := versionParam(c)
+		if err != nil {
+			return err
+		}
+		v, err := h.Svc.ClipVersion(c.UserContext(), run, clip, ver)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Post("/runs/:id/clips/:clipId/versions/:version/restore", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		ver, err := versionParam(c)
+		if err != nil {
+			return err
+		}
+		var b restoreReq
+		if err := httpx.Body(c, &b); err != nil {
+			return err
+		}
+		v, err := h.Svc.RestoreVersion(c.UserContext(), run, clip, b.Version, ver)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
 }
