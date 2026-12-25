@@ -4,8 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
+Edit any clip in the dashboard: trim it, cut words out, move the camera, change the layout, fix captions and add a title, with a live preview in the browser. Saving renders only that clip again, and every save is a version you can restore.
+
 ### Upgrade
-- Run `migrate` and then `seed` (`docker compose -f docker-compose.prod.yml run --rm migrate seed`) so the Clipper and Super Admin roles get `recipes.edit`. The desktop app does this on its own. Editing a cut needs a worker that has `recipe.refit` (1.3), and an older worker never claims that stage.
+- Workers: update to 1.3 to cut or extend clips in the editor; the engine works out the camera and captions for new parts (`recipe.refit`). A 1.3 server still accepts 1.1 and 1.2 workers, which keep rendering; clips that need refit wait for a 1.3 worker, and the editor says so. The desktop app brings its own 1.3 worker.
+- Run `migrate` and then `seed` (`docker compose -f docker-compose.prod.yml run --rm migrate seed`) so the Clipper and Super Admin roles get `recipes.edit`. The desktop app does this on its own.
 
 ### Added
 - Clip editor tabs (M11c): **Position** shows the whole source picture with what the clip shows of it; drag the box to fix the focus of a part, switch a part's layout (follow the speaker, top and bottom, screen and face, full frame) and pick which faces it uses. **Captions** fixes a word's text, highlights words, and sets the style and position. **Title** puts a title at the start of the clip (2, 3 or 5 seconds or the whole clip, top or middle), or uses the AI title. **History** lists the versions, previews an old one and restores it. Also: undo and redo (Ctrl+Z, Ctrl+Shift+Z), **Split here** to give part of a stretch its own layout or focus, a zoom slider, keyboard shortcuts (Space or K, J, L), caption fixes shown in the transcript (double-click a word to edit it), the engine's caption fonts in the preview, and a warning when no 1.3 worker is online to process new parts.
@@ -14,6 +19,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `recipe.refit` worker stage: when an edit moves or adds cuts, the engine fills camera, layout and caption words for the new parts and keeps your edits on the parts you kept.
 - Title overlays render: a `title` overlay in a recipe now draws a title card for its time range.
 - The server checks recipes against the same rules as the engine (segment order and length, preset limits, keyframes inside the clip), for AI recipes too.
+
+### Fixed
+- `postcss-selector-parser` 7.2.1 in the dashboard build (quadratic selector parsing, a moderate advisory).
 
 ## [1.2.0] - 2026-12-20
 
@@ -31,7 +39,6 @@ Nara Clipper as a desktop app (beta) for macOS and Windows: download, open, make
 - `APP_MODE=desktop`, the base of the desktop app: listens on 127.0.0.1 only, refuses requests that name another host or come from another site, has no sign-in (the app opens the dashboard with a one-time link), and hides accounts, users and roles. `WEB_DIR` serves the dashboard from the API, and `APP_HOST` sets the bind address.
 
 ### Fixed
-- A clip's duration updates as soon as an edit is saved, instead of showing the old length until the render finishes.
 - `semver` 6.3.2 in the dashboard build (ReDoS in range parsing, a moderate advisory).
 
 ## [1.1.0] - 2026-12-15
