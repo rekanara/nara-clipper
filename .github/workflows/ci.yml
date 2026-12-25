@@ -143,7 +143,10 @@ jobs:
         working-directory: engine
         run: |
           uv export --locked --no-hashes --no-dev --no-emit-project --format requirements-txt -q > "$RUNNER_TEMP/req.txt"
-          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip
+          # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, moderate): Pillow ImageMath integer divide/modulo on a crafted
+          # TIFF. No fixed release yet; the engine uses only Image/ImageDraw/ImageFont for captions, never
+          # ImageMath or TIFF input. Remove this ignore once Pillow ships a fix and the lock is bumped.
+          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Trivy (lockfiles + Dockerfiles)
         # The binary, not trivy-action: pinned image, no third-party action tags in the path.
         run: >-
