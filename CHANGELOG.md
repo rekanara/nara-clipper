@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Upgrade
+- Run `migrate` and then `seed` (`docker compose -f docker-compose.prod.yml run --rm migrate seed`) so the Clipper and Super Admin roles get `recipes.edit`. The desktop app does this on its own. Editing a cut needs a worker that has `recipe.refit` (1.3), and an older worker never claims that stage.
+
+### Added
+- Clip editor on the server (M11a): every saved recipe is a new version of the clip, kept in a history you can restore from. Endpoints under `/runs/{id}/clips/{clipId}`: `editor`, `recipe` (save), `versions`, `versions/{version}` and `versions/{version}/restore`, behind the new `recipes.edit` permission (granted to the Clipper role). Saving re-renders only that clip, and an older render still running is dropped.
+- `recipe.refit` worker stage: when an edit moves or adds cuts, the engine fills camera, layout and caption words for the new parts and keeps your edits on the parts you kept.
+- Title overlays render: a `title` overlay in a recipe now draws a title card for its time range.
+- The server checks recipes against the same rules as the engine (segment order and length, preset limits, keyframes inside the clip), for AI recipes too.
+
 ## [1.2.0] - 2026-12-20
 
 Nara Clipper as a desktop app (beta) for macOS and Windows: download, open, make clips. No Docker, no terminal, no sign-in.

@@ -206,7 +206,7 @@ func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.C
 			switch {
 			case j.Kind == domain.KindTranscribe && j.ChunkIndex != nil:
 				chunks[*j.ChunkIndex] = p
-			case j.Kind != domain.KindRender:
+			case j.Kind != domain.KindRender && j.Kind != domain.KindRefit:
 				got[j.Kind] = max(got[j.Kind], p)
 			}
 		}
@@ -385,12 +385,12 @@ func (s *Service) RetryJob(ctx context.Context, id string) error {
 			return nil
 		case domain.KindDownload:
 			return s.Repo.SetSourceStatus(ctx, *j.SourceID, sourceDownloading, nil)
-		case domain.KindMoments, domain.KindRender:
+		case domain.KindMoments, domain.KindRender, domain.KindRefit:
 			run, err := s.Repo.LockRun(ctx, *j.RunID)
 			if err != nil {
 				return err
 			}
-			if j.Kind == domain.KindRender {
+			if j.Kind != domain.KindMoments {
 				clip, err := s.Repo.Clip(ctx, *j.ClipID)
 				if err != nil {
 					return err

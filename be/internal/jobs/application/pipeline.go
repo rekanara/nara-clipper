@@ -300,6 +300,8 @@ func (s *Service) apply(ctx context.Context, j domain.Job, raw json.RawMessage) 
 		return s.moments(ctx, j, raw)
 	case domain.KindRender:
 		return s.rendered(ctx, j, raw)
+	case domain.KindRefit:
+		return s.refitted(ctx, j, raw)
 	case domain.KindBundle:
 		return s.bundled(ctx, j)
 	case domain.KindPing:
@@ -457,7 +459,8 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 			return err
 		}
 		if clip.Status == domain.ClipPending {
-			if _, err := s.Repo.Enqueue(ctx, domain.NewJob{Kind: domain.KindRender, RunID: &run.ID, ClipID: &clip.ID, DedupKey: "c:" + clip.ID + ":render"}); err != nil {
+			clip.Version = 1
+			if err := s.enqueueRender(ctx, clip); err != nil {
 				return err
 			}
 		}
@@ -474,12 +477,16 @@ func (s *Service) rendered(ctx context.Context, j domain.Job, raw json.RawMessag
 	if err := decode(raw, &r); err != nil {
 		return err
 	}
-	clip, err := s.Repo.Clip(ctx, *j.ClipID)
+	clip, err := s.Repo.LockClip(ctx, *j.ClipID)
 	if err != nil {
 		return err
 	}
-	t := kernel.TenantFrom(ctx)
-	video, srt := renderKey(t, clip.RunID, clip.ID, "clip.mp4"), renderKey(t, clip.RunID, clip.ID, "clip.srt")
+	t, v := kernel.TenantFrom(ctx), jobVersion(j)
+	video, srt := renderKey(t, clip.RunID, clip.ID, renderName("clip.mp4", v)), renderKey(t, clip.RunID, clip.ID, renderName("clip.srt", v))
+	if v != clip.Version { // saved again while this rendered (D56): only the newest version's video is kept
+		s.removeKeys(ctx, video, srt)
+		return nil
+	}
 	size, err := s.stat(ctx, video)
 	if err != nil {
 		return err
@@ -487,11 +494,18 @@ func (s *Service) rendered(ctx context.Context, j domain.Job, raw json.RawMessag
 	if _, err := s.stat(ctx, srt); err != nil {
 		return err
 	}
+	var old []string
+	for _, k := range []*string{clip.VideoKey, clip.SrtKey} {
+		if k != nil && *k != video && *k != srt {
+			old = append(old, *k)
+		}
+	}
 	clip.Status, clip.VideoKey, clip.SrtKey, clip.SizeBytes, clip.DurationMs, clip.Error = domain.ClipReady, &video, &srt, &size, r.DurationMs, nil
 	clip.Warnings = append(clip.Warnings, r.Warnings...)
 	if err := s.Repo.UpdateClip(ctx, clip); err != nil {
 		return err
 	}
+	s.removeKeys(ctx, old...)
 	if err := s.Repo.Emit(ctx, "recipe.rendered", map[string]any{"runId": clip.RunID, "clipId": clip.ID}); err != nil {
 		return err
 	}
@@ -621,9 +635,9 @@ func (s *Service) dependentsFailed(ctx context.Context, j domain.Job, code, msg 
 			return err
 		}
 		return s.failRun(ctx, run, code, msg)
-	case domain.KindRender:
+	case domain.KindRender, domain.KindRefit:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)
-		if err != nil {
+		if err != nil || jobVersion(j) != clip.Version { // a newer save took over (D56)
 			return err
 		}
 		e := code + ": " + msg

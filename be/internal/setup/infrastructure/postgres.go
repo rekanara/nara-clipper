@@ -18,6 +18,7 @@ import (
 var ClipperPermissions = []policy.Permission{
 	{Resource: "sources", Action: "view"}, {Resource: "sources", Action: "create"},
 	{Resource: "runs", Action: "view"}, {Resource: "runs", Action: "create"},
+	{Resource: "recipes", Action: "edit"}, // clip editor (D56)
 }
 
 // SeedRoles syncs the permission catalog and the two system roles. Idempotent;

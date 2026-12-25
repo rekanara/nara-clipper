@@ -208,5 +208,62 @@ def timeline(words: list[Word], style_name: str, b: Band) -> list[tuple[int, Ima
     return events
 
 
+# --- title overlay (plan M11 A2b) -----------------------------------------------------------------
+
+TITLE_FONT = "Montserrat-ExtraBold.ttf"
+TITLE_INK, TITLE_BOX = "#0B0B0C", "#F4F4F2"
+TITLE_LINES = 3
+
+
+def _wrap(text: str, font: str, size: int, width: float) -> list[str]:
+    lines: list[str] = []
+    for word in text.split():
+        line = f"{lines[-1]} {word}" if lines else word
+        if lines and _font(font, size).getlength(line) <= width:
+            lines[-1] = line
+        else:
+            lines.append(word)
+    return lines
+
+
+def title(
+    text: str, width: int, height: int, anchor: str, safe_top: float, safe_side: float
+) -> tuple[Image.Image, int]:
+    """A title card: dark text on a light box, centred, at most TITLE_LINES lines; (full-width image, y).
+
+    anchor "center" puts it mid-frame; any other anchor puts it under the top safe area.
+    """
+    inner = width * (1 - 2 * safe_side)
+    text = " ".join(text.split())
+    size = round(width / 14)
+    while True:
+        font = TITLE_FONT if _has_glyphs(TITLE_FONT, text) else FALLBACK
+        pad = size // 3
+        lines = _wrap(text, font, size, inner - 2 * pad)
+        if (
+            len(lines) <= TITLE_LINES and max(_font(font, size).getlength(ln) for ln in lines) <= inner - 2 * pad
+        ) or size <= 24:
+            break
+        size -= 4
+    lines = lines[:TITLE_LINES]
+    line_h = round(size * 1.2)
+    h = line_h * len(lines) + 2 * pad
+    img = Image.new("RGBA", (width, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    box_w = max(_font(font, size).getlength(ln) for ln in lines) + 2 * pad
+    x0 = (width - box_w) / 2
+    d.rounded_rectangle((x0, 0, x0 + box_w, h - 1), pad, fill=TITLE_BOX)
+    for row, ln in enumerate(lines):
+        d.text(
+            (width / 2, pad + row * line_h + line_h - size * 0.25),
+            ln,
+            font=_font(font, size),
+            fill=TITLE_INK,
+            anchor="ms",
+        )
+    y = (height - h) // 2 if anchor == "center" else math.ceil(height * safe_top)
+    return img, y
+
+
 def words_from(recipe: dict[str, Any]) -> list[Word]:
     return [Word(w["t0_ms"], w["t1_ms"], w["text"], w.get("emphasis", False)) for w in recipe["captions"]["words"]]

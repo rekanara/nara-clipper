@@ -14,6 +14,7 @@ export const RESOURCES = [
   "sources",
   "aiProviders",
   "runs",
+  "recipes",
   "workers",
   "jobs",
 ] as const
@@ -33,6 +34,7 @@ export const PERMISSIONS = [
   { resource: "aiProviders", action: "manage" },
   { resource: "runs", action: "view" },
   { resource: "runs", action: "create" },
+  { resource: "recipes", action: "edit" },
   { resource: "workers", action: "manage" },
   { resource: "jobs", action: "view" },
   { resource: "jobs", action: "manage" },

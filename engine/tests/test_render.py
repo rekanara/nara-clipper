@@ -148,3 +148,31 @@ def test_stack_puts_each_region_in_its_half() -> None:
     out = render.compose(src, span, (0.5, 0.5, 1.0), 1080, 1920)
     assert out.shape == (1920, 1080, 3)
     assert tuple(out[480, 540]) == (0, 0, 255) and tuple(out[1440, 540]) == (255, 0, 0)
+
+
+def test_title_overlay_shows_only_in_its_range(tmp_path: Path) -> None:
+    """Title card (plan M11 A2b): a light box under the top safe area while it is on, nothing after."""
+    from naraclipper.core import captions
+
+    title = {"type": "title", "text": "Kenapa gaji naik tapi tetap kurang?", "from_ms": 0, "to_ms": 1000}
+    res = render.render(recipe(overlays=[title]), SRC, tmp_path / "t.mp4", encoder="libx264")
+    card, y = captions.title(title["text"], 1080, 1920, "top_left", 0.12, 0.08)
+    mid = y + card.height // 2
+
+    def row_mean(at_s: float) -> float:
+        buf = next(ffmpeg.frames(["-ss", str(at_s), "-i", str(res.video), "-frames:v", "1"], 1080, 1920, 60))
+        frame = np.frombuffer(buf, np.uint8).reshape(1920, 1080, 3)
+        return float(frame[mid, 540 - 300 : 540 + 300].mean())
+
+    assert row_mean(0.5) > 150  # the light box (dark text covers a little of the row)
+    assert abs(row_mean(0.5) - row_mean(3.0)) > 40
+    assert card.height < 1920 // 4 and 0 < y < 1920 // 4
+
+
+def test_title_card_wraps_and_centres() -> None:
+    from naraclipper.core import captions
+
+    long = "kata " * 60
+    card, y = captions.title(long, 1080, 1920, "center", 0.12, 0.08)
+    assert card.height <= 1920 // 2
+    assert abs(y + card.height / 2 - 960) <= 2

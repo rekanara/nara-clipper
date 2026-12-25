@@ -252,6 +252,17 @@ type RunClip struct {
 	Warnings   json.RawMessage
 	Error      *string
 	Model      *string
+	Version    int32
+}
+
+type RunClipVersion struct {
+	TenantID  string
+	ClipID    string
+	Version   int32
+	Recipe    json.RawMessage
+	Refit     bool
+	CreatedBy *string
+	CreatedAt time.Time
 }
 
 type Source struct {

@@ -234,3 +234,37 @@ UPDATE jobs SET cancel_requested = true WHERE id = $1 AND status IN ('CLAIMED', 
 -- name: TranscribeModel :many
 SELECT coalesce(result->>'model', '')::text FROM jobs
 WHERE analysis_id = $1 AND kind = 'analysis.transcribe' AND status = 'SUCCEEDED' AND result ? 'model' LIMIT 1;
+
+-- Clip editor (M11, D56).
+
+-- name: LockRunClip :one
+SELECT * FROM run_clip WHERE id = $1 FOR UPDATE;
+
+-- name: SetRunClipRecipe :exec
+UPDATE run_clip SET recipe = sqlc.arg(recipe), version = sqlc.arg(version), title = sqlc.arg(title), status = sqlc.arg(status),
+    start_ms = sqlc.arg(start_ms), end_ms = sqlc.arg(end_ms), error = NULL, warnings = sqlc.arg(warnings)
+WHERE id = sqlc.arg(id);
+
+-- name: InsertClipVersion :exec
+INSERT INTO run_clip_version (tenant_id, clip_id, version, recipe, refit, created_by) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: GetClipVersion :one
+SELECT * FROM run_clip_version WHERE clip_id = $1 AND version = $2;
+
+-- name: SetClipVersionRecipe :exec
+UPDATE run_clip_version SET recipe = $3, refit = false WHERE clip_id = $1 AND version = $2;
+
+-- name: ListClipVersions :many
+SELECT v.version, v.refit, v.created_by, v.created_at, u.full_name AS created_by_name
+FROM run_clip_version v LEFT JOIN "user" u ON u.id = v.created_by
+WHERE v.clip_id = $1 ORDER BY v.version DESC LIMIT 200;
+
+-- name: BaseClipVersion :one
+SELECT * FROM run_clip_version WHERE clip_id = $1 AND version < $2 AND NOT refit ORDER BY version DESC LIMIT 1;
+
+-- name: CancelClipJobs :exec
+UPDATE jobs SET
+    status = CASE WHEN status = 'QUEUED' THEN 'CANCELED' ELSE status END,
+    finished_at = CASE WHEN status = 'QUEUED' THEN now() ELSE finished_at END,
+    cancel_requested = cancel_requested OR status IN ('CLAIMED', 'RUNNING')
+WHERE clip_id = $1 AND status IN ('QUEUED', 'CLAIMED', 'RUNNING');

@@ -28,6 +28,7 @@ KINDS = [
     "render.final",
     "bundle.zip",
     "llm.ping",
+    "recipe.refit",
 ]
 FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
 
@@ -154,6 +155,14 @@ def render(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     return {"duration_ms": dur, "size_bytes": (o / "clip.mp4").stat().st_size, "warnings": []}
 
 
+def refit(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    """Editor save with changed segments (plan M11 A5): camera, layout and words for the new parts."""
+    from naraclipper.core.recipe.refit import refit as run
+
+    recipe, warns = run(i, p["recipe"], p["base"], p.get("layout") or "auto")
+    return {"recipe": recipe, "warnings": _ws(warns)}
+
+
 def bundle(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     """ZIP of every ready clip: MP4 + SRT from the inputs, recipe JSON from the params (PRD 6.5)."""
     import zipfile
@@ -180,6 +189,7 @@ HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "render.final": render,
     "bundle.zip": bundle,
     "llm.ping": lambda i, o, p: _ping(p),
+    "recipe.refit": refit,
 }
 
 

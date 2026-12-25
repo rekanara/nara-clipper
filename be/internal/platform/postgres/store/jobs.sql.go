@@ -72,6 +72,43 @@ func (q *Queries) ActiveRunsByOwner(ctx context.Context) ([]ActiveRunsByOwnerRow
 	return items, nil
 }
 
+const baseClipVersion = `-- name: BaseClipVersion :one
+SELECT tenant_id, clip_id, version, recipe, refit, created_by, created_at FROM run_clip_version WHERE clip_id = $1 AND version < $2 AND NOT refit ORDER BY version DESC LIMIT 1
+`
+
+type BaseClipVersionParams struct {
+	ClipID  string
+	Version int32
+}
+
+func (q *Queries) BaseClipVersion(ctx context.Context, arg BaseClipVersionParams) (RunClipVersion, error) {
+	row := q.db.QueryRow(ctx, baseClipVersion, arg.ClipID, arg.Version)
+	var i RunClipVersion
+	err := row.Scan(
+		&i.TenantID,
+		&i.ClipID,
+		&i.Version,
+		&i.Recipe,
+		&i.Refit,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const cancelClipJobs = `-- name: CancelClipJobs :exec
+UPDATE jobs SET
+    status = CASE WHEN status = 'QUEUED' THEN 'CANCELED' ELSE status END,
+    finished_at = CASE WHEN status = 'QUEUED' THEN now() ELSE finished_at END,
+    cancel_requested = cancel_requested OR status IN ('CLAIMED', 'RUNNING')
+WHERE clip_id = $1 AND status IN ('QUEUED', 'CLAIMED', 'RUNNING')
+`
+
+func (q *Queries) CancelClipJobs(ctx context.Context, clipID *string) error {
+	_, err := q.db.Exec(ctx, cancelClipJobs, clipID)
+	return err
+}
+
 const cancelQueuedJobs = `-- name: CancelQueuedJobs :execrows
 UPDATE jobs SET status = 'CANCELED', finished_at = now()
 WHERE status = 'QUEUED' AND (run_id = $1 OR analysis_id = $2)
@@ -434,6 +471,30 @@ func (q *Queries) GetAnalysis(ctx context.Context, id string) (Analysis, error) 
 	return i, err
 }
 
+const getClipVersion = `-- name: GetClipVersion :one
+SELECT tenant_id, clip_id, version, recipe, refit, created_by, created_at FROM run_clip_version WHERE clip_id = $1 AND version = $2
+`
+
+type GetClipVersionParams struct {
+	ClipID  string
+	Version int32
+}
+
+func (q *Queries) GetClipVersion(ctx context.Context, arg GetClipVersionParams) (RunClipVersion, error) {
+	row := q.db.QueryRow(ctx, getClipVersion, arg.ClipID, arg.Version)
+	var i RunClipVersion
+	err := row.Scan(
+		&i.TenantID,
+		&i.ClipID,
+		&i.Version,
+		&i.Recipe,
+		&i.Refit,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getJob = `-- name: GetJob :one
 SELECT id, tenant_id, kind, params, priority, status, worker_id, lease_until, run_after, attempts, max_attempts, cancel_requested, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key, progress, error_code, error, result, created_at, started_at, finished_at FROM jobs WHERE id = $1
 `
@@ -501,7 +562,7 @@ func (q *Queries) GetRun(ctx context.Context, id string) (ClipRun, error) {
 }
 
 const getRunClip = `-- name: GetRunClip :one
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model FROM run_clip WHERE id = $1
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version FROM run_clip WHERE id = $1
 `
 
 func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
@@ -528,6 +589,7 @@ func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
 		&i.Warnings,
 		&i.Error,
 		&i.Model,
+		&i.Version,
 	)
 	return i, err
 }
@@ -603,6 +665,31 @@ func (q *Queries) InsertAnalysis(ctx context.Context, arg InsertAnalysisParams) 
 		arg.TenantID,
 		arg.SourceID,
 		arg.EngineVersion,
+	)
+	return err
+}
+
+const insertClipVersion = `-- name: InsertClipVersion :exec
+INSERT INTO run_clip_version (tenant_id, clip_id, version, recipe, refit, created_by) VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertClipVersionParams struct {
+	TenantID  string
+	ClipID    string
+	Version   int32
+	Recipe    json.RawMessage
+	Refit     bool
+	CreatedBy *string
+}
+
+func (q *Queries) InsertClipVersion(ctx context.Context, arg InsertClipVersionParams) error {
+	_, err := q.db.Exec(ctx, insertClipVersion,
+		arg.TenantID,
+		arg.ClipID,
+		arg.Version,
+		arg.Recipe,
+		arg.Refit,
+		arg.CreatedBy,
 	)
 	return err
 }
@@ -800,6 +887,46 @@ func (q *Queries) JobByDedup(ctx context.Context, dedupKey *string) (Job, error)
 	return i, err
 }
 
+const listClipVersions = `-- name: ListClipVersions :many
+SELECT v.version, v.refit, v.created_by, v.created_at, u.full_name AS created_by_name
+FROM run_clip_version v LEFT JOIN "user" u ON u.id = v.created_by
+WHERE v.clip_id = $1 ORDER BY v.version DESC LIMIT 200
+`
+
+type ListClipVersionsRow struct {
+	Version       int32
+	Refit         bool
+	CreatedBy     *string
+	CreatedAt     time.Time
+	CreatedByName *string
+}
+
+func (q *Queries) ListClipVersions(ctx context.Context, clipID string) ([]ListClipVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listClipVersions, clipID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListClipVersionsRow
+	for rows.Next() {
+		var i ListClipVersionsRow
+		if err := rows.Scan(
+			&i.Version,
+			&i.Refit,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.CreatedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobs = `-- name: ListJobs :many
 SELECT id, tenant_id, kind, params, priority, status, worker_id, lease_until, run_after, attempts, max_attempts, cancel_requested, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key, progress, error_code, error, result, created_at, started_at, finished_at FROM jobs
 WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR kind = $2)
@@ -868,7 +995,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listRunClips = `-- name: ListRunClips :many
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model FROM run_clip WHERE run_id = $1 ORDER BY rank
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version FROM run_clip WHERE run_id = $1 ORDER BY rank
 `
 
 func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, error) {
@@ -901,6 +1028,7 @@ func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, er
 			&i.Warnings,
 			&i.Error,
 			&i.Model,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -1141,6 +1269,41 @@ func (q *Queries) LockRun(ctx context.Context, id string) (ClipRun, error) {
 		&i.BundleHash,
 		&i.BundleKey,
 		&i.BundleAt,
+	)
+	return i, err
+}
+
+const lockRunClip = `-- name: LockRunClip :one
+
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version FROM run_clip WHERE id = $1 FOR UPDATE
+`
+
+// Clip editor (M11, D56).
+func (q *Queries) LockRunClip(ctx context.Context, id string) (RunClip, error) {
+	row := q.db.QueryRow(ctx, lockRunClip, id)
+	var i RunClip
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.RunID,
+		&i.Rank,
+		&i.StartMs,
+		&i.EndMs,
+		&i.Score,
+		&i.Title,
+		&i.Reason,
+		&i.Hashtags,
+		&i.Method,
+		&i.Recipe,
+		&i.Status,
+		&i.VideoKey,
+		&i.SrtKey,
+		&i.DurationMs,
+		&i.SizeBytes,
+		&i.Warnings,
+		&i.Error,
+		&i.Model,
+		&i.Version,
 	)
 	return i, err
 }
@@ -1449,6 +1612,52 @@ func (q *Queries) RunningAnalysesOnSource(ctx context.Context, sourceID string) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const setClipVersionRecipe = `-- name: SetClipVersionRecipe :exec
+UPDATE run_clip_version SET recipe = $3, refit = false WHERE clip_id = $1 AND version = $2
+`
+
+type SetClipVersionRecipeParams struct {
+	ClipID  string
+	Version int32
+	Recipe  json.RawMessage
+}
+
+func (q *Queries) SetClipVersionRecipe(ctx context.Context, arg SetClipVersionRecipeParams) error {
+	_, err := q.db.Exec(ctx, setClipVersionRecipe, arg.ClipID, arg.Version, arg.Recipe)
+	return err
+}
+
+const setRunClipRecipe = `-- name: SetRunClipRecipe :exec
+UPDATE run_clip SET recipe = $1, version = $2, title = $3, status = $4,
+    start_ms = $5, end_ms = $6, error = NULL, warnings = $7
+WHERE id = $8
+`
+
+type SetRunClipRecipeParams struct {
+	Recipe   json.RawMessage
+	Version  int32
+	Title    string
+	Status   string
+	StartMs  int64
+	EndMs    int64
+	Warnings json.RawMessage
+	ID       string
+}
+
+func (q *Queries) SetRunClipRecipe(ctx context.Context, arg SetRunClipRecipeParams) error {
+	_, err := q.db.Exec(ctx, setRunClipRecipe,
+		arg.Recipe,
+		arg.Version,
+		arg.Title,
+		arg.Status,
+		arg.StartMs,
+		arg.EndMs,
+		arg.Warnings,
+		arg.ID,
+	)
+	return err
 }
 
 const setSourceStatus = `-- name: SetSourceStatus :exec
