@@ -20,8 +20,10 @@ import (
 // EngineLines are the engine version families (major.minor) this server
 // accepts. 1.1 added layouts and the active speaker, which a 1.0 worker would
 // silently ignore (D52); 1.2 changed nothing in the worker contract, so 1.1
-// workers keep working with a 1.2 server (D54).
-var EngineLines = []string{"1.1", "1.2"}
+// workers keep working with a 1.2 server (D54). 1.3 adds recipe.refit, which
+// only workers that list it in capabilities.kinds are given; 1.1 and 1.2
+// workers keep rendering (plan M11 A11).
+var EngineLines = []string{"1.1", "1.2", "1.3"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
@@ -156,7 +158,7 @@ var (
 	ErrRecipeInvalid      = kernel.E(kernel.Invalid, "RECIPE_INVALID", "The recipe is not valid")
 )
 
-// SupportedEngine accepts any engine on EngineLines (1.1.x, 1.2.x).
+// SupportedEngine accepts any engine on EngineLines (1.1.x, 1.2.x, 1.3.x).
 func SupportedEngine(v string) bool {
 	parts := strings.SplitN(strings.TrimPrefix(v, "v"), ".", 3)
 	if len(parts) < 2 {
