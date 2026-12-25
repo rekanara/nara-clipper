@@ -156,6 +156,11 @@ func (r Repository) OnlineWorkers(ctx context.Context) (int64, error) {
 	return r.q(ctx).CountOnlineWorkers(ctx)
 }
 
+func (r Repository) RefitWorkers(ctx context.Context) (int64, error) {
+	t := kernel.TenantFrom(ctx)
+	return r.q(ctx).CountRefitWorkers(ctx, &t)
+}
+
 // --- tenant tables -----------------------------------------------------------
 
 func (r Repository) Enqueue(ctx context.Context, j domain.NewJob) (bool, error) {
@@ -461,7 +466,7 @@ func (r Repository) LockClip(ctx context.Context, id string) (domain.Clip, error
 func (r Repository) SetClipRecipe(ctx context.Context, c domain.Clip) error {
 	return exec(ctx, r, func(q *store.Queries) error {
 		return q.SetRunClipRecipe(ctx, store.SetRunClipRecipeParams{ID: c.ID, Recipe: c.Recipe, Version: c.Version, Title: c.Title,
-			Status: c.Status, StartMs: c.StartMs, EndMs: c.EndMs, Warnings: jsonOf(nonNil(c.Warnings))})
+			Status: c.Status, StartMs: c.StartMs, EndMs: c.EndMs, DurationMs: c.DurationMs, Warnings: jsonOf(nonNil(c.Warnings))})
 	})
 }
 

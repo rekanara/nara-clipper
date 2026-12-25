@@ -40,6 +40,7 @@ import { Route as AppRunsIndexRouteImport } from './routes/app.runs.index'
 import { Route as AppRunsIdRouteImport } from './routes/app.runs.$id'
 import { Route as AdminAdministrationRolesRoleIdRouteImport } from './routes/admin.administration.roles_.$roleId'
 import { Route as AdminAdministrationUsersUserIdRouteImport } from './routes/admin.administration.users_.$userId'
+import { Route as AppRunsIdClipsClipIdEditRouteImport } from './routes/app.runs.$id_.clips.$clipId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -209,6 +210,12 @@ const AdminAdministrationUsersUserIdRoute =
     path: '/administration/users/$userId',
     getParentRoute: () => AdminRoute,
   } as any)
+const AppRunsIdClipsClipIdEditRoute =
+  AppRunsIdClipsClipIdEditRouteImport.update({
+    id: '/runs/$id_/clips/$clipId/edit',
+    path: '/runs/$id/clips/$clipId/edit',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/app/runs/': typeof AppRunsIndexRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
+  '/app/runs/$id/clips/$clipId/edit': typeof AppRunsIdClipsClipIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -275,6 +283,7 @@ export interface FileRoutesByTo {
   '/app/runs': typeof AppRunsIndexRoute
   '/admin/administration/roles/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users/$userId': typeof AdminAdministrationUsersUserIdRoute
+  '/app/runs/$id/clips/$clipId/edit': typeof AppRunsIdClipsClipIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -309,6 +318,7 @@ export interface FileRoutesById {
   '/app/runs/': typeof AppRunsIndexRoute
   '/admin/administration/roles_/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users_/$userId': typeof AdminAdministrationUsersUserIdRoute
+  '/app/runs/$id_/clips/$clipId/edit': typeof AppRunsIdClipsClipIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/app/runs/'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
+    | '/app/runs/$id/clips/$clipId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/app/runs'
     | '/admin/administration/roles/$roleId'
     | '/admin/administration/users/$userId'
+    | '/app/runs/$id/clips/$clipId/edit'
   id:
     | '__root__'
     | '/'
@@ -410,6 +422,7 @@ export interface FileRouteTypes {
     | '/app/runs/'
     | '/admin/administration/roles_/$roleId'
     | '/admin/administration/users_/$userId'
+    | '/app/runs/$id_/clips/$clipId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -643,6 +656,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdministrationUsersUserIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/app/runs/$id_/clips/$clipId/edit': {
+      id: '/app/runs/$id_/clips/$clipId/edit'
+      path: '/runs/$id/clips/$clipId/edit'
+      fullPath: '/app/runs/$id/clips/$clipId/edit'
+      preLoaderRoute: typeof AppRunsIdClipsClipIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -694,6 +714,7 @@ interface AppRouteChildren {
   AppWorkersRoute: typeof AppWorkersRoute
   AppRunsIdRoute: typeof AppRunsIdRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
+  AppRunsIdClipsClipIdEditRoute: typeof AppRunsIdClipsClipIdEditRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -702,6 +723,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppWorkersRoute: AppWorkersRoute,
   AppRunsIdRoute: AppRunsIdRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
+  AppRunsIdClipsClipIdEditRoute: AppRunsIdClipsClipIdEditRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

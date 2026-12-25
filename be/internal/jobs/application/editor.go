@@ -26,7 +26,8 @@ type EditorView struct {
 	Clip          ClipView        `json:"clip"`
 	RunID         string          `json:"runId"`
 	Layout        string          `json:"layout"`
-	Refit         bool            `json:"refit"` // the active version still waits for recipe.refit
+	Refit         bool            `json:"refit"`        // the active version still waits for recipe.refit
+	RefitWorkers  bool            `json:"refitWorkers"` // an online worker can run recipe.refit (engine >= 1.3)
 	ProxyURL      string          `json:"proxyUrl"`
 	TranscriptURL string          `json:"transcriptUrl"`
 	FacesURL      string          `json:"facesUrl"`
@@ -103,6 +104,11 @@ func (s *Service) Editor(ctx context.Context, runID, clipID string) (EditorView,
 	}
 	t := kernel.TenantFrom(ctx)
 	out := EditorView{Clip: views[0], RunID: run.ID, Layout: run.Settings.Layout, Refit: v.Refit, Recipe: clip.Recipe}
+	n, err := s.Repo.RefitWorkers(ctx)
+	if err != nil {
+		return EditorView{}, err
+	}
+	out.RefitWorkers = n > 0
 	for name, dst := range map[string]*string{"proxy.mp4": &out.ProxyURL, "transcript.json": &out.TranscriptURL, "faces.json": &out.FacesURL} {
 		if *dst, err = s.Store.GetURL(ctx, analysisKey(t, *run.AnalysisID, name), downloadTTL); err != nil {
 			return out, err
@@ -163,7 +169,9 @@ func sameJSON(a, b json.RawMessage) bool {
 }
 
 // recipeMeta pulls what the clip row mirrors from a recipe.
-func recipeMeta(raw json.RawMessage) (title string, start, end int64) {
+// recipeMeta is what the clip row repeats of a recipe; dur is the clip length
+// (the segments without the gaps), shown until the render reports its own.
+func recipeMeta(raw json.RawMessage) (title string, start, end int64, dur *int64) {
 	var r struct {
 		Meta struct {
 			Title string `json:"title"`
@@ -176,8 +184,13 @@ func recipeMeta(raw json.RawMessage) (title string, start, end int64) {
 	_ = json.Unmarshal(raw, &r)
 	if n := len(r.Segments); n > 0 {
 		start, end = r.Segments[0].StartMs, r.Segments[n-1].EndMs
+		var d int64
+		for _, g := range r.Segments {
+			d += g.EndMs - g.StartMs
+		}
+		dur = &d
 	}
-	return r.Meta.Title, start, end
+	return r.Meta.Title, start, end, dur
 }
 
 // SaveRecipe stores an edited recipe as the clip's next version and renders
@@ -218,7 +231,7 @@ func (s *Service) SaveRecipe(ctx context.Context, runID, clipID string, version 
 			return err
 		}
 		clip.Recipe, clip.Status, clip.Warnings, clip.Error = recipe, domain.ClipPending, []domain.Warning{}, nil
-		clip.Title, clip.StartMs, clip.EndMs = recipeMeta(recipe)
+		clip.Title, clip.StartMs, clip.EndMs, clip.DurationMs = recipeMeta(recipe)
 		if err := s.Repo.SetClipRecipe(ctx, clip); err != nil {
 			return err
 		}
@@ -341,7 +354,7 @@ func (s *Service) refitted(ctx context.Context, j domain.Job, raw json.RawMessag
 		return err
 	}
 	clip.Recipe, clip.Warnings = r.Recipe, append(clip.Warnings, r.Warnings...)
-	clip.Title, clip.StartMs, clip.EndMs = recipeMeta(r.Recipe)
+	clip.Title, clip.StartMs, clip.EndMs, clip.DurationMs = recipeMeta(r.Recipe)
 	if err := s.Repo.SetClipRecipe(ctx, clip); err != nil {
 		return err
 	}

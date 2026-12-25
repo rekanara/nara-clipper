@@ -38,6 +38,9 @@ UPDATE worker SET status = 'OFFLINE' WHERE status = 'ONLINE' AND last_seen_at < 
 -- name: CountOnlineWorkers :one
 SELECT count(*) FROM worker WHERE status = 'ONLINE';
 
+-- name: CountRefitWorkers :one
+SELECT count(*) FROM worker WHERE status = 'ONLINE' AND (tenant_id IS NULL OR tenant_id = $1) AND capabilities->'kinds' ? 'recipe.refit';
+
 -- name: InsertJob :execrows
 INSERT INTO jobs (id, tenant_id, kind, params, priority, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
@@ -242,7 +245,7 @@ SELECT * FROM run_clip WHERE id = $1 FOR UPDATE;
 
 -- name: SetRunClipRecipe :exec
 UPDATE run_clip SET recipe = sqlc.arg(recipe), version = sqlc.arg(version), title = sqlc.arg(title), status = sqlc.arg(status),
-    start_ms = sqlc.arg(start_ms), end_ms = sqlc.arg(end_ms), error = NULL, warnings = sqlc.arg(warnings)
+    start_ms = sqlc.arg(start_ms), end_ms = sqlc.arg(end_ms), duration_ms = sqlc.narg(duration_ms), error = NULL, warnings = sqlc.arg(warnings)
 WHERE id = sqlc.arg(id);
 
 -- name: InsertClipVersion :exec

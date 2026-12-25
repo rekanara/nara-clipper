@@ -20,4 +20,8 @@ inst inter.ttf "wght=600 opsz=32" Inter-SemiBold.ttf
 inst inter.ttf "wght=700 opsz=32" Inter-Bold.ttf
 inst noto.ttf "wght=700 wdth=100" NotoSans-Bold.ttf
 cp "$TMP"/OFL-*.txt "$OUT/"
+# The editor preview draws captions with the same fonts (fe/apps/admin/public/fonts/captions).
+WEB="$(dirname "$OUT")/../../../../../fe/apps/admin/public/fonts/captions"
+mkdir -p "$WEB"
+cp "$OUT"/Montserrat-ExtraBold.ttf "$OUT"/Inter-SemiBold.ttf "$OUT"/Inter-Bold.ttf "$OUT"/OFL-Montserrat.txt "$OUT"/OFL-Inter.txt "$WEB/"
 ls -l "$OUT"

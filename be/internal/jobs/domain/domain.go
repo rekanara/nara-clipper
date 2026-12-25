@@ -406,6 +406,7 @@ type Repository interface {
 	DeleteWorker(ctx context.Context, id, tenant string) (Worker, error)
 	MarkStaleWorkers(ctx context.Context, after time.Duration) ([]Worker, error)
 	OnlineWorkers(ctx context.Context) (int64, error)
+	RefitWorkers(ctx context.Context) (int64, error) // online workers that run recipe.refit (engine >= 1.3)
 
 	Enqueue(ctx context.Context, j NewJob) (bool, error)
 	Claim(ctx context.Context, workerID string, kinds []string) (Job, error)

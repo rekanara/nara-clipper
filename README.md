@@ -50,6 +50,7 @@ Admin (from the boilerplate, plus the worker queue):
 
 ## Features
 
+- Clip editor: open any clip with **Edit** to trim it, cut words out of the transcript, move the camera focus or zoom, change the layout per part, fix and highlight caption words, add a title, and undo as you go. The preview plays in the browser; **Save & render** renders only that clip again, and every save is a version you can restore.
 - Auth: JWT access token + rotating refresh cookie (reuse revokes the session), forgot/reset password (web link or mobile OTP), invites, email verification, session list/revoke, mobile clients via `X-Client: mobile`.
 - RBAC: roles, permission catalog, `self|team|all` scopes, role-required TOTP 2FA with backup codes.
 - Users: list/sort/filter, bulk actions, soft delete/restore, CSV/XLSX export, CSV import with preview.

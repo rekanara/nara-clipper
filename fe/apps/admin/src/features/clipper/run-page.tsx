@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@app/ui/components/dialog"
 import { ConfirmAction } from "@/components/confirm-action"
+import { useAuth } from "@/lib/auth-context"
 import {
   errorText,
   fmtBytes,
@@ -265,18 +266,31 @@ function Results({ run }: { run: RunView }) {
   )
 }
 
+// Run states the server accepts editor saves in (jobs/application editable).
+const EDITABLE = new Set(["RENDERING", "DONE", "DONE_WITH_WARNINGS", "FAILED"])
+
 function ClipGrid({ run }: { run: RunView }) {
+  const { can } = useAuth()
+  const editable = EDITABLE.has(run.status) && can("recipes", "edit")
   const clips = [...run.clips].sort((a, b) => b.score - a.score)
   return (
     <div className="grid [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))] gap-4">
       {clips.map((c) => (
-        <ClipCard key={c.id} clip={c} runId={run.id} />
+        <ClipCard key={c.id} clip={c} runId={run.id} editable={editable} />
       ))}
     </div>
   )
 }
 
-function ClipCard({ clip, runId }: { clip: ClipView; runId: string }) {
+function ClipCard({
+  clip,
+  runId,
+  editable,
+}: {
+  clip: ClipView
+  runId: string
+  editable: boolean
+}) {
   const t = useT()
   const locale = useLocale()
   const qc = useQueryClient()
@@ -354,6 +368,15 @@ function ClipCard({ clip, runId }: { clip: ClipView; runId: string }) {
           >
             {t("clip.retry")}
           </button>
+        )}
+        {editable && (
+          <Link
+            to="/app/runs/$id/clips/$clipId/edit"
+            params={{ id: runId, clipId: clip.id }}
+            className="nc-pill inline-flex items-center"
+          >
+            {t("clip.edit")}
+          </Link>
         )}
       </div>
     </article>

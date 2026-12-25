@@ -163,6 +163,30 @@ def main() -> int:
         print(f"zip: {names}")
         ok &= names == want
 
+        # Editor (M11): clip 1 one second shorter with a title; it renders again as version 2.
+        c1 = ready[0]
+        ed = data(api.get(f"/runs/{run['id']}/clips/{c1['id']}/editor"))
+        rec = ed["recipe"]
+        rec["segments"][-1]["end_ms"] -= 1000
+        dur_ms = sum(s["end_ms"] - s["start_ms"] for s in rec["segments"])
+        rec["captions"]["words"] = [
+            {**w, "t1_ms": min(w["t1_ms"], dur_ms)} for w in rec["captions"]["words"] if w["t0_ms"] < dur_ms
+        ]
+        rec["layout"] = [{**s, "to_ms": min(s["to_ms"], dur_ms)} for s in rec.get("layout", []) if s["from_ms"] < dur_ms]
+        for cam in rec.get("camera", {}).values():
+            cam["keyframes"] = [k for k in cam["keyframes"] if k["t_ms"] <= dur_ms]
+        rec["overlays"] = [{"type": "title", "text": "Edit e2e", "from_ms": 0, "to_ms": 2000, "anchor": "top_left"}]
+        data(api.put(f"/runs/{run['id']}/clips/{c1['id']}/recipe", json={"version": ed["clip"]["version"], "recipe": rec}))
+
+        def edited(v: dict) -> bool:
+            c = next(x for x in v["clips"] if x["id"] == c1["id"])
+            return c["version"] == 2 and c["status"] in ("READY", "FAILED")
+
+        c = next(x for x in wait(run["id"], edited)["clips"] if x["id"] == c1["id"])
+        got = float(probe(c["videoUrl"])["format"]["duration"]) if c["status"] == "READY" else 0
+        print(f"edit: clip 1 v{c['version']} {c['status']}, {got:.2f}s (want {dur_ms / 1000:.2f}s)", flush=True)
+        ok &= c["status"] == "READY" and abs(got - dur_ms / 1000) < 0.3
+
         # Rerun: other aspect keeps the moments, other duration picks again; no new analysis either way.
         before = analysis_jobs()
         for body in ({"aspect": "1:1"}, {"minMs": 15000, "maxMs": 30000}):

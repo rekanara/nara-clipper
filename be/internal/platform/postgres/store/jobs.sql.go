@@ -243,6 +243,17 @@ func (q *Queries) CountOnlineWorkers(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countRefitWorkers = `-- name: CountRefitWorkers :one
+SELECT count(*) FROM worker WHERE status = 'ONLINE' AND (tenant_id IS NULL OR tenant_id = $1) AND capabilities->'kinds' ? 'recipe.refit'
+`
+
+func (q *Queries) CountRefitWorkers(ctx context.Context, tenantID *string) (int64, error) {
+	row := q.db.QueryRow(ctx, countRefitWorkers, tenantID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRuns = `-- name: CountRuns :one
 SELECT count(*) FROM clip_run
 WHERE owner_id = $1 AND ($2::text[] IS NULL OR status = ANY($2::text[]))
@@ -1631,19 +1642,20 @@ func (q *Queries) SetClipVersionRecipe(ctx context.Context, arg SetClipVersionRe
 
 const setRunClipRecipe = `-- name: SetRunClipRecipe :exec
 UPDATE run_clip SET recipe = $1, version = $2, title = $3, status = $4,
-    start_ms = $5, end_ms = $6, error = NULL, warnings = $7
-WHERE id = $8
+    start_ms = $5, end_ms = $6, duration_ms = $7, error = NULL, warnings = $8
+WHERE id = $9
 `
 
 type SetRunClipRecipeParams struct {
-	Recipe   json.RawMessage
-	Version  int32
-	Title    string
-	Status   string
-	StartMs  int64
-	EndMs    int64
-	Warnings json.RawMessage
-	ID       string
+	Recipe     json.RawMessage
+	Version    int32
+	Title      string
+	Status     string
+	StartMs    int64
+	EndMs      int64
+	DurationMs *int64
+	Warnings   json.RawMessage
+	ID         string
 }
 
 func (q *Queries) SetRunClipRecipe(ctx context.Context, arg SetRunClipRecipeParams) error {
@@ -1654,6 +1666,7 @@ func (q *Queries) SetRunClipRecipe(ctx context.Context, arg SetRunClipRecipePara
 		arg.Status,
 		arg.StartMs,
 		arg.EndMs,
+		arg.DurationMs,
 		arg.Warnings,
 		arg.ID,
 	)
