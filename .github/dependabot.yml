@@ -8,6 +8,8 @@ updates:
     directory: /fe
     schedule: { interval: weekly }
     groups: { minor-patch: { update-types: [minor, patch] } }
+    # Types follow the Node LTS in fe/apps/admin/Dockerfile.
+    ignore: [{ dependency-name: "@types/node", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: uv
     directory: /engine
     schedule: { interval: weekly }
@@ -16,8 +18,12 @@ updates:
     directories: [/be, /engine, /fe/apps/admin]
     schedule: { interval: weekly }
     groups: { minor-patch: { update-types: [minor, patch] } }
-    # CUDA major waits for a GPU test run (CHANGELOG known limitations).
-    ignore: [{ dependency-name: nvidia/cuda, update-types: ["version-update:semver-major"] }]
+    ignore:
+      # A newer CUDA image refuses to start on older NVIDIA drivers (NVIDIA_REQUIRE_CUDA) and
+      # needs a GPU test run (CHANGELOG known limitations).
+      - { dependency-name: nvidia/cuda, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      # Stay on the Node LTS; Node 25+ images also drop corepack. Move to the next LTS by hand.
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
