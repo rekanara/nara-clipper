@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 import { z } from "zod"
+import type { ClipRecipe } from "./recipe.generated"
 
 export const CreateWorkerSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -182,6 +183,31 @@ export interface ClipView {
   error: string | null
   videoUrl: string | null
   srtUrl: string | null
+  /** Active recipe version (M11); every editor save adds one. */
+  version: number
+}
+
+/** GET /runs/:id/clips/:clipId/editor */
+export interface EditorView {
+  clip: ClipView
+  runId: string
+  layout: string
+  /** The active version still waits for recipe.refit (new parts get camera and captions). */
+  refit: boolean
+  /** Signed URLs of the run's analysis: 540p proxy, word transcript (source time), faces. */
+  proxyUrl: string
+  transcriptUrl: string
+  facesUrl: string
+  recipe: ClipRecipe
+}
+
+export interface ClipVersion {
+  version: number
+  refit: boolean
+  createdBy: string | null
+  createdByName: string | null
+  createdAt: string
+  recipe?: ClipRecipe
 }
 
 export interface BundleView {
