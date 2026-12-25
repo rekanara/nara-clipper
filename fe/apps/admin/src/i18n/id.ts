@@ -236,7 +236,8 @@ export const id = {
   "editor.pos.noFaces": "Tidak ada wajah terdeteksi di bagian ini.",
   "editor.pos.reset": "Kembalikan posisi semula",
   "editor.cap.title": "Caption",
-  "editor.cap.help": "Pilih kata untuk memperbaiki teksnya atau menyorotnya.",
+  "editor.cap.help":
+    "Pilih kata (atau klik dua kali kata di transkrip) untuk memperbaiki teksnya atau menyorotnya.",
   "editor.cap.none":
     "Belum ada caption. Caption untuk bagian baru dibuat setelah disimpan.",
   "editor.cap.word": "Kata terpilih",
@@ -273,6 +274,16 @@ export const id = {
   "editor.hist.viewing": "Melihat versi {v}. Editanmu tidak berubah.",
   "editor.hist.back": "Kembali ke editan",
   "editor.hist.restored": "Versi {v} dipulihkan. Klip dirender ulang.",
+  "editor.undo": "Urungkan (Ctrl+Z)",
+  "editor.redo": "Ulangi (Ctrl+Shift+Z)",
+  "editor.shortcuts":
+    "Spasi atau K: putar/jeda · J/L: mundur/maju 5 detik · Ctrl+Z: urungkan",
+  "editor.noRefitWorker":
+    "Belum ada worker versi 1.3 atau lebih baru yang online. Kamu tetap bisa menyimpan, tapi bagian baru baru diproses setelah worker diperbarui.",
+  "editor.pos.zoom": "Zoom",
+  "editor.pos.split": "Belah di sini",
+  "editor.pos.splitHelp":
+    "Membelah bagian ini di posisi pratinjau, supaya tiap sisi bisa diberi layout atau fokus sendiri.",
   "bundle.download": "Unduh semua (ZIP)",
   "bundle.preparing": "Menyiapkan ZIP…",
   "bundle.failed": "ZIP gagal dibuat. Coba lagi.",

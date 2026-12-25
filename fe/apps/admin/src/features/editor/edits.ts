@@ -27,7 +27,9 @@ type Kind = Omit<LayoutSpan, "from_ms" | "to_ms">
 export function partAt(
   base: ClipRecipe,
   segs: Segment[],
-  t: number
+  t: number,
+  /** Extra part boundaries in base time (the editor's "split here"). */
+  splits: number[] = []
 ): Span | null {
   const p = pieces(base.segments, segs).find((x) => x.a <= t && t < x.b)
   if (!p) return null
@@ -38,6 +40,10 @@ export function partAt(
   if (l) {
     a = Math.max(a, l.from_ms)
     b = Math.min(b, l.to_ms)
+  }
+  for (const x of splits) {
+    if (x > a && x <= bt) a = x
+    else if (x > bt && x < b) b = x
   }
   return [a, b]
 }
@@ -109,14 +115,16 @@ export function setFocus(
   r: ClipRecipe,
   part: Span,
   cx: number,
-  cy: number
+  cy: number,
+  /** Kept as it is at the part's start when not given. */
+  zoom?: number
 ): ClipRecipe {
   const aspect = r.outputs[0].aspect
   const cam = r.camera?.[aspect] ?? {
     mode: "track_face" as const,
     keyframes: [],
   }
-  const zoom = cameraAt(cam.keyframes, part[0])[2]
+  zoom ??= cameraAt(cam.keyframes, part[0])[2]
   const k = (t: number) => ({ t_ms: t, cx: round(cx), cy: round(cy), zoom })
   const keyframes = spliceKeys(
     cam.keyframes,

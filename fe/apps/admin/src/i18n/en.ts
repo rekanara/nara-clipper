@@ -238,7 +238,8 @@ export const en: Record<MessageKey, string> = {
   "editor.pos.noFaces": "No face was found in this part.",
   "editor.pos.reset": "Restore the original position",
   "editor.cap.title": "Captions",
-  "editor.cap.help": "Pick a word to fix its text or highlight it.",
+  "editor.cap.help":
+    "Pick a word (or double-click it in the transcript) to fix its text or highlight it.",
   "editor.cap.none":
     "No captions yet. Captions for new parts are made after you save.",
   "editor.cap.word": "Selected word",
@@ -276,6 +277,16 @@ export const en: Record<MessageKey, string> = {
   "editor.hist.viewing": "Viewing version {v}. Your edits are unchanged.",
   "editor.hist.back": "Back to my edits",
   "editor.hist.restored": "Version {v} restored. The clip renders again.",
+  "editor.undo": "Undo (Ctrl+Z)",
+  "editor.redo": "Redo (Ctrl+Shift+Z)",
+  "editor.shortcuts":
+    "Space or K: play/pause · J/L: back/forward 5 s · Ctrl+Z: undo",
+  "editor.noRefitWorker":
+    "No worker on version 1.3 or newer is online. You can still save, but new parts are processed only once a worker is updated.",
+  "editor.pos.zoom": "Zoom",
+  "editor.pos.split": "Split here",
+  "editor.pos.splitHelp":
+    "Splits this part at the preview position so each side can get its own layout or focus.",
   "bundle.download": "Download all (ZIP)",
   "bundle.preparing": "Preparing ZIP…",
   "bundle.failed": "The ZIP could not be made. Try again.",

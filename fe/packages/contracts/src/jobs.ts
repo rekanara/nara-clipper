@@ -194,6 +194,8 @@ export interface EditorView {
   layout: string
   /** The active version still waits for recipe.refit (new parts get camera and captions). */
   refit: boolean
+  /** An online worker can run recipe.refit (engine 1.3 or newer). */
+  refitWorkers: boolean
   /** Signed URLs of the run's analysis: 540p proxy, word transcript (source time), faces. */
   proxyUrl: string
   transcriptUrl: string

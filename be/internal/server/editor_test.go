@@ -58,7 +58,7 @@ func TestClipEditor(t *testing.T) {
 	r := e.do("GET", base+"/editor", nil, bearer(tok))
 	expect(t, r, 200)
 	ev := r.data()
-	if ev["clip"].(map[string]any)["version"].(float64) != 1 || ev["proxyUrl"] == "" || ev["transcriptUrl"] == "" || ev["refit"] != false {
+	if ev["clip"].(map[string]any)["version"].(float64) != 1 || ev["proxyUrl"] == "" || ev["transcriptUrl"] == "" || ev["refit"] != false || ev["refitWorkers"] != true {
 		t.Fatalf("editor view: %s", r.Raw)
 	}
 	rec := ev["recipe"]
@@ -94,7 +94,7 @@ func TestClipEditor(t *testing.T) {
 	v3 := edited(t, v2, func(r map[string]any) { r["segments"] = []any{map[string]any{"start_ms": 2000, "end_ms": 32000}} })
 	r = e.do("PUT", base+"/recipe", map[string]any{"version": 2, "recipe": v3}, bearer(tok))
 	expect(t, r, 200)
-	if r.data()["startMs"].(float64) != 2000 {
+	if c := r.data(); c["startMs"].(float64) != 2000 || c["durationMs"].(float64) != 30000 {
 		t.Fatalf("v3: %s", r.Raw)
 	}
 	if e.count(`SELECT count(*) FROM jobs WHERE dedup_key = $1 AND status = 'CANCELED'`, "c:"+cid+":render:v2") != 1 {

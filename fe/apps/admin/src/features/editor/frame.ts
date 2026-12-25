@@ -28,24 +28,44 @@ interface Style {
 }
 const STYLES: Record<string, Style> = {
   "karaoke-tebal": {
-    font: "800 {s}px Montserrat, Outfit, sans-serif",
+    font: "800 {s}px 'NC Montserrat', Montserrat, sans-serif",
     fill: "#F4F4F2",
     active: "#42F5C8",
     stroke: "#0B0B0C",
     upper: true,
   },
   bersih: {
-    font: "600 {s}px Inter, sans-serif",
+    font: "600 {s}px 'NC Inter', Inter, sans-serif",
     fill: "#F4F4F2",
     stroke: "#0B0B0C",
     lower: true,
   },
   kotak: {
-    font: "700 {s}px Inter, sans-serif",
+    font: "700 {s}px 'NC Inter', Inter, sans-serif",
     fill: "#0B0B0C",
     box: "#F4F4F2",
   },
 }
+// The engine's bundled caption fonts (scripts/build-fonts.sh copies them to public/).
+const FONTS: [family: string, file: string, weight: string][] = [
+  ["NC Montserrat", "Montserrat-ExtraBold.ttf", "800"],
+  ["NC Inter", "Inter-SemiBold.ttf", "600"],
+  ["NC Inter", "Inter-Bold.ttf", "700"],
+]
+let fonts: Promise<unknown> | undefined
+
+/** Loads the caption fonts once; resolves when they can be drawn (failures fall back to system fonts). */
+export function loadFonts() {
+  fonts ??= Promise.allSettled(
+    FONTS.map(([family, file, weight]) =>
+      new FontFace(family, `url(/fonts/captions/${file})`, { weight })
+        .load()
+        .then((f) => document.fonts.add(f))
+    )
+  )
+  return fonts
+}
+
 const font = (st: Style, size: number) => st.font.replace("{s}", String(size))
 const cased = (st: Style, t: string) =>
   st.upper ? t.toUpperCase() : st.lower ? t.toLowerCase() : t
@@ -273,7 +293,7 @@ function drawTitle(
   const inner = ow * (1 - 2 * side)
   let size = Math.round(ow / 14)
   let lines: string[]
-  const f = (s: number) => `800 ${s}px Montserrat, Outfit, sans-serif`
+  const f = (s: number) => `800 ${s}px 'NC Montserrat', Montserrat, sans-serif`
   for (;;) {
     ctx.font = f(size)
     const pad = Math.floor(size / 3)

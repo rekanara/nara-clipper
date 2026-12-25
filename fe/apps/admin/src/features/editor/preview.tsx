@@ -17,13 +17,17 @@ import {
 } from "lucide-react"
 import type { ClipRecipe } from "@app/contracts"
 import { fmtDuration, useT } from "@/i18n"
-import { drawFrame, pagesOf } from "./frame"
+import { drawFrame, loadFonts, pagesOf } from "./frame"
 import { duration, toSource, type Span } from "./model"
 
 export interface PreviewHandle {
   seek: (clipMs: number) => void
   /** The proxy video, for drawing the whole source frame elsewhere. */
   video: () => HTMLVideoElement | null
+  /** Play or pause. */
+  toggle: () => void
+  /** Clip ms shown now. */
+  time: () => number
 }
 
 interface Props {
@@ -81,7 +85,18 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     report(Math.min(Math.max(ms, 0), Math.max(dur - 1, 0)))
     v.currentTime = toSource(segs, clip.current) / 1000
   }
-  useImperativeHandle(ref, () => ({ seek, video: () => video.current }))
+  useImperativeHandle(ref, () => ({
+    seek,
+    video: () => video.current,
+    toggle,
+    time: () => clip.current,
+  }))
+
+  // The engine's caption fonts arrive after the first frame; draw again then.
+  useEffect(() => {
+    void loadFonts().then(draw)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Redraw on any change of the recipe while paused; keep the time inside the clip.
   useEffect(() => {

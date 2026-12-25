@@ -78,6 +78,8 @@ export function PositionPanel({
   now,
   facesUrl,
   video,
+  splits,
+  onSplit,
   onChange,
 }: {
   base: ClipRecipe
@@ -87,6 +89,9 @@ export function PositionPanel({
   now: number
   facesUrl: string
   video: () => HTMLVideoElement | null
+  /** Extra part boundaries in base time. */
+  splits: number[]
+  onSplit: (baseMs: number) => void
   onChange: (r: ClipRecipe) => void
 }) {
   const t = useT()
@@ -95,7 +100,7 @@ export function PositionPanel({
     queryFn: () => fetchFaces(facesUrl),
     staleTime: Infinity,
   })
-  const part = partAt(base, segs, now)
+  const part = partAt(base, segs, now, splits)
   const label: Record<string, string> = {
     crop_follow: t("layout.speaker"),
     stack: t("layout.stack"),
@@ -161,6 +166,13 @@ export function PositionPanel({
     if (other) apply("stack", [other, f])
   }
   const needsFaces = kind === "stack" || kind === "screen_facecam"
+  const [cx, cy, zoom] = cameraAt(
+    recipe.camera?.[o.aspect]?.keyframes ?? [],
+    now
+  )
+  // A split needs half a second on each side.
+  const at = now + shift
+  const canSplit = at - part[0] >= 500 && part[1] - at >= 500
   return (
     <Card title={t("editor.pos.title")} help={t("editor.pos.help")}>
       <Minimap
@@ -170,10 +182,31 @@ export function PositionPanel({
         video={video}
         onFocus={
           kind === "crop_follow"
-            ? (cx, cy) => onChange(setFocus(base, part, cx, cy))
+            ? (x, y) => onChange(setFocus(base, part, x, y))
             : undefined
         }
       />
+      {kind === "crop_follow" && (
+        <label className="mt-3 flex items-center gap-3 text-sm">
+          <span className="nc-label w-14 flex-none">
+            {t("editor.pos.zoom")}
+          </span>
+          <input
+            type="range"
+            min={1}
+            max={2.5}
+            step={0.05}
+            value={zoom}
+            className="flex-1 accent-mint-graphic"
+            onChange={(e) =>
+              onChange(setFocus(base, part, cx, cy, Number(e.target.value)))
+            }
+          />
+          <span className="w-12 text-right tabular-nums">
+            {zoom.toFixed(2)}×
+          </span>
+        </label>
+      )}
       {kind !== "crop_follow" && (
         <p className="mt-2 text-xs text-text-muted">
           {t("editor.pos.followOnly")}
@@ -242,14 +275,25 @@ export function PositionPanel({
           {t("editor.pos.noFaces")}
         </p>
       )}
-      <button
-        type="button"
-        className="nc-pill mt-5 h-9 text-[13px]"
-        disabled={!partChanged(base, loaded, part)}
-        onClick={() => onChange(resetPart(base, loaded, part))}
-      >
-        {t("editor.pos.reset")}
-      </button>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="nc-pill h-9 text-[13px]"
+          disabled={!canSplit}
+          title={t("editor.pos.splitHelp")}
+          onClick={() => onSplit(at)}
+        >
+          {t("editor.pos.split")}
+        </button>
+        <button
+          type="button"
+          className="nc-pill h-9 text-[13px]"
+          disabled={!partChanged(base, loaded, part)}
+          onClick={() => onChange(resetPart(base, loaded, part))}
+        >
+          {t("editor.pos.reset")}
+        </button>
+      </div>
     </Card>
   )
 }
@@ -358,12 +402,17 @@ export function CaptionPanel({
   base,
   segs,
   now,
+  sel,
+  onSelect,
   onSeek,
   onChange,
 }: {
   base: ClipRecipe
   segs: Segment[]
   now: number
+  /** Index of the selected word in base.captions.words. */
+  sel: number | null
+  onSelect: (i: number) => void
   onSeek: (clipMs: number) => void
   onChange: (r: ClipRecipe) => void
 }) {
@@ -373,12 +422,9 @@ export function CaptionPanel({
     const c = toClip(segs, toSource(base.segments, w.t0_ms))
     return c == null ? [] : [{ i, w, c }]
   })
-  const [sel, setSel] = useState<number | null>(null)
-  const [draft, setDraft] = useState("")
   const picked = words.find((x) => x.i === sel)
   const choose = (i: number, c: number) => {
-    setSel(i)
-    setDraft(base.captions.words[i].text)
+    onSelect(i)
     onSeek(c)
   }
   const cap = base.captions
@@ -405,15 +451,10 @@ export function CaptionPanel({
         <div className="mt-4 grid gap-2">
           <label className="grid gap-2">
             <span className="nc-label">{t("editor.cap.word")}</span>
-            <input
-              className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value)
-                onChange(
-                  setWord(base, picked.i, { text: e.target.value.trim() })
-                )
-              }}
+            <WordText
+              key={picked.i}
+              text={picked.w.text}
+              onText={(text) => onChange(setWord(base, picked.i, { text }))}
             />
           </label>
           <label className="flex items-center gap-2 text-sm">
@@ -470,6 +511,28 @@ export function CaptionPanel({
   )
 }
 
+/** The word's text; a blank field is allowed while typing but never saved. */
+function WordText({
+  text,
+  onText,
+}: {
+  text: string
+  onText: (t: string) => void
+}) {
+  const [blank, setBlank] = useState(false)
+  return (
+    <input
+      className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
+      value={blank ? "" : text}
+      onChange={(e) => {
+        const v = e.target.value.trim()
+        setBlank(!v)
+        if (v) onText(v)
+      }}
+    />
+  )
+}
+
 // --- title ------------------------------------------------------------------
 
 const SHOW = [2000, 3000, 5000, null]
@@ -485,17 +548,17 @@ export function TitlePanel({
 }) {
   const t = useT()
   const cur = titleOf(base)
+  // Options picked while there is no title yet; once there is one, the recipe holds them (undo included).
   const [opts, setOpts] = useState<Omit<Title, "text">>({
     to_ms: cur ? cur.to_ms : 3000,
     anchor: cur?.anchor ?? "top_left",
   })
-  const [text, setText] = useState(cur?.text ?? "")
+  const v: Title = cur ?? { text: "", ...opts }
+  const { text } = v
   const set = (next: Title) => {
-    setText(next.text)
     setOpts({ to_ms: next.to_ms, anchor: next.anchor })
     onChange(setTitle(base, next))
   }
-  const v: Title = { text, ...opts }
   return (
     <Card title={t("editor.title.title")} help={t("editor.title.help")}>
       <label className="grid gap-2">
@@ -525,7 +588,7 @@ export function TitlePanel({
               <button
                 key={String(ms)}
                 type="button"
-                {...pill(opts.to_ms === ms)}
+                {...pill(v.to_ms === ms)}
                 onClick={() => set({ ...v, to_ms: ms })}
               >
                 {ms == null
@@ -542,7 +605,7 @@ export function TitlePanel({
               <button
                 key={a}
                 type="button"
-                {...pill(opts.anchor === a)}
+                {...pill(v.anchor === a)}
                 onClick={() => set({ ...v, anchor: a })}
               >
                 {t(a === "center" ? "editor.title.center" : "editor.title.top")}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { Redo2Icon, Undo2Icon } from "lucide-react"
 import type {
   ClipRecipe,
   ClipVersion,
@@ -24,8 +25,16 @@ import {
   toClip,
   toSource,
 } from "./model"
+import { push, redo, start, undo, type Draft } from "./history"
 import { CaptionPanel, HistoryPanel, PositionPanel, TitlePanel } from "./panels"
 import { Preview, type PreviewHandle } from "./preview"
+
+/** A caption word of the draft by source time: its index, its text when changed in the editor. */
+interface Fix {
+  i: number
+  text: string | null
+  emphasis: boolean
+}
 
 const TABS = ["cut", "position", "caption", "title", "history"] as const
 type Tab = (typeof TABS)[number]
@@ -83,9 +92,17 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const loaded = view.recipe
-  // The opened version with every edit but the cuts, in its own clip time (edits.ts).
-  const [base, setBase] = useState<ClipRecipe>(loaded)
-  const [segs, setSegs] = useState<Segment[]>(loaded.segments)
+  // The draft (history.ts): the opened version with every edit but the cuts
+  // (`base`, in its own clip time), the segments, and the split points.
+  const opened = useMemo<Draft>(
+    () => ({ base: loaded, segs: loaded.segments, splits: [] }),
+    [loaded]
+  )
+  const [hist, setHist] = useState(() => start(opened))
+  const { base, segs, splits } = hist.now
+  const edit = (patch: Partial<Draft>, tag?: string) =>
+    setHist((h) => push(h, { ...h.now, ...patch }, tag))
+  const [word, setWord] = useState<number | null>(null)
   const [now, setNow] = useState(0)
   const [tab, setTab] = useState<Tab>("cut")
   const [viewing, setViewing] = useState<ClipVersion | null>(null)
@@ -127,9 +144,47 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   })
 
   const change = (next: Segment[]) => {
-    if (next.length && duration(next) >= MIN_CLIP) setSegs(next)
+    if (next.length && duration(next) >= MIN_CLIP) edit({ segs: next }, "cut")
     else toast.error(t("editor.tooShort"))
   }
+
+  // Shortcuts: Space / K play, J / L back / forward 5 s, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo / redo.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest("input, textarea, select, [contenteditable=true]")) return
+      const p = preview.current
+      const mod = e.metaKey || e.ctrlKey
+      const k = e.key.toLowerCase()
+      if (mod && (k === "z" || k === "y")) {
+        e.preventDefault()
+        setHist(k === "y" || e.shiftKey ? redo : undo)
+      } else if (mod || e.altKey) return
+      else if (
+        k === "k" ||
+        (k === " " && !el.closest("button, [role=slider]"))
+      ) {
+        e.preventDefault()
+        p?.toggle()
+      } else if (k === "j") p?.seek(p.time() - 5000)
+      else if (k === "l") p?.seek(p.time() + 5000)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
+  // Caption text the user changed, by source time, to show in the transcript.
+  const fixes = useMemo(() => {
+    const m = new Map<number, Fix>()
+    base.captions.words.forEach((w, i) =>
+      m.set(toSource(base.segments, w.t0_ms), {
+        i,
+        text: w.text !== loaded.captions.words[i]?.text ? w.text : null,
+        emphasis: !!w.emphasis,
+      })
+    )
+    return m
+  }, [base, loaded])
 
   return (
     <div className="grid gap-5">
@@ -152,14 +207,33 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
         {dirty && (
           <span className="nc-tag nc-tag--run">{t("editor.unsaved")}</span>
         )}
+        <div className="flex gap-1">
+          <button
+            type="button"
+            className="nc-pill size-11 p-0"
+            aria-label={t("editor.undo")}
+            title={t("editor.undo")}
+            disabled={!hist.past.length}
+            onClick={() => setHist(undo)}
+          >
+            <Undo2Icon className="mx-auto size-[18px]" />
+          </button>
+          <button
+            type="button"
+            className="nc-pill size-11 p-0"
+            aria-label={t("editor.redo")}
+            title={t("editor.redo")}
+            disabled={!hist.future.length}
+            onClick={() => setHist(redo)}
+          >
+            <Redo2Icon className="mx-auto size-[18px]" />
+          </button>
+        </div>
         <button
           type="button"
           className="nc-pill"
           disabled={!dirty || save.isPending}
-          onClick={() => {
-            setBase(loaded)
-            setSegs(loaded.segments)
-          }}
+          onClick={() => edit(opened)}
         >
           {t("editor.discard")}
         </button>
@@ -199,6 +273,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
             fresh={viewing ? NONE : fresh}
             onTime={setNow}
           />
+          <p className="text-xs text-text-muted">{t("editor.shortcuts")}</p>
           <div className="flex flex-wrap gap-6 rounded-panel bg-surface px-5 py-4">
             <Stat
               label={t("editor.duration")}
@@ -240,7 +315,11 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               now={now}
               facesUrl={view.facesUrl}
               video={() => preview.current?.video() ?? null}
-              onChange={setBase}
+              splits={splits}
+              onSplit={(at) =>
+                edit({ splits: [...splits, at].sort((a, b) => a - b) })
+              }
+              onChange={(b) => edit({ base: b }, "position")}
             />
           )}
           {tab === "caption" && (
@@ -248,15 +327,17 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               base={base}
               segs={segs}
               now={now}
+              sel={word}
+              onSelect={setWord}
               onSeek={(c) => preview.current?.seek(c)}
-              onChange={setBase}
+              onChange={(b) => edit({ base: b }, "caption")}
             />
           )}
           {tab === "title" && (
             <TitlePanel
               base={base}
               aiTitle={loaded.meta.title}
-              onChange={setBase}
+              onChange={(b) => edit({ base: b }, "title")}
             />
           )}
           {tab === "history" && (
@@ -283,6 +364,11 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
                 segs={segs}
                 loaded={loaded.segments}
                 now={toSource(segs, now)}
+                fixes={fixes}
+                onPick={(i) => {
+                  setWord(i)
+                  setTab("caption")
+                }}
                 onSeek={(s) => {
                   const c = toClip(segs, s)
                   if (c != null) preview.current?.seek(c)
@@ -294,6 +380,11 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
                 {transcript.error
                   ? t("editor.noTranscript")
                   : t("common.loading")}
+              </p>
+            )}
+            {(fresh.length > 0 || view.refit) && !view.refitWorkers && (
+              <p className="mt-4 rounded-thumb bg-coral-tint px-4 py-3 text-sm text-coral-text">
+                {t("editor.noRefitWorker")}
               </p>
             )}
             {fresh.length > 0 && (
@@ -316,6 +407,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           <Timeline
             recipe={recipe}
             loaded={loaded.segments}
+            splits={splits.map((x) => toSource(loaded.segments, x))}
             now={now}
             onSeek={(c) => preview.current?.seek(c)}
             onChange={change}
@@ -359,6 +451,8 @@ function Transcript({
   segs,
   loaded,
   now,
+  fixes,
+  onPick,
   onSeek,
   onChange,
 }: {
@@ -366,6 +460,10 @@ function Transcript({
   segs: Segment[]
   loaded: Segment[]
   now: number
+  /** Caption words of the opened version by source start: their (maybe fixed) text. */
+  fixes: Map<number, Fix>
+  /** Double click on a word: edit its caption. */
+  onPick: (captionIndex: number) => void
   onSeek: (sourceMs: number) => void
   onChange: (s: Segment[]) => void
 }) {
@@ -495,6 +593,7 @@ function Transcript({
       {words.map((w, i) => {
         const s = states[i]
         const picked = sel && i >= Math.min(...sel) && i <= Math.max(...sel)
+        const fix = s === "in" ? fixes.get(w.t0_ms) : undefined
         const playing =
           now >= w.t0_ms && now < w.t1_ms && (s === "in" || s === "new")
         return (
@@ -503,7 +602,9 @@ function Transcript({
             {i === firstIn && edge("start")}
             <span
               data-i={i}
-              className={`cursor-pointer rounded-[5px] px-px ${cls[s]} ${picked ? "bg-ink text-on-ink" : playing ? "bg-mint-tint text-mint-text" : "hover:bg-surface-2"}`}
+              title={fix?.text ? w.text : undefined}
+              onDoubleClick={() => fix && onPick(fix.i)}
+              className={`cursor-pointer rounded-[5px] px-px ${cls[s]} ${fix?.text ? "underline decoration-mint-graphic decoration-dotted decoration-2 underline-offset-4" : ""} ${fix?.emphasis ? "font-bold" : ""} ${picked ? "bg-ink text-on-ink" : playing ? "bg-mint-tint text-mint-text" : "hover:bg-surface-2"}`}
               onPointerDown={(e) => {
                 drag.current = {
                   kind: "sel",
@@ -513,7 +614,7 @@ function Transcript({
                 setSel([e.shiftKey && sel ? sel[0] : i, i])
               }}
             >
-              {w.text}
+              {fix?.text ?? w.text}
             </span>{" "}
             {i === lastIn && edge("end")}
           </span>
@@ -545,12 +646,15 @@ function Transcript({
 function Timeline({
   recipe,
   loaded,
+  splits,
   now,
   onSeek,
   onChange,
 }: {
   recipe: ClipRecipe
   loaded: Segment[]
+  /** Split points in source time. */
+  splits: number[]
   now: number
   onSeek: (clipMs: number) => void
   onChange: (s: Segment[]) => void
@@ -676,6 +780,14 @@ function Timeline({
               </div>
             )
           })}
+          {splits.map((x) => (
+            <div
+              key={x}
+              title={t("editor.pos.split")}
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-text"
+              style={{ left: pct(x) }}
+            />
+          ))}
         </div>
       </div>
       <p className="text-xs text-text-muted">{t("editor.timelineHelp")}</p>

@@ -61,6 +61,12 @@ describe("parts", () => {
     expect(partAt(base, segs, 1_000)).toEqual([0, 4_000])
     expect(partAt(base, segs, 5_000)).toEqual([6_000, 10_000])
     expect(partAt(base, [seg(8_000, 20_000)], 1_000)).toBeNull() // new part
+    expect(partAt(base, base.segments, 5_000, [3_000, 7_000])).toEqual([
+      3_000, 7_000,
+    ])
+    expect(partAt(base, base.segments, 8_000, [3_000, 7_000])).toEqual([
+      7_000, 10_000,
+    ])
   })
 })
 
@@ -85,6 +91,9 @@ describe("layout and focus", () => {
     expect(cameraAt(k, 7_999)).toEqual([0.9, 0.3, 1])
     expect(cameraAt(k, 2_000)[0]).toBeCloseTo(0.28) // unchanged before
     expect(cameraAt(k, 9_000)[0]).toBeCloseTo(0.56) // unchanged after
+    expect(
+      cameraAt(keys(setFocus(base, [4_000, 8_000], 0.5, 0.5, 2)), 6_000)[2]
+    ).toBe(2)
     const back = resetPart(r, base, [4_000, 8_000])
     expect(cameraAt(keys(back), 6_000)[0]).toBeCloseTo(0.44)
   })
