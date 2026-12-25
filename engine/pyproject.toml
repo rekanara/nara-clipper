@@ -15,7 +15,7 @@ dependencies = [
   "opencv-python-headless>=5.1.0.95",
   "pillow>=13.0.0",
   "pydantic>=2.9",
-  "yt-dlp==2026.12.6",
+  "yt-dlp==2026.12.12",
 ]
 
 [project.scripts]
