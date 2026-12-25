@@ -5,7 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { ClipRecipe, EditorView, Segment } from "@app/contracts"
+import type {
+  ClipRecipe,
+  ClipVersion,
+  EditorView,
+  Segment,
+} from "@app/contracts"
 import { ApiError } from "@/lib/api-client"
 import { errorText, fmtDuration, useLocale, useT } from "@/i18n"
 import { editorApi, fetchTranscript, type SourceWord } from "./api"
@@ -19,7 +24,11 @@ import {
   toClip,
   toSource,
 } from "./model"
+import { CaptionPanel, HistoryPanel, PositionPanel, TitlePanel } from "./panels"
 import { Preview, type PreviewHandle } from "./preview"
+
+const TABS = ["cut", "position", "caption", "title", "history"] as const
+type Tab = (typeof TABS)[number]
 
 // Longest clip each preset allows (engine presets.py, server recipedomain.PresetMaxMs).
 const MIN = 60_000
@@ -32,6 +41,7 @@ const PRESET_MAX: Record<string, number> = {
   landscape: 60 * MIN,
 }
 const MIN_CLIP = 1000
+const NONE: [number, number][] = []
 
 const same = (a: Segment[], b: Segment[]) =>
   a.length === b.length &&
@@ -73,12 +83,16 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const loaded = view.recipe
+  // The opened version with every edit but the cuts, in its own clip time (edits.ts).
+  const [base, setBase] = useState<ClipRecipe>(loaded)
   const [segs, setSegs] = useState<Segment[]>(loaded.segments)
   const [now, setNow] = useState(0)
+  const [tab, setTab] = useState<Tab>("cut")
+  const [viewing, setViewing] = useState<ClipVersion | null>(null)
   const preview = useRef<PreviewHandle>(null)
-  const recipe = useMemo(() => remap(loaded, segs), [loaded, segs])
+  const recipe = useMemo(() => remap(base, segs), [base, segs])
   const fresh = useMemo(() => newParts(loaded.segments, segs), [loaded, segs])
-  const dirty = !same(segs, loaded.segments)
+  const dirty = base !== loaded || !same(segs, loaded.segments)
   const dur = duration(segs)
   const limit = PRESET_MAX[loaded.outputs[0].preset] ?? Infinity
   const transcript = useQuery({
@@ -87,15 +101,16 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
     staleTime: Infinity,
   })
 
+  const done = (msg: string) => {
+    saved.current = true
+    toast.success(msg)
+    void qc.invalidateQueries({ queryKey: ["run", view.runId] })
+    void navigate({ to: "/app/runs/$id", params: { id: view.runId } })
+  }
   const save = useMutation({
     mutationFn: (r: ClipRecipe) =>
       editorApi.save(view.runId, view.clip.id, view.clip.version, r),
-    onSuccess: () => {
-      saved.current = true
-      toast.success(t("editor.saved"))
-      void qc.invalidateQueries({ queryKey: ["run", view.runId] })
-      void navigate({ to: "/app/runs/$id", params: { id: view.runId } })
-    },
+    onSuccess: () => done(t("editor.saved")),
     onError: (err) => {
       if (err instanceof ApiError && err.code === "CLIP_VERSION_CONFLICT")
         toast.error(errorText(err, locale), {
@@ -141,7 +156,10 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           type="button"
           className="nc-pill"
           disabled={!dirty || save.isPending}
-          onClick={() => setSegs(loaded.segments)}
+          onClick={() => {
+            setBase(loaded)
+            setSegs(loaded.segments)
+          }}
         >
           {t("editor.discard")}
         </button>
@@ -160,11 +178,25 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           className="grid min-w-[280px] flex-[0_1_380px] content-start gap-4"
           aria-label={t("editor.preview")}
         >
+          {viewing && (
+            <div className="flex flex-wrap items-center gap-3 rounded-thumb bg-lilac-tint px-4 py-3 text-sm text-lilac-text">
+              <span className="flex-1">
+                {t("editor.hist.viewing", { v: viewing.version })}
+              </span>
+              <button
+                type="button"
+                className="nc-pill h-9 text-[13px]"
+                onClick={() => setViewing(null)}
+              >
+                {t("editor.hist.back")}
+              </button>
+            </div>
+          )}
           <Preview
             ref={preview}
-            recipe={recipe}
+            recipe={viewing?.recipe ?? recipe}
             proxyUrl={view.proxyUrl}
-            fresh={fresh}
+            fresh={viewing ? NONE : fresh}
             onTime={setNow}
           />
           <div className="flex flex-wrap gap-6 rounded-panel bg-surface px-5 py-4">
@@ -184,7 +216,61 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
         </section>
 
         <section className="grid min-w-0 flex-[1_1_520px] content-start gap-4">
-          <div className="rounded-card bg-surface p-5">
+          <div role="tablist" className="flex flex-wrap gap-2">
+            {TABS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                aria-pressed={tab === k}
+                className="nc-pill"
+                onClick={() => setTab(k)}
+              >
+                {t(`editor.tab.${k}`)}
+              </button>
+            ))}
+          </div>
+          {tab === "position" && (
+            <PositionPanel
+              base={base}
+              loaded={loaded}
+              recipe={recipe}
+              segs={segs}
+              now={now}
+              facesUrl={view.facesUrl}
+              video={() => preview.current?.video() ?? null}
+              onChange={setBase}
+            />
+          )}
+          {tab === "caption" && (
+            <CaptionPanel
+              base={base}
+              segs={segs}
+              now={now}
+              onSeek={(c) => preview.current?.seek(c)}
+              onChange={setBase}
+            />
+          )}
+          {tab === "title" && (
+            <TitlePanel
+              base={base}
+              aiTitle={loaded.meta.title}
+              onChange={setBase}
+            />
+          )}
+          {tab === "history" && (
+            <HistoryPanel
+              runId={view.runId}
+              clipId={view.clip.id}
+              active={view.clip.version}
+              dirty={dirty}
+              viewing={viewing?.version ?? null}
+              onView={setViewing}
+              onRestored={(v) => done(t("editor.hist.restored", { v }))}
+            />
+          )}
+          <div hidden={tab !== "cut"} className="rounded-card bg-surface p-5">
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 className="font-semibold">{t("editor.transcript")}</h2>
               <p className="text-sm text-text-muted">

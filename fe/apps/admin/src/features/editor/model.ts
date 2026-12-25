@@ -11,7 +11,7 @@ import type { ClipRecipe, Keyframe, Segment } from "@app/contracts"
 export type Span = [number, number]
 
 /** One stretch of the new clip that the old segments also covered. */
-interface Piece {
+export interface Piece {
   a: number // new clip time, inclusive
   b: number // new clip time, exclusive
   shift: number // old clip time = new clip time + shift
@@ -84,7 +84,7 @@ export function setEdge(
   return at > last ? add(segs, last, at) : subtract(segs, at, Infinity)
 }
 
-function pieces(from: Segment[], to: Segment[]): Piece[] {
+export function pieces(from: Segment[], to: Segment[]): Piece[] {
   const out: Piece[] = []
   let nOff = 0
   for (const n of to) {

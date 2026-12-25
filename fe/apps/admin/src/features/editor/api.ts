@@ -2,7 +2,13 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 import { authedRequest } from "@/lib/authed-request"
-import type { ClipRecipe, ClipView, EditorView } from "@app/contracts"
+import type {
+  ClipRecipe,
+  ClipVersion,
+  ClipView,
+  EditorView,
+} from "@app/contracts"
+import type { FaceTrack } from "./edits"
 
 const base = (runId: string, clipId: string) => `/runs/${runId}/clips/${clipId}`
 
@@ -14,6 +20,16 @@ export const editorApi = {
     authedRequest<ClipView, { version: number; recipe: ClipRecipe }>(
       `${base(runId, clipId)}/recipe`,
       { method: "PUT", body: { version, recipe } }
+    ),
+  versions: (runId: string, clipId: string) =>
+    authedRequest<ClipVersion[]>(`${base(runId, clipId)}/versions`),
+  version: (runId: string, clipId: string, v: number) =>
+    authedRequest<ClipVersion>(`${base(runId, clipId)}/versions/${v}`),
+  /** Saves version `v` again as a new version; `version` as in save. */
+  restore: (runId: string, clipId: string, version: number, v: number) =>
+    authedRequest<ClipView, { version: number }>(
+      `${base(runId, clipId)}/versions/${v}/restore`,
+      { method: "POST", body: { version } }
     ),
 }
 
@@ -30,4 +46,11 @@ export async function fetchTranscript(url: string): Promise<SourceWord[][]> {
   if (!res.ok) throw new Error(`transcript: ${res.status}`)
   const t = (await res.json()) as { segments: { words: SourceWord[] }[] }
   return t.segments.map((s) => s.words.filter((w) => w.text.trim()))
+}
+
+/** faces.json from its signed URL: face tracks in source time. */
+export async function fetchFaces(url: string): Promise<FaceTrack[]> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`faces: ${res.status}`)
+  return ((await res.json()) as { tracks: FaceTrack[] }).tracks
 }

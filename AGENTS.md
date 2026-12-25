@@ -43,6 +43,6 @@ Server and dashboard come from the `govite-fullstack` boilerplate, a Go port of 
 
 - Admin app: TanStack Router file routes in `src/routes` (thin wiring), pages and API clients in `src/features/<name>`. API base defaults to `/api/v1` (Vite proxy in dev).
 - shadcn: `pnpm dlx shadcn@latest add <name> -c apps/admin` from `fe/`; primitives land in `packages/ui`.
-- Clip editor (`features/editor`, route `/app/runs/$id/clips/$clipId/edit`): state is the segments only; `model.remap(loaded, segments)` derives the recipe from the loaded version every time, so cut parts come back intact. `frame.ts` ports the engine's crop, layout, caption pagination and title card to a canvas; keep it in step with `core/render.py` and `core/captions`.
+- Clip editor (`features/editor`, route `/app/runs/$id/clips/$clipId/edit`): state is `segments` (source time) plus `base`, the opened version with every other edit (focus, layout, captions, title; `edits.ts`) in its own clip time; `model.remap(base, segments)` derives the recipe every time, so cut parts come back intact with their edits. `frame.ts` ports the engine's crop, layout, caption pagination and title card to a canvas; keep it in step with `core/render.py` and `core/captions`.
 - `apps/admin/src/routeTree.gen.ts` is generated; run `pnpm --filter admin exec vite build` after route changes before typecheck.
 - New app (e.g. Astro landing): `apps/<name>`, depend on `@app/ui` / `@app/contracts`.
