@@ -71,10 +71,11 @@ def main() -> None:
             page.set_input_files("input[type=file]", video)
             page.click("button[type=submit]:enabled")
             page.wait_for_url("**/app/runs/*", timeout=60_000)
-            page.locator("a[download]").first.wait_for(timeout=300_000)
+            save = page.locator("button[aria-label^='Download MP4:'], button[aria-label^='Unduh MP4:']").first
+            save.wait_for(timeout=300_000)
             print("ok: clip made")
 
-            page.locator("a[download]").first.click()
+            save.click()
             until("clip saved to Downloads", lambda: set(downloads.glob("clip-01*.mp4")) - before)
             page.on("dialog", lambda d: d.accept())
             until("confirm() answers", lambda: page.evaluate("confirm('Leave?')"), 5)
