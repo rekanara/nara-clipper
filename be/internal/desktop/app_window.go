@@ -9,7 +9,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"log/slog"
+	"os"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -61,8 +63,11 @@ func RunApp(l *Launcher, quit func(), run func(*App) error) {
 		Description:                 "Turns long videos into vertical clips",
 		Logger:                      slog.Default(), // on macOS it starts with its Dock icon; hide() removes it
 		DisableDefaultSignalHandler: true,           // desktopCmd has its own
-		Windows:                     application.WindowsOptions{DisableQuitOnLastWindowClosed: true, WebviewUserDataPath: l.Path("webview")},
-		ShouldQuit:                  w.shouldQuit,
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true, WebviewUserDataPath: l.Path("webview"),
+			AdditionalBrowserArgs: strings.Fields(os.Getenv("NARA_WEBVIEW_ARGS")), // desktop/window.py steers the window
+		},
+		ShouldQuit: w.shouldQuit,
 		RawMessageHandler: func(_ application.Window, msg string, from *application.OriginInfo) {
 			if home := w.home.Load(); home != nil && from != nil {
 				w.message(pageMessage(from.Origin, *home, msg))

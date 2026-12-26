@@ -27,7 +27,7 @@ def main() -> None:
     folder = Path(tempfile.mkdtemp(prefix="nara window "))
     args = f"--remote-debugging-port={PORT}"
     env = {**os.environ, "NARA_DATA_DIR": str(folder), "NARACLIPPER_WHISPER_MODEL": "tiny"}
-    proc = subprocess.Popen([app], env={**env, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": args})
+    proc = subprocess.Popen([app], env={**env, "NARA_WEBVIEW_ARGS": args})
     downloads = Path.home() / "Downloads"
     before = set(downloads.glob("clip-01*.mp4"))
 
@@ -45,15 +45,16 @@ def main() -> None:
 
     try:
         with sync_playwright() as p:
-            browser = None
-            for _ in range(120):
+            browser, why = None, None
+            for _ in range(60):
                 try:
                     browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{PORT}")
                     break
-                except Exception:  # not up yet
+                except Exception as e:  # not up yet
+                    why = e
                     time.sleep(1)
             if not browser:
-                sys.exit("the window did not open")
+                sys.exit(f"cannot reach the window: {why}")
             page = browser.contexts[0].pages[0]
             page.wait_for_url("**/app/new", timeout=120_000)
             print("ok: signed in inside the window")
