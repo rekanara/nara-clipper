@@ -85,7 +85,8 @@ def main() -> None:
                 document.body.append(a); a.click(); a.remove() }"""
             )
             time.sleep(3)
-            open_pages = [x.url for x in browser.contexts[0].pages]
+            # edge://downloads-hub is WebView2's own list of downloads
+            open_pages = [x.url for x in browser.contexts[0].pages if not x.url.startswith("edge://")]
             check(f"a link out does not open in the app: {open_pages}", open_pages == [here])
 
             until("the window shows", visible, 10)
