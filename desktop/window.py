@@ -30,6 +30,12 @@ def main() -> None:
     proc = subprocess.Popen([app], env={**env, "NARA_WEBVIEW_ARGS": args})
     downloads = Path.home() / "Downloads"
     before = set(downloads.glob("clip-01*.mp4"))
+    failed: list[str] = []
+
+    def check(what: str, ok: object) -> None:
+        print("ok:" if ok else "FAILED:", what, flush=True)
+        if not ok:
+            failed.append(what)
 
     def visible() -> bool:
         ps = f"(Get-Process -Id {proc.pid}).MainWindowHandle"
@@ -38,10 +44,11 @@ def main() -> None:
     def until(what: str, ok, seconds: int = 60) -> None:
         for _ in range(seconds * 2):
             if ok():
-                print("ok:", what, flush=True)
-                return
+                break
             time.sleep(0.5)
-        sys.exit(f"failed: {what}")
+        else:
+            return check(what, False)
+        check(what, True)
 
     try:
         with sync_playwright() as p:
@@ -56,6 +63,9 @@ def main() -> None:
             if not browser:
                 sys.exit(f"cannot reach the window: {why}")
             page = browser.contexts[0].pages[0]
+            # Playwright sends downloads to its own folder; give them back to WebView2.
+            browser.new_browser_cdp_session().send("Browser.setDownloadBehavior", {"behavior": "default"})
+            page.on("download", lambda d: print("download started:", d.suggested_filename, flush=True))
             page.wait_for_url("**/app/new", timeout=120_000)
             print("ok: signed in inside the window")
             page.set_input_files("input[type=file]", video)
@@ -75,20 +85,19 @@ def main() -> None:
                 document.body.append(a); a.click(); a.remove() }"""
             )
             time.sleep(3)
-            if page.url != here or len(browser.contexts[0].pages) != 1:
-                sys.exit(f"a link out stayed in the app: {[x.url for x in browser.contexts[0].pages]}")
-            print("ok: a link out does not open in the app")
-            page.evaluate("localStorage.setItem('smoke', 'kept')")
+            open_pages = [x.url for x in browser.contexts[0].pages]
+            check(f"a link out does not open in the app: {open_pages}", open_pages == [here])
 
             until("the window shows", visible, 10)
             subprocess.run(["powershell", "-c", f"(Get-Process -Id {proc.pid}).CloseMainWindow()"], capture_output=True)
             until("closing hides the window", lambda: not visible(), 15)
-            if proc.poll() is not None:
-                sys.exit("closing the window stopped the app")
+            check("the app keeps running when its window closes", proc.poll() is None)
             subprocess.run([app], env=env, timeout=30)  # like clicking the icon again
             until("the icon brings it back", visible, 15)
-            if page.url != here:
-                sys.exit("the page was lost while hidden")
+            check("the page is still the same", page.url == here)
+        if failed:
+            print("Downloads:", [x.name for x in downloads.iterdir()])
+            sys.exit(f"{len(failed)} checks failed")
     except BaseException:
         for log in sorted((folder / "logs").glob("*.log")):
             lines = [x for x in log.read_text(errors="replace").splitlines() if '"msg":"http"' not in x]
