@@ -5291,6 +5291,73 @@
         ]
       }
     },
+    "/api/v1/system/update": {
+      "get": {
+        "operationId": "SystemController_update",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Newer published version, if any",
+        "tags": [
+          "System"
+        ],
+        "description": "version, url (the installer in the desktop app, the upgrade guide on a server) and notesUrl; all null when up to date, on a dev build, or with UPDATE_CHECK=false. GitHub is asked at most once a day."
+      }
+    },
     "/api/v1/webhooks/events": {
       "get": {
         "operationId": "WebhooksController_list",

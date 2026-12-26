@@ -323,6 +323,13 @@ export interface SystemCheck {
   latencyMs: number | null
 }
 
+/** A newer published version; all null when there is none. */
+export interface SystemUpdate {
+  version: string | null
+  url: string | null
+  notesUrl: string | null
+}
+
 export interface SystemStatus {
   version: string | null
   environment: string

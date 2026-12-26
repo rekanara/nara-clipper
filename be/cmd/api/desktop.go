@@ -26,6 +26,7 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/platform/config"
 	postgres "github.com/rekanara/nara-clipper/be/internal/platform/postgres"
 	"github.com/rekanara/nara-clipper/be/internal/platform/postgres/store"
+	sysinfra "github.com/rekanara/nara-clipper/be/internal/system/infrastructure"
 	syshttp "github.com/rekanara/nara-clipper/be/internal/system/interface/http"
 )
 
@@ -205,15 +206,16 @@ func launch(ctx context.Context, l *desktop.Launcher, t *desktop.Tray, open *ato
 
 // checkUpdates shows "Version X is available" in the menu; daily (A13).
 func checkUpdates(ctx context.Context, t *desktop.Tray) {
+	releases := &sysinfra.Releases{Current: syshttp.Version}
 	for {
-		if v, ok := desktop.NewerRelease(ctx, syshttp.Version); ok {
+		if v := releases.Newer(ctx); v != "" {
 			t.Offer(v)
 			return
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(24 * time.Hour):
+		case <-time.After(time.Hour): // Releases itself asks once a day
 		}
 	}
 }

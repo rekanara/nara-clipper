@@ -4,12 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [1.3.2] - 2026-12-26
-
-Fixes for the desktop app on Windows with an NVIDIA card, progress that moves, and clip downloads.
-
-### Upgrade
-- Update both the server and the workers: the download fix is in the server and dashboard, the rest is in the engine. There are no migrations, and 1.3.x servers and workers mix freely.
+### Added
+- The dashboard says when a new version is out: a bar at the top with a **Download** button for your system's installer in the desktop app, and a link to the upgrade guide on a server (for roles that can manage settings). Closing it hides that version only. The server asks GitHub for the latest release at most once a day and sends nothing about your install; `UPDATE_CHECK=false` turns it off.
 
 ### Fixed
 - A computer with an NVIDIA card but without the CUDA 12 libraries, such as a Windows PC with only the graphics driver, transcribes on the CPU. It used to pick the GPU anyway. `naraclipper doctor` says which libraries are missing.
