@@ -15,7 +15,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from naraclipper.core import ffmpeg
+from naraclipper.core import ffmpeg, progress
 from naraclipper.core.models import YUNET, fetch
 
 cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
@@ -131,6 +131,7 @@ def analyze(
     args = ["-f", "mov", "-i", str(work), "-an", "-vf", f"fps={CUT_FPS},scale={dw}:{dh}"]
     for i, buf in enumerate(ffmpeg.frames(args, dw, dh, timeout)):
         t = i * step
+        progress.report(t / duration_ms)
         if i % (CUT_FPS // BASE_FPS) and not _near_cut(t, cuts):
             continue
         img = np.frombuffer(buf, np.uint8).reshape(dh, dw, 3)

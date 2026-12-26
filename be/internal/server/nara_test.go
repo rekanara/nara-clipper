@@ -383,6 +383,12 @@ func TestSweeper(t *testing.T) {
 	if used := r.data()["storage"].(map[string]any)["usedBytes"].(float64); used != 500 {
 		t.Fatalf("usedBytes = %v, want 500 (the kept source)", used)
 	}
+	// A dev build never asks GitHub, so there is no update to offer.
+	r = e.do("GET", "/system/update", nil, bearer(stok))
+	expect(t, r, 200)
+	if v, ok := r.data()["version"]; !ok || v != nil {
+		t.Fatalf("update: %s", r.Raw)
+	}
 }
 
 func TestSetupWizard(t *testing.T) {

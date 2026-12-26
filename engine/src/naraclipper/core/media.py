@@ -150,7 +150,7 @@ def normalize(src: Path, info: MediaInfo, audio_track: int | None, out: Path) ->
         "+faststart",
         str(out),
     ]
-    res = ffmpeg.run(args, timeout=max(600, info.duration_ms / 1000 * 3))
+    res = ffmpeg.run(args, timeout=max(600, info.duration_ms / 1000 * 3), duration_ms=info.duration_ms)
     if res.returncode != 0 or not out.exists():
         raise EngineError(Code.MEDIA_CORRUPT, f"normalize failed: {res.stderr.strip()[-300:]}")
     got = probe(out).duration_ms
@@ -186,6 +186,7 @@ def proxy(work: Path, out: Path, duration_ms: int) -> None:
             str(out),
         ],
         timeout=max(600, duration_ms / 1000 * 2),
+        duration_ms=duration_ms,
     )
     if res.returncode != 0:
         raise EngineError(Code.MEDIA_CORRUPT, f"proxy failed: {res.stderr.strip()[-300:]}")

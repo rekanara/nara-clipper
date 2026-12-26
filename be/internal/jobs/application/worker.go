@@ -206,7 +206,7 @@ func chunkName(prefix string, i int, ext string) string {
 }
 
 func (s *Service) get(ctx context.Context, inputs map[string]string, name, key string) error {
-	u, err := s.Store.GetURL(ctx, key, urlTTL)
+	u, err := s.Store.GetURL(ctx, key, "", urlTTL)
 	inputs[name] = u
 	return err
 }

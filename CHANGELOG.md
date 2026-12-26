@@ -4,6 +4,43 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+The desktop app has its own window, says when a new version is out, and shows what a long video is doing.
+
+### Upgrade
+- Update both the server and the workers: the download fix is in the server and dashboard, the progress and NVIDIA fixes are in the engine. There are no migrations, and workers from 1.1 on keep working with a 1.4 server.
+- Desktop app: install 1.4.0 over the old version. The first start may show the default theme and language once; after that they stay.
+
+### Added
+- The desktop app opens in **its own window** instead of a browser tab, with an icon in the Dock or the taskbar. Closing the window keeps clips going; the icon in the menu bar or system tray brings it back, and **Quit** stops everything, after asking when a video is still being processed. The window remembers its size and place.
+- Downloads in the window go to your Downloads folder, with **Show in folder** on a Mac. Links to other sites open in your browser.
+- The menu has **Open in browser** for those who prefer a tab. The app uses the browser by itself when the window cannot open. On Windows 10 without Microsoft's WebView2, the installer adds it.
+- The dashboard says when a new version is out: a bar at the top with a **Download** button for your system's installer in the desktop app, and a link to the upgrade guide on a server (for roles that can manage settings). Closing it hides that version only. The server asks GitHub for the latest release at most once a day and sends nothing about your install; `UPDATE_CHECK=false` turns it off.
+
+### Fixed
+- The desktop app keeps the theme, the language, a closed update notice and unfinished uploads after a restart. It used to forget them each time.
+- A computer with an NVIDIA card but without the CUDA 12 libraries, such as a Windows PC with only the graphics driver, transcribes on the CPU. It used to pick the GPU anyway. `naraclipper doctor` says which libraries are missing.
+- Progress moves while a video is prepared, transcribed and analyzed, and the running step shows its own percentage. It used to stay at 2% for the whole of "Preparing video", which takes many minutes for a long video.
+- YouTube links show **Downloading video** as its own step with a percentage. It used to be hidden in "Preparing video".
+- A video whose turn has not come says it is waiting for a free worker. Several videos at once all said "Preparing video", although a worker does one at a time.
+- The size limit for links is checked against the 1080p file that is downloaded, not a larger format of the same video.
+- **Download** on a clip saves the file (`clip-01.mp4`) instead of opening the video in place of the dashboard.
+- `worker.log` says which step finished, how long it took, and why one failed.
+
+## [1.3.1] - 2026-12-26
+
+Better framing in podcasts edited from several cameras.
+
+### Upgrade
+- Update the workers: the framing fixes are in the engine. 1.3.0 and 1.3.1 servers and workers mix freely, and there are no migrations.
+- Clips you already have stay as they are. To get the new framing, make clips from the same video again; it is not transcribed again.
+
+### Fixed
+- Top and bottom is used only while both faces are on screen in the same camera shot. In podcasts edited from several cameras, Automatic could show the same person twice or an empty wall; those shots now follow the speaker. Choosing **Top and bottom** yourself works the same way.
+- After a camera cut the frame no longer waits for a speaker the new shot does not show; it goes to the face that is there, on the exact frame of the cut.
+- The results page no longer runs off the side of a phone screen when the video has a long name.
+
 ## [1.3.0] - 2026-12-25
 
 Edit any clip in the dashboard: trim it, cut words out, move the camera, change the layout, fix captions and add a title, with a live preview in the browser. Saving renders only that clip again, and every save is a version you can restore.

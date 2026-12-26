@@ -273,9 +273,9 @@ func (r Repository) ActiveJobs(ctx context.Context, runID, analysisID *string) (
 	})
 }
 
-func (r Repository) StageJobs(ctx context.Context, runID, analysisID *string) ([]domain.StageJob, error) {
+func (r Repository) StageJobs(ctx context.Context, runID, analysisID, sourceID *string) ([]domain.StageJob, error) {
 	rows, err := run(ctx, r, func(q *store.Queries) ([]store.StageJobsRow, error) {
-		return q.StageJobs(ctx, store.StageJobsParams{RunID: runID, AnalysisID: analysisID})
+		return q.StageJobs(ctx, store.StageJobsParams{RunID: runID, AnalysisID: analysisID, SourceID: sourceID})
 	})
 	return mapped(rows, err, func(s store.StageJobsRow) domain.StageJob {
 		return domain.StageJob{Kind: s.Kind, Status: s.Status, Progress: s.Progress, ChunkIndex: s.ChunkIndex}
@@ -572,8 +572,8 @@ func (r Repository) SetSourceStatus(ctx context.Context, id, status string, code
 // Storage adapts *storage.Store.
 type Storage struct{ Store *storage.Store }
 
-func (s Storage) GetURL(ctx context.Context, key string, ttl time.Duration) (string, error) {
-	return s.Store.SignedURL(ctx, key, "", ttl)
+func (s Storage) GetURL(ctx context.Context, key, downloadAs string, ttl time.Duration) (string, error) {
+	return s.Store.SignedURL(ctx, key, downloadAs, ttl)
 }
 
 func (s Storage) PutURL(ctx context.Context, key string, ttl time.Duration) (string, error) {

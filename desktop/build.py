@@ -122,21 +122,71 @@ def ffmpeg(res: Path) -> None:
     shutil.rmtree(out / root)
 
 
+def windows_resources(version: str) -> None:
+    """The .exe icon (ID 3 is what Wails gives the window), version details and
+    manifest, as a .syso the Go linker picks up."""
+    fixed = version.split("-")[0] + ".0"
+    spec = HERE / ".cache" / "winres.json"
+    spec.parent.mkdir(exist_ok=True)
+    spec.write_text(
+        json.dumps(
+            {
+                "RT_GROUP_ICON": {"#3": {"0000": "../icons/app.ico"}},
+                "RT_MANIFEST": {
+                    "#1": {
+                        "0409": {
+                            "identity": {"name": "NaraClipper", "version": fixed},
+                            "description": "Nara Clipper",
+                            "minimum-os": "win10",
+                            "execution-level": "as invoker",
+                            "dpi-awareness": "per monitor v2",
+                            "use-common-controls-v6": True,
+                        }
+                    }
+                },
+                "RT_VERSION": {
+                    "#1": {
+                        "0000": {
+                            "fixed": {"file_version": fixed, "product_version": fixed},
+                            "info": {
+                                "0409": {
+                                    "CompanyName": "Rekanara Digital Labs",
+                                    "FileDescription": "Nara Clipper",
+                                    "FileVersion": version,
+                                    "ProductName": "Nara Clipper",
+                                    "ProductVersion": version,
+                                    "LegalCopyright": "© 2026 Rekanara Digital Labs, AGPL-3.0",
+                                }
+                            },
+                        }
+                    }
+                },
+            }
+        )
+    )
+    tool = "github.com/tc-hib/go-winres@v0.3.3"
+    run("go", "run", tool, "make", "--in", spec, "--arch", "amd64", "--out", ROOT / "be" / "cmd" / "api" / "rsrc")
+
+
 def launcher(dest: Path, version: str) -> None:
     flags = f"-s -w -X github.com/rekanara/nara-clipper/be/internal/system/interface/http.Version={version}"
     if not MAC:
-        flags += " -H=windowsgui"  # no console window behind the tray icon
+        flags += " -H=windowsgui"  # no console window behind the app
+        windows_resources(version)
+    since = "-mmacosx-version-min=13.0"  # as in Info.plist
     run(
         "go",
         "build",
         "-trimpath",
+        "-tags",
+        "production",  # Wails: no developer tools in the window
         "-ldflags",
         flags,
         "-o",
         dest,
         "./cmd/api",
         cwd=ROOT / "be",
-        env={"CGO_ENABLED": "1" if MAC else "0"},
+        env={"CGO_ENABLED": "1", "CGO_CFLAGS": f"-O2 {since}", "CGO_LDFLAGS": since} if MAC else {"CGO_ENABLED": "0"},
     )
 
 
@@ -175,9 +225,10 @@ def mac(version: str, stage: Path, out: Path, web: Path) -> Path:
 def win(version: str, stage: Path, out: Path, web: Path) -> Path:
     launcher(stage / "NaraClipper.exe", version)
     resources(stage, version, web)
+    webview = fetch("webview2")
     iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
     name = f"nara-clipper-{version}-windows-x64"
-    run(iscc, f"/DVersion={version}", f"/DStage={stage}", f"/DOut={out}", f"/DName={name}", HERE / "NaraClipper.iss")
+    run(iscc, f"/DVersion={version}", f"/DStage={stage}", f"/DOut={out}", f"/DName={name}", f"/DWebView={webview}", HERE / "NaraClipper.iss")
     return out / f"{name}.exe"
 
 

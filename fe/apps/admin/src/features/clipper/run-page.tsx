@@ -16,6 +16,7 @@ import {
 } from "@app/ui/components/dialog"
 import { ConfirmAction } from "@/components/confirm-action"
 import { useAuth } from "@/lib/auth-context"
+import { saveUrl } from "@/lib/download"
 import {
   errorText,
   fmtBytes,
@@ -38,7 +39,7 @@ export function RunPage({ id }: { id: string }) {
   if (!run.data) return <p className="text-text-muted">{t("run.notFound")}</p>
   const r = run.data
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Header run={r} />
       {isActive(r.status) ? <Progress run={r} /> : <Results run={r} />}
     </div>
@@ -105,7 +106,9 @@ function Progress({ run }: { run: RunView }) {
   const t = useT()
   const locale = useLocale()
   const qc = useQueryClient()
-  const current = run.stages.find((s) => s.status === "running")
+  const current = run.stages.find(
+    (s) => s.status === "running" || s.status === "queued"
+  )
   const cancel = useMutation({
     mutationFn: () => runsApi.cancel(run.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["run", run.id] }),
@@ -345,6 +348,10 @@ function ClipCard({
             <a
               href={clip.videoUrl}
               download
+              onClick={(e) => {
+                e.preventDefault()
+                if (clip.videoUrl) saveUrl(clip.videoUrl)
+              }}
               className="inline-flex h-10 items-center rounded-full bg-mint px-4 text-sm font-semibold text-on-mint"
             >
               {t("clip.download")}
@@ -397,7 +404,7 @@ function BundleButton({ run }: { run: RunView }) {
         if (stop) return
         if (b.status === "READY" && b.url) {
           setWaiting(false)
-          window.location.assign(b.url)
+          saveUrl(b.url)
         } else if (b.status === "FAILED") {
           setWaiting(false)
           toast.error(t("bundle.failed"))

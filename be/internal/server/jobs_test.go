@@ -190,10 +190,12 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 	// A 1.0 worker would ignore layouts and the active speaker (D52).
 	old["engine_version"] = "1.0.3"
 	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
-	// 1.2 kept the worker contract and 1.3 only added recipe.refit: 1.1, 1.2 and 1.3 workers all register (D54, M11 A11).
-	old["engine_version"] = "1.4.0"
+	// 1.2 kept the worker contract and 1.3 only added recipe.refit: workers from 1.1 to 1.4 all register (D54, M11 A11).
+	old["engine_version"] = "1.5.0"
 	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
 	old["engine_version"] = "1.2.0"
+	expect(t, e.wdo("/register", tok, old), 200)
+	old["engine_version"] = "1.4.0"
 	expect(t, e.wdo("/register", tok, old), 200)
 	old["engine_version"] = "1.3.0"
 	expect(t, e.wdo("/register", tok, old), 200)
@@ -234,6 +236,10 @@ func TestRunPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("idempotency: %v %v", run, again)
 	}
 	id := run["id"].(string)
+	prepare := func() map[string]any { return e.runStatus(tok, id)["stages"].([]any)[0].(map[string]any) }
+	if st := prepare(); st["key"] != "prepare" || st["status"] != "queued" { // no worker has it yet
+		t.Fatalf("stage before a claim: %v", st)
+	}
 
 	prep := e.claim(wk)
 	if prep["kind"] != "media.prepare" || prep["inputs"].(map[string]any)["source"] == nil || prep["lease_until"] == nil {
@@ -245,6 +251,9 @@ func TestRunPipelineEndToEnd(t *testing.T) {
 	expect(t, r, 200)
 	if r.data()["cancel"] != false {
 		t.Fatalf("heartbeat: %s", r.Raw)
+	}
+	if st := prepare(); st["status"] != "running" || st["progress"] != 0.5 {
+		t.Fatalf("stage while preparing: %v", st)
 	}
 	// An output outside the job's place is refused.
 	expect(t, e.wdo("/jobs/"+prep["id"].(string)+"/uploads", wk, map[string]any{"files": []string{"../x"}}), 400, "JOB_OUTPUT_INVALID")
@@ -316,6 +325,10 @@ func TestRunPipelineEndToEnd(t *testing.T) {
 	c0, c1 := clips[0].(map[string]any), clips[1].(map[string]any)
 	if c0["status"] != "READY" || c0["videoUrl"] == nil || c1["status"] != "FAILED" || !strings.HasPrefix(c1["error"].(string), "RECIPE_INVALID") {
 		t.Fatalf("clips: %v", clips)
+	}
+	// Storage is another origin, so only a file name in the link makes Download save it.
+	if u := c0["videoUrl"].(string); !strings.Contains(u, "clip-01.mp4") {
+		t.Fatalf("clip link does not download: %s", u)
 	}
 	for _, ev := range []string{"analysis.completed", "recipe.rendered", "run.completed"} {
 		if e.count(`SELECT count(*) FROM outbox_event WHERE type = $1`, ev) == 0 {

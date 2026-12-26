@@ -6,7 +6,6 @@ package desktop
 import (
 	"context"
 	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -34,7 +33,7 @@ func OpenURL(url string) error {
 }
 
 // One launcher per user: the first listens on a control port (written to
-// launcher.port) and a second start just asks it to open the dashboard. The
+// launcher.port) and a second start just asks it to show the dashboard. The
 // key from secrets.env (owner-only) keeps other accounts on the computer out.
 // ponytail: two launches in the same instant can both start; a lock file
 // fixes that if it ever shows up.
@@ -94,8 +93,9 @@ func (l *Launcher) Listen(ctx context.Context, open, quit func()) error {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		go fn()
 		w.WriteHeader(http.StatusNoContent)
+		_ = http.NewResponseController(w).Flush() // quit closes this server: answer first
+		go fn()
 	})}
 	go func() {
 		<-ctx.Done()
@@ -112,46 +112,3 @@ func (l *Launcher) Done() { _ = os.Remove(l.Path("launcher.port")) }
 
 // ReleasesURL is where the update notice points.
 const ReleasesURL = "https://github.com/rekanara/nara-clipper/releases/latest"
-
-// NewerRelease reports the latest published version when it is newer than
-// current ("1.2.0"). Any failure means no notice: it is only a hint.
-func NewerRelease(ctx context.Context, current string) (string, bool) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/repos/rekanara/nara-clipper/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "nara-clipper-desktop")
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", false
-	}
-	defer res.Body.Close()
-	var rel struct {
-		Tag string `json:"tag_name"`
-	}
-	if res.StatusCode != http.StatusOK || json.NewDecoder(res.Body).Decode(&rel) != nil {
-		return "", false
-	}
-	latest := strings.TrimPrefix(rel.Tag, "v")
-	return latest, newer(latest, current)
-}
-
-// newer compares dotted versions numerically: 1.10.0 > 1.9.2. A version
-// that does not parse (a dev build) never counts as newer or older.
-func newer(a, b string) bool {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	if len(pa) != 3 || len(pb) != 3 {
-		return false
-	}
-	for i := range 3 {
-		x, err1 := strconv.Atoi(pa[i])
-		y, err2 := strconv.Atoi(pb[i])
-		if err1 != nil || err2 != nil {
-			return false
-		}
-		if x != y {
-			return x > y
-		}
-	}
-	return false
-}

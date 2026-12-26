@@ -21,17 +21,25 @@ A real run, sped up: 12 minutes of processing on a CPU-only worker. Clip 1 follo
 
 ## Screenshots
 
-Dark mode with the Nara theme is the default; the dashboard follows the browser language (Bahasa Indonesia or English, switchable in one click; these shots use English). Names, emails and the demo video are made up.
+Dark mode with the Nara theme is the default; the dashboard follows the browser language (Bahasa Indonesia or English, switchable in one click; these shots use English). Names and emails in the admin shots are made up.
 
-Clipper (one-click flow):
+Clipper (one-click flow), the same in the desktop app and on a server:
 
 | | |
 | --- | --- |
 | ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
 | ![Results](screenshots/clipper-results.png) Results: word-by-word captions, MP4/ZIP, rerun | ![History](screenshots/clipper-history.png) History |
-| ![Workers](screenshots/clipper-workers.png) Workers and install command | ![Settings](screenshots/clipper-settings.png) Clip defaults |
+| ![Workers](screenshots/clipper-workers.png) Workers: the desktop app brings its own | ![Settings](screenshots/clipper-settings.png) Clip defaults |
 | ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Users, light](screenshots/users-light.png) Users, light |
 | ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
+
+Clip editor:
+
+| | |
+| --- | --- |
+| ![Cut](screenshots/editor-cut.png) Cut words out of the transcript, with a live preview | ![Position](screenshots/editor-position.png) Position: focus, zoom and layout per part |
+| ![Captions](screenshots/editor-captions.png) Captions: fix or highlight a word, change the style | ![Title](screenshots/editor-title.png) Title at the start of the clip |
+| ![History](screenshots/editor-history.png) Version history: view or restore | ![Editor, light](screenshots/editor-light.png) Editor, light |
 
 Admin (from the boilerplate, plus the worker queue):
 
@@ -62,7 +70,13 @@ Admin (from the boilerplate, plus the worker queue):
 
 ## Desktop app (beta)
 
-For one person on one computer: download the installer for macOS (Apple Silicon) or Windows (x64) from [Releases](https://github.com/rekanara/nara-clipper/releases/latest), open it, and the dashboard opens in your browser. No Docker, no terminal, no sign-in; everything (database, videos, clips) stays in your user folder. The installers are not signed yet, so macOS asks you to allow it once in **System Settings → Privacy & Security → Open Anyway**, and Windows SmartScreen needs **More info → Run anyway**. Check the SHA-256 in the release notes first.
+For one person on one computer: download the installer for macOS (Apple Silicon) or Windows (x64) from [Releases](https://github.com/rekanara/nara-clipper/releases/latest), open it, and Nara Clipper opens in its own window. No Docker, no terminal, no sign-in; everything (database, videos, clips) stays in your user folder. The installers are not signed yet, so macOS asks you to allow it once in **System Settings → Privacy & Security → Open Anyway**, and Windows SmartScreen needs **More info → Run anyway**. Check the SHA-256 in the release notes first.
+
+![The Nara Clipper window on a Mac, on the Create clips page](screenshots/desktop-window.png)
+
+Closing the window does not stop your clips: the app stays in the menu bar (macOS) or the system tray (Windows) until you quit it there. The window uses the web view of the system (WebKit, or WebView2 on Windows, which the installer adds when it is missing); **Open in browser** in the same menu shows the dashboard in a tab instead.
+
+<img src="screenshots/desktop-menu.png" alt="The Nara Clipper menu in the macOS menu bar: Open Nara Clipper, Open in browser, Open data folder, Open logs folder, Quit" width="144">
 
 ## Setup
 

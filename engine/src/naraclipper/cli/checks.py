@@ -73,7 +73,9 @@ def gpu_check() -> Check:
     try:
         import ctranslate2
 
-        n = ctranslate2.get_cuda_device_count()
+        from naraclipper.core.transcribe.adapters import cuda_devices
+
+        n, found = cuda_devices(), ctranslate2.get_cuda_device_count()
     except Exception as e:  # noqa: BLE001 - a broken CUDA install must not crash doctor
         return Check(
             "gpu",
@@ -83,6 +85,13 @@ def gpu_check() -> Check:
         )
     if n > 0:
         return Check("gpu", "ok", f"{n} CUDA device(s): whisper large-v3-turbo")
+    if found > 0:
+        return Check(
+            "gpu",
+            "warn",
+            "NVIDIA GPU found, but not the CUDA 12 libraries: transcribing on the CPU with whisper small",
+            "Install the CUDA 12 runtime and cuDNN 9 to use the GPU, or ignore to stay on the CPU.",
+        )
     return Check(
         "gpu",
         "warn",

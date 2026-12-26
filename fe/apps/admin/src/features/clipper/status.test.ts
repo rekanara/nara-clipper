@@ -29,6 +29,13 @@ describe("run status helpers", () => {
     expect(stageMeta({ ...s, key: "select", status: "waiting" })).toEqual({
       key: "stage.meta.waiting",
     })
+    expect(stageMeta({ ...s, key: "download", total: 0 })).toEqual({
+      key: "stage.meta.percent",
+      vars: { percent: 30 },
+    })
+    expect(stageMeta({ ...s, status: "queued" })).toEqual({
+      key: "stage.meta.queued",
+    })
     expect(errorCode("E_RENDER_FAILED: boom")).toBe("E_RENDER_FAILED")
   })
 

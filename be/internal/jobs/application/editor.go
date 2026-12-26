@@ -110,7 +110,7 @@ func (s *Service) Editor(ctx context.Context, runID, clipID string) (EditorView,
 	}
 	out.RefitWorkers = n > 0
 	for name, dst := range map[string]*string{"proxy.mp4": &out.ProxyURL, "transcript.json": &out.TranscriptURL, "faces.json": &out.FacesURL} {
-		if *dst, err = s.Store.GetURL(ctx, analysisKey(t, *run.AnalysisID, name), downloadTTL); err != nil {
+		if *dst, err = s.Store.GetURL(ctx, analysisKey(t, *run.AnalysisID, name), "", downloadTTL); err != nil {
 			return out, err
 		}
 	}

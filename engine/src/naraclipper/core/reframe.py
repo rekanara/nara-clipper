@@ -7,6 +7,7 @@ All positions are fractions of the source frame. Times are source ms unless name
 """
 
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any
 
 from naraclipper.core.errors import Code, Warning
@@ -25,6 +26,7 @@ MIN_SHOT_MS = 1500  # a speaker shot lasts at least this long (plan M8 A2)
 FLIP_MS = 500  # shorter speaker changes are noise, not a turn
 STACK_SWITCHES, STACK_WINDOW_MS, STACK_PAD_MS = 3, 10_000, 1000  # back-and-forth -> stack (plan M8 A4)
 STACK_HEADROOM = 3.0  # stack region height in face heights
+STACK_BOTH = 0.8  # share of a camera shot in which two faces must be on screen together
 
 Shot = tuple[int, int, int]  # source from_ms, to_ms, track id
 
@@ -123,10 +125,13 @@ def camera_path(
             sid = next((tid for a, b, tid in shots or [] if a <= t < b), -1)
             cut = k != scene_k or sid != shot_id
             if cut:
+                if scenes and k != scene_k and scene_k != -1:  # cut on the camera cut, not on the next step
+                    clip_t = min(clip_t, clip0 + max(0, scenes[k]["start_ms"] - seg["start_ms"]))
                 scene_k, shot_id = k, sid
-                if sid in by_id:
-                    target = by_id[sid]
-                else:
+                target = by_id.get(sid)
+                end = scenes[k]["end_ms"] if scenes else seg["end_ms"]
+                # The speaker is held across a camera cut, but this shot may not show them at all.
+                if target is None or not any(t <= x["t_ms"] < end for x in target["boxes"]):
                     target = _target_track(tracks, scenes[k], seg["start_ms"], seg["end_ms"]) if scenes else None
             face = box_at(target, t) if target else None
             if face is None:
@@ -319,6 +324,44 @@ def stack_rects(
     return {"top": rects[0], "bottom": rects[1]}
 
 
+def stack_parts(
+    tracks: list[dict[str, Any]],
+    scenes: list[dict[str, Any]],
+    windows: list[tuple[int, int]],
+    sw: int,
+    sh: int,
+    ow: int,
+    oh: int,
+) -> list[tuple[int, int, dict[str, dict[str, float]]]]:
+    """The camera shots inside `windows` that show two faces at once, each with its own two regions.
+
+    An edited podcast cuts between cameras: a close-up has one face, and the regions of another shot would
+    show the same person twice or an empty wall.
+    """
+    out = []
+    for lo, hi in windows:
+        for s in scenes or [{"start_ms": lo, "end_ms": hi}]:
+            a, b = max(lo, s["start_ms"]), min(hi, s["end_ms"])
+            if b - a < MIN_SHOT_MS:
+                continue
+            here = [tr for tr in tracks if any(a <= x["t_ms"] < b for x in tr["boxes"])]
+            times = range(a, b, 2 * STEP_MS)
+            pairs: dict[tuple[int, int], int] = {}
+            both = 0
+            for t in times:
+                on = [i for i, tr in enumerate(here) if box_at(tr, t)]
+                both += len(on) >= 2
+                for p in combinations(on, 2):
+                    pairs[p] = pairs.get(p, 0) + 1
+            if both < STACK_BOTH * len(times):
+                continue
+            i, j = max(pairs, key=lambda p: pairs[p])
+            rects = stack_rects([here[i], here[j]], a, b, sw, sh, ow, oh)
+            if rects:
+                out.append((a, b, rects))
+    return out
+
+
 def plan_layout(
     mode: str,
     base: dict[str, Any],
@@ -329,11 +372,12 @@ def plan_layout(
     sh: int,
     ow: int,
     oh: int,
+    scenes: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[Shot]]:
     """Layout spans (clip time) and speaker shots (source time) for a one-segment clip (plan M8 A3-A5).
 
     `base` is the fallback layout from the scene rules (PRD 6.4); only crop_follow clips with two or more
-    faces change. `stack` needs a portrait output; elsewhere it follows the speaker.
+    faces change. `stack` needs a portrait output and both faces on screen; elsewhere it follows the speaker.
     """
     a, b = seg["start_ms"], seg["end_ms"]
     dur = b - a
@@ -342,20 +386,18 @@ def plan_layout(
         return [{"from_ms": 0, "to_ms": dur, "type": "full_blur"}], []
     if base["type"] != "crop_follow":
         return [base], shots
-    portrait = oh > ow
-    rects = stack_rects(tracks, a, b, sw, sh, ow, oh) if portrait and mode in ("stack", "auto") else None
-    if rects is None or mode == "speaker":
+    if oh <= ow or mode == "speaker":
         return [base], shots
-    if mode == "stack":
-        return [{"from_ms": 0, "to_ms": dur, "type": "stack", **rects}], []
+    windows = [(a, b)] if mode == "stack" else stack_windows(turns, a, b)
     spans: list[dict[str, Any]] = []
     t = 0
-    for lo, hi in stack_windows(turns, a, b):
-        r = stack_rects(tracks, lo, hi, sw, sh, ow, oh) or rects
+    for lo, hi, r in stack_parts(tracks, scenes or [], windows, sw, sh, ow, oh):
         if lo - a > t:
             spans.append({"from_ms": t, "to_ms": lo - a, "type": "crop_follow"})
         spans.append({"from_ms": lo - a, "to_ms": hi - a, "type": "stack", **r})
         t = hi - a
+    if not spans:
+        return [base], shots
     if t < dur:
         spans.append({"from_ms": t, "to_ms": dur, "type": "crop_follow"})
     return spans, shots

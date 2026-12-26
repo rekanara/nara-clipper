@@ -269,6 +269,10 @@ func wire(d Deps) (handlers, Background) {
 	if d.Redis != nil {
 		redisPing = func(ctx context.Context) error { return d.Redis.Ping(ctx).Err() }
 	}
+	var newer func(context.Context) string // nil: UPDATE_CHECK=false
+	if d.Cfg.UpdateCheck {
+		newer = (&sysinfra.Releases{Current: syshttp.Version}).Newer
+	}
 	system := &sysapp.Service{DB: d.Pool.Ping, Redis: redisPing, Cleaner: sysinfra.Cleaner{Pool: d.Pool},
 		RetentionDays: func(ctx context.Context) int { days, _ := setting(ctx); return days }}
 
@@ -309,7 +313,7 @@ func wire(d Deps) (handlers, Background) {
 					q.OldestWaitSeconds = int64(time.Since(*h.OldestQueuedAt).Seconds())
 				}
 				return q, err
-			}},
+			}, Newer: newer, Desktop: d.Cfg.Desktop},
 		sources: sourcehttp.Handler{Svc: sources},
 		ai:      aihttp.Handler{Svc: ai},
 		setup:   setuphttp.Handler{Svc: setup},
