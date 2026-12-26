@@ -13,6 +13,8 @@ import {
   subtract,
   toClip,
   toSource,
+  moveSegEdge,
+  nearestClip,
 } from "./model"
 
 const seg = (start_ms: number, end_ms: number) => ({ start_ms, end_ms })
@@ -132,5 +134,24 @@ describe("remap", () => {
     const cut = [seg(10_000, 13_000), seg(15_000, 20_000)]
     const back = add(cut, 13_000, 15_000)
     expect(remap(base, back).captions.words).toEqual(base.captions.words)
+  })
+})
+
+describe("trimming on the timeline", () => {
+  const two = [seg(1_000, 3_000), seg(5_000, 8_000)]
+  it("moves one edge, up to its neighbour and never past itself", () => {
+    expect(moveSegEdge(two, 1, "start", 4_000)[1]).toEqual(seg(4_000, 8_000))
+    expect(moveSegEdge(two, 0, "end", 2_000)[0]).toEqual(seg(1_000, 2_000))
+    expect(moveSegEdge(two, 0, "end", 9_000)).toEqual([seg(1_000, 8_000)])
+    expect(moveSegEdge(two, 0, "end", 0)[0]).toEqual(seg(1_000, 1_300))
+  })
+  it("finds the nearest clip time of a cut", () => {
+    expect(nearestClip(two, 0)).toBe(0)
+    expect(nearestClip(two, 4_000)).toBe(2_000)
+    expect(nearestClip(two, 6_000)).toBe(3_000)
+    expect(nearestClip(two, 9_000)).toBe(4_999)
+  })
+  it("leaves the recipe as it is when no segment changed", () => {
+    expect(remap(base, [...base.segments])).toBe(base)
   })
 })

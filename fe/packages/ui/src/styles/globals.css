@@ -164,3 +164,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Sliders: browsers darken the track themselves next to a light accent colour. */
+.nc-range {
+  appearance: none;
+  height: 20px;
+  background: linear-gradient(var(--nc-surface-3), var(--nc-surface-3)) center /
+    100% 6px no-repeat;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.nc-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--nc-mint-graphic);
+}
+.nc-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--nc-mint-graphic);
+}

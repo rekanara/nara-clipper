@@ -79,6 +79,18 @@ def test_ytdlp_checks_limits_before_download(tmp_path: Path) -> None:
     assert all("--no-playlist" in c and "--ignore-config" in c for c in calls)
 
 
+def test_ytdlp_falls_back_to_1080p_when_the_larger_file_is_over_the_limit(tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        big = "height<=1440" in cmd[cmd.index("-f") + 1]
+        meta = {"id": "a", "duration": 60, "height": 1440 if big else 1080, "filesize_approx": 200 if big else 50}
+        return fake_ytdlp(meta, calls)(cmd, **kw)  # type: ignore[no-any-return]
+
+    YtDlp(run).fetch("https://youtu.be/a", tmp_path, 3600, max_bytes=100)
+    assert "height<=1080" in calls[-1][calls[-1].index("-f") + 1]
+
+
 # --- stage error mapping ------------------------------------------------------------------------------
 
 
@@ -349,7 +361,7 @@ def test_download_progress_counts_the_files_on_disk(tmp_path: Path, monkeypatch:
 
     def run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         if "--dump-single-json" in cmd:
-            assert "height<=1080" in cmd[cmd.index("-f") + 1]  # sized for the format we download
+            assert "height<=1440" in cmd[cmd.index("-f") + 1]  # sized for the format we download
             return subprocess.CompletedProcess(cmd, 0, json.dumps({"id": "a", "duration": 60, "filesize_approx": 100}))
         (tmp_path / "download.f137.mp4.part").write_bytes(b"x" * 25)
         time.sleep(1.3)
@@ -358,3 +370,8 @@ def test_download_progress_counts_the_files_on_disk(tmp_path: Path, monkeypatch:
 
     YtDlp(run).fetch("https://youtu.be/a", tmp_path, max_duration_s=3600, max_bytes=1000)
     assert seen == [0.25]
+
+
+def test_render_workers_say_they_draw_watermarks() -> None:
+    assert "render.watermark" in loop.capabilities(["render.final"])["kinds"]
+    assert loop.capabilities(["llm.ping"])["kinds"] == ["llm.ping"]

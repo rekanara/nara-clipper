@@ -80,6 +80,13 @@ def probe(path: Path) -> MediaInfo:
     )
 
 
+def untagged_matrix(path: Path, height: int) -> str:
+    """Filter suffix for a video without a colour label: HD is BT.709 to every player, while FFmpeg assumes SD."""
+    streams = ffmpeg.probe(path, ffmpeg.sniff(path)).get("streams", [])
+    space = next((s.get("color_space", "") for s in streams if s.get("codec_type") == "video"), "")
+    return ",scale=in_color_matrix=bt709" if height >= 720 and space in ("", "unknown") else ""
+
+
 def target_fps(fps: float) -> int:
     return min(TARGET_FPS, key=lambda t: abs(t - fps)) if fps > 0 else 30
 
@@ -162,7 +169,7 @@ def normalize(src: Path, info: MediaInfo, audio_track: int | None, out: Path) ->
 
 
 def proxy(work: Path, out: Path, duration_ms: int) -> None:
-    """540p low-bitrate copy for the editor preview (Phase 2) and the dashboard player."""
+    """720p copy for the editor preview: a 9:16 crop of it is still 405 px wide."""
     res = ffmpeg.run(
         [
             "-f",
@@ -170,13 +177,13 @@ def proxy(work: Path, out: Path, duration_ms: int) -> None:
             "-i",
             str(work),
             "-vf",
-            "scale=-2:540",
+            "scale=-2:720",
             "-c:v",
             "libx264",
             "-preset",
             "veryfast",
             "-crf",
-            "28",
+            "24",
             "-c:a",
             "aac",
             "-b:a",

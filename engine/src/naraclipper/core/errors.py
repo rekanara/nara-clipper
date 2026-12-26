@@ -25,6 +25,7 @@ class Code(StrEnum):
     # Not in the PRD table: a model in the chain failed and the next one took over (decision D50).
     LLM_FALLBACK = "W_LLM_FALLBACK"
     SPEAKER_UNAVAILABLE = "W_SPEAKER_UNAVAILABLE"
+    WATERMARK_SKIPPED = "W_WATERMARK_SKIPPED"
 
 
 class ExitCode(IntEnum):

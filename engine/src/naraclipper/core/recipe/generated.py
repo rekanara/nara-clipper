@@ -131,6 +131,10 @@ class OverlayAnchor(StrEnum):
     BOTTOM_LEFT = "bottom_left"
     BOTTOM_RIGHT = "bottom_right"
     CENTER = "center"
+    TOP_CENTER = "top_center"
+    BOTTOM_CENTER = "bottom_center"
+    CENTER_LEFT = "center_left"
+    CENTER_RIGHT = "center_right"
 
 
 class CreatedBy(StrEnum):
@@ -205,6 +209,10 @@ class Overlay(BaseModel):
     asset: str | None = None
     text: str | None = None
     anchor: OverlayAnchor | None = None
+    width: Annotated[
+        float | None, Field(description="Watermark width as a share of the frame width.", ge=0.05, le=0.6)
+    ] = None
+    opacity: Annotated[float | None, Field(ge=0.1, le=1.0)] = None
     from_ms: Ms
     to_ms: Annotated[int | None, Field(ge=0)]
 

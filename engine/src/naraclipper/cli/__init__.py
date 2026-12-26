@@ -183,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--source", type=Path, required=True, help="working copy (work.mp4 from analyze)")
     rd.add_argument("--out", type=Path, required=True)
     rd.add_argument("--aspect", help="which output of the recipe; default: the first")
-    rd.add_argument("--encoder", help="force an encoder (libx264, h264_videotoolbox, ...)")
+    rd.add_argument("--encoder", help="force an encoder (libx264, h264_nvenc, ...)")
     mo = sub.add_parser("moments", help="ranked moments from an analysis dir")
     mo.add_argument("analysis", type=Path)
     mo.add_argument("--out", type=Path, required=True)

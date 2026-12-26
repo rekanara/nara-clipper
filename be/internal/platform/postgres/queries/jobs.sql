@@ -38,8 +38,8 @@ UPDATE worker SET status = 'OFFLINE' WHERE status = 'ONLINE' AND last_seen_at < 
 -- name: CountOnlineWorkers :one
 SELECT count(*) FROM worker WHERE status = 'ONLINE';
 
--- name: CountRefitWorkers :one
-SELECT count(*) FROM worker WHERE status = 'ONLINE' AND (tenant_id IS NULL OR tenant_id = $1) AND capabilities->'kinds' ? 'recipe.refit';
+-- name: CountWorkersWith :one
+SELECT count(*) FROM worker WHERE status = 'ONLINE' AND (tenant_id IS NULL OR tenant_id = sqlc.arg(tenant_id)) AND capabilities->'kinds' @> to_jsonb(sqlc.arg(kind)::text);
 
 -- name: InsertJob :execrows
 INSERT INTO jobs (id, tenant_id, kind, params, priority, run_id, analysis_id, source_id, clip_id, chunk_index, dedup_key)
@@ -53,6 +53,7 @@ UPDATE jobs SET status = 'CLAIMED', worker_id = sqlc.arg(worker_id), lease_until
 WHERE id = (
     SELECT j.id FROM jobs j
     WHERE j.status = 'QUEUED' AND j.kind = ANY(sqlc.arg(kinds)::text[]) AND j.run_after <= now()
+        AND (j.params->>'needs' IS NULL OR j.params->>'needs' = ANY(sqlc.arg(kinds)::text[]))
     ORDER BY j.priority + extract(epoch FROM now() - j.created_at) / 600 DESC, j.created_at
     FOR UPDATE SKIP LOCKED LIMIT 1
 )
@@ -250,7 +251,7 @@ UPDATE run_clip SET recipe = sqlc.arg(recipe), version = sqlc.arg(version), titl
 WHERE id = sqlc.arg(id);
 
 -- name: InsertClipVersion :exec
-INSERT INTO run_clip_version (tenant_id, clip_id, version, recipe, refit, created_by) VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO run_clip_version (tenant_id, clip_id, version, recipe, refit, created_by, base) VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: GetClipVersion :one
 SELECT * FROM run_clip_version WHERE clip_id = $1 AND version = $2;
@@ -272,3 +273,26 @@ UPDATE jobs SET
     finished_at = CASE WHEN status = 'QUEUED' THEN now() ELSE finished_at END,
     cancel_requested = cancel_requested OR status IN ('CLAIMED', 'RUNNING')
 WHERE clip_id = $1 AND status IN ('QUEUED', 'CLAIMED', 'RUNNING');
+
+-- name: SetClipDraft :exec
+UPDATE run_clip SET draft = sqlc.narg(draft), draft_rev = sqlc.arg(draft_rev) WHERE id = sqlc.arg(id);
+
+-- name: DeleteRunClip :exec
+DELETE FROM run_clip WHERE id = $1;
+
+-- The same bytes uploaded again return the stored row (DO UPDATE so RETURNING has one).
+-- name: InsertWatermark :one
+INSERT INTO watermark (id, tenant_id, name, sha256, storage_key, size_bytes, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (tenant_id, sha256) DO UPDATE SET name = EXCLUDED.name
+RETURNING *;
+
+-- name: GetWatermark :one
+SELECT * FROM watermark WHERE id = $1;
+
+-- name: ListWatermarks :many
+SELECT * FROM watermark ORDER BY created_at DESC LIMIT 50;
+
+-- How far the live renders of a run are, by clip.
+-- name: ClipProgress :many
+SELECT clip_id::text AS clip_id, progress FROM jobs
+WHERE run_id = $1 AND clip_id IS NOT NULL AND kind = 'render.final' AND status IN ('CLAIMED', 'RUNNING') AND NOT cancel_requested;

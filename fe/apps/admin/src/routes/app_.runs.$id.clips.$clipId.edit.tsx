@@ -3,8 +3,10 @@
 
 import { createFileRoute } from "@tanstack/react-router"
 import { EditorPage } from "@/features/editor/editor-page"
+import { requireSession } from "@/features/shell/app-shell"
 
-export const Route = createFileRoute("/app/runs/$id_/clips/$clipId/edit")({
+export const Route = createFileRoute("/app_/runs/$id/clips/$clipId/edit")({
+  beforeLoad: requireSession,
   component: function Edit() {
     const { id, clipId } = Route.useParams()
     return <EditorPage key={clipId} runId={id} clipId={clipId} />

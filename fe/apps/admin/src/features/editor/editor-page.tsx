@@ -1,43 +1,58 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
+// The clip editor (plan M13): words on the left, the video in the middle, what
+// is picked on the right, time at the bottom. Edits save themselves as a draft;
+// Render turns the draft into the clip's next version.
+
 import { useEffect, useMemo, useRef, useState } from "react"
-import { Link, useBlocker, useNavigate } from "@tanstack/react-router"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link, useBlocker } from "@tanstack/react-router"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Redo2Icon, Undo2Icon } from "lucide-react"
-import type {
-  ClipRecipe,
-  ClipVersion,
-  EditorView,
-  Segment,
-} from "@app/contracts"
-import { ApiError } from "@/lib/api-client"
-import { errorText, fmtDuration, useLocale, useT } from "@/i18n"
-import { editorApi, fetchTranscript, type SourceWord } from "./api"
 import {
-  add,
+  CheckIcon,
+  ChevronLeftIcon,
+  CropIcon,
+  HistoryIcon,
+  ImageIcon,
+  Redo2Icon,
+  SubtitlesIcon,
+  TypeIcon,
+  Undo2Icon,
+} from "lucide-react"
+import type { ClipVersion, EditorView, Segment } from "@app/contracts"
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@app/ui/components/sheet"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { runsApi } from "@/features/clipper/api"
+import { renderText } from "@/features/clipper/status"
+import { useRunStream } from "@/features/clipper/run-stream"
+import {
+  useWatermarks,
+  WatermarkFields,
+} from "@/features/clipper/watermark-fields"
+import { saveUrl } from "@/lib/download"
+import { errorText, fmtDuration, useLocale, useT } from "@/i18n"
+import { editorApi, fetchTranscript } from "./api"
+import { partAt, setFocus, setWatermark, titleOf, watermarkOf } from "./edits"
+import {
   duration,
   newParts,
+  nearestClip,
   remap,
-  setEdge,
-  subtract,
-  toClip,
+  sameSegs,
   toSource,
 } from "./model"
 import { push, redo, start, undo, type Draft } from "./history"
 import { CaptionPanel, HistoryPanel, PositionPanel, TitlePanel } from "./panels"
-import { Preview, type PreviewHandle } from "./preview"
-
-/** A caption word of the draft by source time: its index, its text when changed in the editor. */
-interface Fix {
-  i: number
-  text: string | null
-  emphasis: boolean
-}
-
-const TABS = ["cut", "position", "caption", "title", "history"] as const
-type Tab = (typeof TABS)[number]
+import { Preview, type PreviewHandle, type Selected } from "./preview"
+import { Timeline } from "./timeline"
+import { Transcript } from "./transcript"
+import { useDraft } from "./use-draft"
 
 // Longest clip each preset allows (engine presets.py, server recipedomain.PresetMaxMs).
 const MIN = 60_000
@@ -52,10 +67,6 @@ const PRESET_MAX: Record<string, number> = {
 const MIN_CLIP = 1000
 const NONE: [number, number][] = []
 
-const same = (a: Segment[], b: Segment[]) =>
-  a.length === b.length &&
-  a.every((s, i) => s.start_ms === b[i].start_ms && s.end_ms === b[i].end_ms)
-
 export function EditorPage({
   runId,
   clipId,
@@ -67,85 +78,169 @@ export function EditorPage({
   const view = useQuery({
     queryKey: ["editor", clipId],
     queryFn: () => editorApi.get(runId, clipId),
+    // The editor owns its state from here on; it is loaded again only when asked.
+    gcTime: 0,
+    staleTime: Infinity,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
-  if (view.isLoading)
-    return <p className="text-text-muted">{t("common.loading")}</p>
   if (!view.data)
     return (
-      <p className="text-text-muted">
-        {view.error ? errorText(view.error) : t("run.notFound")}
-      </p>
+      <div className="grid min-h-dvh place-content-center justify-items-center gap-4 bg-canvas p-6 text-text-muted">
+        <p>
+          {view.isLoading
+            ? t("common.loading")
+            : view.error
+              ? errorText(view.error)
+              : t("run.notFound")}
+        </p>
+        {!view.isLoading && (
+          <Link
+            to="/app/runs/$id"
+            params={{ id: runId }}
+            className="nc-pill inline-flex items-center"
+          >
+            {t("editor.backToClips")}
+          </Link>
+        )}
+      </div>
     )
   return (
     <Editor
-      key={view.data.clip.version}
+      key={view.dataUpdatedAt}
       view={view.data}
       reload={() => void view.refetch()}
     />
   )
 }
 
+/** The editor's first state: the draft when there is one, else the active version. */
+function opened({ draft, recipe }: EditorView): Draft {
+  if (!draft)
+    return { base: recipe, segs: recipe.segments, splits: [], orig: recipe }
+  return {
+    base: draft.base,
+    segs: draft.recipe.segments,
+    splits: [],
+    orig: sameSegs(draft.base.segments, recipe.segments) ? recipe : draft.base,
+  }
+}
+
+function useImages() {
+  const list = useWatermarks().data
+  const [images, setImages] = useState<Record<string, HTMLImageElement>>({})
+  useEffect(() => {
+    for (const w of list ?? []) {
+      const im = new Image()
+      im.onload = () => setImages((all) => ({ ...all, [w.id]: im }))
+      im.src = w.url
+    }
+  }, [list])
+  return images
+}
+
 function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   const t = useT()
   const locale = useLocale()
-  const qc = useQueryClient()
-  const navigate = useNavigate()
-  const loaded = view.recipe
-  // The draft (history.ts): the opened version with every edit but the cuts
-  // (`base`, in its own clip time), the segments, and the split points.
-  const opened = useMemo<Draft>(
-    () => ({ base: loaded, segs: loaded.segments, splits: [] }),
-    [loaded]
-  )
-  const [hist, setHist] = useState(() => start(opened))
-  const { base, segs, splits } = hist.now
+  const [hist, setHist] = useState(() => start(opened(view)))
+  const { base, segs, splits, orig } = hist.now
   const edit = (patch: Partial<Draft>, tag?: string) =>
     setHist((h) => push(h, { ...h.now, ...patch }, tag))
-  const [word, setWord] = useState<number | null>(null)
   const [now, setNow] = useState(0)
-  const [tab, setTab] = useState<Tab>("cut")
+  const [selected, setSelected] = useState<Selected>(null)
   const [viewing, setViewing] = useState<ClipVersion | null>(null)
+  const [versions, setVersions] = useState(false)
   const preview = useRef<PreviewHandle>(null)
+  const images = useImages()
   const recipe = useMemo(() => remap(base, segs), [base, segs])
-  const fresh = useMemo(() => newParts(loaded.segments, segs), [loaded, segs])
-  const dirty = base !== loaded || !same(segs, loaded.segments)
+  const fresh = useMemo(() => newParts(base.segments, segs), [base, segs])
   const dur = duration(segs)
-  const limit = PRESET_MAX[loaded.outputs[0].preset] ?? Infinity
+  const { preset } = base.outputs[0]
+  const limit = PRESET_MAX[preset] ?? Infinity
   const transcript = useQuery({
     queryKey: ["transcript", view.transcriptUrl.split("?")[0]],
     queryFn: () => fetchTranscript(view.transcriptUrl),
     staleTime: Infinity,
   })
 
-  const done = (msg: string) => {
-    saved.current = true
-    toast.success(msg)
-    void qc.invalidateQueries({ queryKey: ["run", view.runId] })
-    void navigate({ to: "/app/runs/$id", params: { id: view.runId } })
-  }
-  const save = useMutation({
-    mutationFn: (r: ClipRecipe) =>
-      editorApi.save(view.runId, view.clip.id, view.clip.version, r),
-    onSuccess: () => done(t("editor.saved")),
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === "CLIP_VERSION_CONFLICT")
-        toast.error(errorText(err, locale), {
-          action: { label: t("editor.reload"), onClick: reload },
-        })
-      else toast.error(errorText(err, locale))
-    },
-  })
-  const saved = useRef(false)
+  const draft = useDraft(view, (err) =>
+    toast.error(errorText(err, locale), {
+      duration: Infinity,
+      action: { label: t("editor.reload"), onClick: reload },
+    })
+  )
+  const kept = useRef(hist.now)
+  useEffect(() => {
+    if (kept.current === hist.now) return
+    kept.current = hist.now
+    draft.save({ recipe, base })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hist.now])
   useBlocker({
-    shouldBlockFn: () =>
-      dirty && !saved.current && !window.confirm(t("editor.leave")),
-    enableBeforeUnload: () => dirty && !saved.current,
+    shouldBlockFn: async () =>
+      !(await draft.flush()) && !window.confirm(t("editor.leave")),
+    enableBeforeUnload: draft.pending,
   })
 
-  const change = (next: Segment[]) => {
-    if (next.length && duration(next) >= MIN_CLIP) edit({ segs: next }, "cut")
-    else toast.error(t("editor.tooShort"))
+  // The clip as the server has it: the live one, unless it is older than our render.
+  const run = useRunStream(view.runId).data
+  const [last, setLast] = useState(view.clip)
+  const live = run?.clips.find((c) => c.id === last.id)
+  const clip = live && live.version >= draft.version ? live : last
+  const rendering = clip.status === "PENDING" || clip.status === "RENDERING"
+  // New parts have no camera or captions until a worker has filled them in.
+  const [filling, setFilling] = useState(view.refit)
+  const locked = filling && rendering
+  const filled = useRef(false)
+  useEffect(() => {
+    if (!filling || rendering || filled.current) return
+    if (view.refit && view.clip.status === "FAILED" && clip === view.clip)
+      return
+    filled.current = true
+    if (clip.status === "READY" || !view.refit) reload()
+  }, [filling, rendering, clip, view, reload])
+
+  const render = useMutation({
+    mutationFn: async () => {
+      if (!draft.hasDraft)
+        return { clip: await runsApi.retryClip(clip.id), drafted: false }
+      if (!(await draft.flush())) throw new Error(t("editor.save.error"))
+      return {
+        clip: await editorApi.render(view.runId, clip.id, draft.version),
+        drafted: true,
+      }
+    },
+    onSuccess: ({ clip: c, drafted }) => {
+      filled.current = false
+      if (drafted && fresh.length) setFilling(true)
+      setLast(c)
+      if (drafted) draft.rendered(c.version)
+    },
+    onError: (err) => toast.error(errorText(err, locale)),
+  })
+
+  const changeSegs = (next: Segment[], tag?: string) => {
+    if (next.length && duration(next) >= MIN_CLIP)
+      edit({ segs: next }, tag ?? "cut")
+    // A drag just stops there; a click needs an answer.
+    else if (!tag) toast.error(t("editor.tooShort"))
+  }
+  const select = (s: Selected) => {
+    setSelected(s)
+    const end = titleOf(recipe)?.to_ms
+    if (s === "title" && end != null && now >= end) preview.current?.seek(0)
+  }
+  const restore = (v: ClipVersion) => {
+    if (!v.recipe) return
+    edit({
+      base: v.recipe,
+      segs: v.recipe.segments,
+      splits: [],
+      orig: v.recipe,
+    })
+    setViewing(null)
+    setVersions(false)
+    toast.success(t("editor.hist.restored", { v: v.version }))
   }
 
   // Shortcuts: Space / K play, J / L back / forward 5 s, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo / redo.
@@ -158,7 +253,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
       const k = e.key.toLowerCase()
       if (mod && (k === "z" || k === "y")) {
         e.preventDefault()
-        setHist(k === "y" || e.shiftKey ? redo : undo)
+        if (!locked) setHist(k === "y" || e.shiftKey ? redo : undo)
       } else if (mod || e.altKey) return
       else if (
         k === "k" ||
@@ -171,92 +266,209 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  }, [locked])
 
-  // Caption text the user changed, by source time, to show in the transcript.
-  const fixes = useMemo(() => {
-    const m = new Map<number, Fix>()
-    base.captions.words.forEach((w, i) =>
-      m.set(toSource(base.segments, w.t0_ms), {
-        i,
-        text: w.text !== loaded.captions.words[i]?.text ? w.text : null,
-        emphasis: !!w.emphasis,
-      })
-    )
-    return m
-  }, [base, loaded])
-
+  const icon =
+    "inline-flex size-10 flex-none items-center justify-center rounded-full hover:bg-surface-2 disabled:opacity-35"
+  const go =
+    "inline-flex h-10 flex-none items-center rounded-full bg-mint px-5 text-sm font-semibold text-on-mint tabular-nums disabled:opacity-60"
+  const readOnly = !!viewing || locked || render.isPending
+  const mark = watermarkOf(base)
+  const pane = "min-h-0 overflow-auto rounded-card bg-surface p-4"
   return (
-    <div className="grid gap-5">
-      <header className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-[1_1_320px]">
-          <Link
-            to="/app/runs/$id"
-            params={{ id: view.runId }}
-            className="text-sm text-text-muted"
-          >
-            ← {t("editor.backToClips")}
-          </Link>
-          <h1 className="truncate font-heading text-3xl font-bold tracking-tight">
-            {loaded.meta.title || t("clip.untitled", { n: view.clip.rank })}
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">
-            {t("editor.subtitle", { n: view.clip.rank, v: view.clip.version })}
-          </p>
-        </div>
-        {dirty && (
-          <span className="nc-tag nc-tag--run">{t("editor.unsaved")}</span>
+    <div className="grid h-dvh min-h-[640px] grid-rows-[auto_minmax(0,1fr)_auto] bg-canvas text-text max-[1000px]:h-auto max-[1000px]:grid-rows-none">
+      <header className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+        <Link
+          to="/app/runs/$id"
+          params={{ id: view.runId }}
+          className={icon}
+          aria-label={t("editor.backToClips")}
+          title={t("editor.backToClips")}
+        >
+          <ChevronLeftIcon className="size-5" />
+        </Link>
+        <h1 className="min-w-28 flex-[0_1_360px]">
+          <input
+            className="h-9 w-full truncate rounded-[10px] bg-transparent px-2.5 font-semibold hover:bg-surface-2"
+            aria-label={t("editor.name")}
+            maxLength={120}
+            disabled={readOnly}
+            placeholder={t("clip.untitled", { n: clip.rank })}
+            value={base.meta.title}
+            onChange={(e) =>
+              edit(
+                {
+                  base: {
+                    ...base,
+                    meta: { ...base.meta, title: e.target.value },
+                  },
+                },
+                "name"
+              )
+            }
+          />
+        </h1>
+        <span
+          className="flex items-center gap-1.5 text-[13px] text-text-muted"
+          aria-live="polite"
+        >
+          {draft.state === "error" ? (
+            <button
+              type="button"
+              className="font-medium text-coral-text underline underline-offset-4"
+              onClick={() => void draft.flush()}
+            >
+              {t("editor.save.error")}
+            </button>
+          ) : draft.state === "saving" ? (
+            t("editor.save.saving")
+          ) : (
+            <>
+              <CheckIcon className="size-[15px]" />
+              {t(
+                draft.hasDraft
+                  ? "editor.save.draft"
+                  : clip.status === "READY"
+                    ? "editor.save.rendered"
+                    : "editor.save.saved"
+              )}
+            </>
+          )}
+        </span>
+        <span className="flex-1" />
+        {dur > limit && (
+          <span className="text-[13px] font-medium text-coral-text">
+            {t("editor.tooLong", { preset, max: fmtDuration(limit) })}
+          </span>
         )}
-        <div className="flex gap-1">
-          <button
-            type="button"
-            className="nc-pill size-11 p-0"
-            aria-label={t("editor.undo")}
-            title={t("editor.undo")}
-            disabled={!hist.past.length}
-            onClick={() => setHist(undo)}
-          >
-            <Undo2Icon className="mx-auto size-[18px]" />
-          </button>
-          <button
-            type="button"
-            className="nc-pill size-11 p-0"
-            aria-label={t("editor.redo")}
-            title={t("editor.redo")}
-            disabled={!hist.future.length}
-            onClick={() => setHist(redo)}
-          >
-            <Redo2Icon className="mx-auto size-[18px]" />
-          </button>
-        </div>
         <button
           type="button"
-          className="nc-pill"
-          disabled={!dirty || save.isPending}
-          onClick={() => edit(opened)}
+          className={icon}
+          aria-label={t("editor.undo")}
+          title={t("editor.undo")}
+          disabled={!hist.past.length || readOnly}
+          onClick={() => setHist(undo)}
         >
-          {t("editor.discard")}
+          <Undo2Icon className="size-[18px]" />
         </button>
         <button
           type="button"
-          className="inline-flex h-11 items-center rounded-full bg-mint px-5 text-sm font-semibold text-on-mint disabled:opacity-50"
-          disabled={!dirty || save.isPending || dur > limit}
-          onClick={() => save.mutate(recipe)}
+          className={icon}
+          aria-label={t("editor.redo")}
+          title={t("editor.redo")}
+          disabled={!hist.future.length || readOnly}
+          onClick={() => setHist(redo)}
         >
-          {t("editor.save")}
+          <Redo2Icon className="size-[18px]" />
         </button>
+        <Sheet open={versions} onOpenChange={setVersions}>
+          <SheetTrigger asChild>
+            <button
+              type="button"
+              className={icon}
+              aria-label={t("editor.hist.title")}
+              title={t("editor.hist.title")}
+              disabled={locked}
+            >
+              <HistoryIcon className="size-[18px]" />
+            </button>
+          </SheetTrigger>
+          <SheetContent
+            className="gap-0 overflow-auto p-5 text-sm"
+            aria-describedby={undefined}
+          >
+            <SheetTitle className="sr-only">
+              {t("editor.hist.title")}
+            </SheetTitle>
+            <HistoryPanel
+              runId={view.runId}
+              clipId={clip.id}
+              active={draft.version}
+              onView={(v) => {
+                setViewing(v)
+                setVersions(false)
+              }}
+              onRestore={restore}
+            />
+          </SheetContent>
+        </Sheet>
+        <ThemeToggle />
+        {!draft.hasDraft && clip.status === "READY" && clip.videoUrl ? (
+          <button
+            type="button"
+            className={go}
+            onClick={() => saveUrl(clip.videoUrl!)}
+          >
+            {t("clip.download")}
+          </button>
+        ) : !draft.hasDraft && rendering ? (
+          <button type="button" className={go} disabled>
+            {renderText(t, clip)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={go}
+            disabled={readOnly || render.isPending || dur > limit}
+            onClick={() => render.mutate()}
+          >
+            {t("clip.render")}
+          </button>
+        )}
       </header>
 
-      <div className="flex flex-wrap gap-5">
+      <main className="grid min-h-0 grid-cols-[minmax(250px,340px)_minmax(260px,1fr)_minmax(260px,310px)] gap-3 px-4 max-[1000px]:grid-cols-1">
         <section
-          className="grid min-w-[280px] flex-[0_1_380px] content-start gap-4"
+          className={`${pane} flex flex-col max-[1000px]:max-h-[50vh]`}
+          aria-label={t("editor.transcript")}
+          inert={readOnly}
+        >
+          <h2 className="font-semibold">{t("editor.transcript")}</h2>
+          <p className="mt-1 mb-2 text-[13px] text-text-muted">
+            {t("editor.transcriptHelp")}
+          </p>
+          {transcript.data ? (
+            <Transcript
+              paragraphs={transcript.data}
+              base={base}
+              segs={segs}
+              now={toSource(segs, now)}
+              minClip={MIN_CLIP}
+              onSeek={(s) => preview.current?.seek(nearestClip(segs, s))}
+              onSegs={changeSegs}
+              onBase={(b) => edit({ base: b })}
+            />
+          ) : (
+            <p className="text-sm text-text-muted">
+              {transcript.error
+                ? t("editor.noTranscript")
+                : t("common.loading")}
+            </p>
+          )}
+        </section>
+
+        <section
+          className="flex min-h-0 flex-col gap-2.5 max-[1000px]:order-first max-[1000px]:h-[72vh]"
           aria-label={t("editor.preview")}
         >
+          {locked && (
+            <p className="rounded-[14px] bg-lilac-tint px-4 py-2.5 text-[13px] text-lilac-text">
+              {t("editor.refitPending")}
+            </p>
+          )}
           {viewing && (
-            <div className="flex flex-wrap items-center gap-3 rounded-thumb bg-lilac-tint px-4 py-3 text-sm text-lilac-text">
+            <div className="flex flex-wrap items-center gap-2 rounded-[14px] bg-lilac-tint px-4 py-2.5 text-[13px] text-lilac-text">
               <span className="flex-1">
                 {t("editor.hist.viewing", { v: viewing.version })}
               </span>
+              <button
+                type="button"
+                className="nc-pill h-9 text-[13px]"
+                disabled={viewing.refit}
+                onClick={() => restore(viewing)}
+              >
+                {t("editor.hist.restore")}
+              </button>
               <button
                 type="button"
                 className="nc-pill h-9 text-[13px]"
@@ -266,50 +478,77 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               </button>
             </div>
           )}
-          <Preview
-            ref={preview}
-            recipe={viewing?.recipe ?? recipe}
-            proxyUrl={view.proxyUrl}
-            fresh={viewing ? NONE : fresh}
-            onTime={setNow}
-          />
-          <p className="text-xs text-text-muted">{t("editor.shortcuts")}</p>
-          <div className="flex flex-wrap gap-6 rounded-panel bg-surface px-5 py-4">
-            <Stat
-              label={t("editor.duration")}
-              value={fmtDuration(dur)}
-              bad={dur > limit}
+          <div className="min-h-0 flex-1">
+            <Preview
+              ref={preview}
+              recipe={viewing?.recipe ?? recipe}
+              proxyUrl={view.proxyUrl}
+              fresh={viewing ? NONE : fresh}
+              onTime={setNow}
+              images={images}
+              selected={readOnly ? null : selected}
+              onSelect={select}
+              onAnchor={
+                readOnly || !mark
+                  ? undefined
+                  : (anchor) =>
+                      edit(
+                        { base: setWatermark(base, { ...mark, anchor }) },
+                        "watermark"
+                      )
+              }
+              onFocus={
+                readOnly
+                  ? undefined
+                  : (at, cx, cy) => {
+                      const part = partAt(base, segs, at, splits)
+                      if (part)
+                        edit({ base: setFocus(base, part, cx, cy) }, "position")
+                    }
+              }
             />
-            <Stat label={t("editor.parts")} value={String(segs.length)} />
-            {limit < Infinity && (
-              <Stat
-                label={t("editor.limit", { preset: loaded.outputs[0].preset })}
-                value={fmtDuration(limit)}
-              />
-            )}
           </div>
         </section>
 
-        <section className="grid min-w-0 flex-[1_1_520px] content-start gap-4">
-          <div role="tablist" className="flex flex-wrap gap-2">
-            {TABS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                aria-pressed={tab === k}
-                className="nc-pill"
-                onClick={() => setTab(k)}
-              >
-                {t(`editor.tab.${k}`)}
-              </button>
-            ))}
-          </div>
-          {tab === "position" && (
+        <aside
+          className={`${pane} flex flex-col gap-4`}
+          aria-label={t("editor.inspector")}
+          inert={readOnly}
+        >
+          {selected === "watermark" && (
+            <div className="grid gap-3">
+              <h2 className="font-semibold">{t("editor.obj.watermark")}</h2>
+              {!view.watermarkWorkers && (
+                <p className="rounded-[14px] bg-coral-tint px-3 py-2.5 text-[13px] text-coral-text">
+                  {t("wm.noWorker")}
+                </p>
+              )}
+              <WatermarkFields
+                value={mark}
+                removeLabel={t("wm.removeClip")}
+                onChange={(w) =>
+                  edit({ base: setWatermark(base, w) }, "watermark")
+                }
+              />
+            </div>
+          )}
+          {selected === "title" && (
+            <TitlePanel
+              base={base}
+              aiTitle={orig.meta.title}
+              onChange={(b) => edit({ base: b }, "title")}
+            />
+          )}
+          {selected === "caption" && (
+            <CaptionPanel
+              base={base}
+              onChange={(b) => edit({ base: b }, "caption")}
+            />
+          )}
+          {selected === "camera" && (
             <PositionPanel
               base={base}
-              loaded={loaded}
+              loaded={orig}
               recipe={recipe}
               segs={segs}
               now={now}
@@ -322,475 +561,66 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               onChange={(b) => edit({ base: b }, "position")}
             />
           )}
-          {tab === "caption" && (
-            <CaptionPanel
-              base={base}
-              segs={segs}
-              now={now}
-              sel={word}
-              onSelect={setWord}
-              onSeek={(c) => preview.current?.seek(c)}
-              onChange={(b) => edit({ base: b }, "caption")}
-            />
-          )}
-          {tab === "title" && (
-            <TitlePanel
-              base={base}
-              aiTitle={loaded.meta.title}
-              onChange={(b) => edit({ base: b }, "title")}
-            />
-          )}
-          {tab === "history" && (
-            <HistoryPanel
-              runId={view.runId}
-              clipId={view.clip.id}
-              active={view.clip.version}
-              dirty={dirty}
-              viewing={viewing?.version ?? null}
-              onView={setViewing}
-              onRestored={(v) => done(t("editor.hist.restored", { v }))}
-            />
-          )}
-          <div hidden={tab !== "cut"} className="rounded-card bg-surface p-5">
-            <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="font-semibold">{t("editor.transcript")}</h2>
-              <p className="text-sm text-text-muted">
-                {t("editor.transcriptHelp")}
+          {selected ? (
+            <button
+              type="button"
+              className="nc-pill flex-none self-start"
+              onClick={() => setSelected(null)}
+            >
+              {t("editor.done")}
+            </button>
+          ) : (
+            <div className="grid gap-2">
+              <h2 className="mb-1 font-semibold">{t("editor.add")}</h2>
+              {(
+                [
+                  ["title", TypeIcon],
+                  ["watermark", ImageIcon],
+                  ["caption", SubtitlesIcon],
+                  ["camera", CropIcon],
+                ] as const
+              ).map(([k, Icon]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="nc-pill flex h-11 items-center gap-3 text-left"
+                  onClick={() => select(k)}
+                >
+                  <Icon className="size-[18px] text-text-muted" />
+                  {t(`editor.obj.${k}`)}
+                </button>
+              ))}
+              <p className="mt-2 text-[13px] text-text-muted">
+                {t("editor.addHelp")}
               </p>
             </div>
-            {transcript.data ? (
-              <Transcript
-                paragraphs={transcript.data}
-                segs={segs}
-                loaded={loaded.segments}
-                now={toSource(segs, now)}
-                fixes={fixes}
-                onPick={(i) => {
-                  setWord(i)
-                  setTab("caption")
-                }}
-                onSeek={(s) => {
-                  const c = toClip(segs, s)
-                  if (c != null) preview.current?.seek(c)
-                }}
-                onChange={change}
-              />
-            ) : (
-              <p className="text-sm text-text-muted">
-                {transcript.error
-                  ? t("editor.noTranscript")
-                  : t("common.loading")}
-              </p>
-            )}
-            {(fresh.length > 0 || view.refit) && !view.refitWorkers && (
-              <p className="mt-4 rounded-thumb bg-coral-tint px-4 py-3 text-sm text-coral-text">
-                {t("editor.noRefitWorker")}
-              </p>
-            )}
-            {fresh.length > 0 && (
-              <p className="mt-4 rounded-thumb bg-lilac-tint px-4 py-3 text-sm text-lilac-text">
-                {t("editor.refitNote")}
-              </p>
-            )}
-            {view.refit && !dirty && (
-              <p className="mt-4 rounded-thumb bg-lilac-tint px-4 py-3 text-sm text-lilac-text">
-                {t("editor.refitPending")}
-              </p>
-            )}
-          </div>
-        </section>
+          )}
+          {fresh.length > 0 && (
+            <p className="rounded-[14px] bg-lilac-tint px-3 py-2.5 text-[13px] text-lilac-text">
+              {t("editor.refitNote")}
+            </p>
+          )}
+          {(fresh.length > 0 || view.refit) && !view.refitWorkers && (
+            <p className="rounded-[14px] bg-coral-tint px-3 py-2.5 text-[13px] text-coral-text">
+              {t("editor.noRefitWorker")}
+            </p>
+          )}
+        </aside>
+      </main>
 
-        <section
-          className="min-w-0 flex-[1_1_100%] rounded-card bg-surface p-5"
-          aria-label={t("editor.timeline")}
-        >
-          <Timeline
-            recipe={recipe}
-            loaded={loaded.segments}
-            splits={splits.map((x) => toSource(loaded.segments, x))}
-            now={now}
-            onSeek={(c) => preview.current?.seek(c)}
-            onChange={change}
-          />
-        </section>
-      </div>
-    </div>
-  )
-}
-
-function Stat({
-  label,
-  value,
-  bad,
-}: {
-  label: string
-  value: string
-  bad?: boolean
-}) {
-  return (
-    <div>
-      <div className="nc-label">{label}</div>
-      <div
-        className={`font-heading text-2xl font-bold ${bad ? "text-coral-text" : ""}`}
-      >
-        {value}
-      </div>
-    </div>
-  )
-}
-
-type WordState = "in" | "new" | "cut" | "out"
-
-/**
- * The run's transcript around the clip. Words in the clip read normally, cut
- * words are struck through, words outside are faint. [ and ] move the clip's
- * start and end; dragging over words selects them for Delete / Restore.
- */
-function Transcript({
-  paragraphs,
-  segs,
-  loaded,
-  now,
-  fixes,
-  onPick,
-  onSeek,
-  onChange,
-}: {
-  paragraphs: SourceWord[][]
-  segs: Segment[]
-  loaded: Segment[]
-  now: number
-  /** Caption words of the opened version by source start: their (maybe fixed) text. */
-  fixes: Map<number, Fix>
-  /** Double click on a word: edit its caption. */
-  onPick: (captionIndex: number) => void
-  onSeek: (sourceMs: number) => void
-  onChange: (s: Segment[]) => void
-}) {
-  const t = useT()
-  const [sel, setSel] = useState<[number, number] | null>(null)
-  const box = useRef<HTMLDivElement>(null)
-  // Open at the clip, not at the context before it.
-  useEffect(() => {
-    const el = box.current?.querySelector<HTMLElement>("[role=slider]")
-    if (box.current && el) box.current.scrollTop = el.offsetTop - 60
-  }, [])
-  const drag = useRef<{
-    kind: "sel" | "start" | "end"
-    from: number
-    moved: boolean
-  } | null>(null)
-  const first = segs[0].start_ms
-  const last = segs[segs.length - 1].end_ms
-  // About half a minute of context on each side.
-  const words = useMemo(() => {
-    const lo = Math.min(first, loaded[0].start_ms) - 30_000
-    const hi = Math.max(last, loaded[loaded.length - 1].end_ms) + 30_000
-    return paragraphs.flatMap((p, pi) =>
-      p
-        .filter((w) => w.t1_ms > lo && w.t0_ms < hi)
-        .map((w) => ({ ...w, p: pi }))
-    )
-  }, [paragraphs, first, last, loaded])
-  const state = (w: SourceWord): WordState => {
-    const mid = (w.t0_ms + w.t1_ms) / 2
-    if (toClip(segs, mid) != null)
-      return toClip(loaded, mid) == null ? "new" : "in"
-    return mid > first && mid < last ? "cut" : "out"
-  }
-  const states = words.map(state)
-  const firstIn = states.findIndex((s) => s === "in" || s === "new")
-  const lastIn =
-    states.length -
-    1 -
-    [...states].reverse().findIndex((s) => s === "in" || s === "new")
-  const range = (a: number, b: number): [number, number] => {
-    const [i, j] = a <= b ? [a, b] : [b, a]
-    // A cut runs to the next word, so the pause after the last word goes too.
-    return [words[i].t0_ms, words[j + 1]?.t0_ms ?? words[j].t1_ms]
-  }
-  const indexAt = (x: number, y: number) => {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-i]")
-    return el ? Number(el.dataset.i) : null
-  }
-  const moveEdge = (kind: "start" | "end", i: number) =>
-    onChange(
-      setEdge(
-        segs,
-        kind,
-        kind === "start" ? words[i].t0_ms : words[i].t1_ms,
-        MIN_CLIP
-      )
-    )
-  const cut = () => {
-    if (!sel) return
-    onChange(subtract(segs, ...range(...sel)))
-    setSel(null)
-  }
-  const restore = () => {
-    if (!sel) return
-    onChange(add(segs, ...range(...sel)))
-    setSel(null)
-  }
-  const edge = (kind: "start" | "end") => (
-    <button
-      type="button"
-      key={kind}
-      role="slider"
-      aria-label={t(kind === "start" ? "editor.start" : "editor.end")}
-      aria-valuetext={fmtDuration(kind === "start" ? first : last)}
-      className="mx-1 inline-flex h-6 w-3.5 cursor-ew-resize touch-none items-center justify-center rounded-[5px] bg-mint align-[-5px] font-heading text-xs font-bold text-on-mint"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { kind, from: -1, moved: false }
-      }}
-      onKeyDown={(e) => {
-        const i = kind === "start" ? firstIn : lastIn
-        const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0
-        if (step && words[i + step]) {
-          e.preventDefault()
-          moveEdge(kind, i + step)
-        }
-      }}
-    >
-      {kind === "start" ? "[" : "]"}
-    </button>
-  )
-  const cls: Record<WordState, string> = {
-    in: "",
-    new: "bg-[image:var(--nc-hatch)]",
-    cut: "text-coral-text line-through decoration-2",
-    out: "text-text-faint",
-  }
-  return (
-    <div
-      ref={box}
-      className="relative max-h-[420px] overflow-auto pr-1 text-base leading-[2.05] select-none"
-      tabIndex={0}
-      aria-label={t("editor.transcript")}
-      onKeyDown={(e) => {
-        if (e.key === "Delete" || e.key === "Backspace") cut()
-        if (e.key === "Escape") setSel(null)
-      }}
-      onPointerMove={(e) => {
-        const d = drag.current
-        if (!d) return
-        const i = indexAt(e.clientX, e.clientY)
-        if (i == null) return
-        d.moved = true
-        if (d.kind === "sel") setSel([d.from, i])
-        else moveEdge(d.kind, i)
-      }}
-      onPointerUp={(e) => {
-        const d = drag.current
-        drag.current = null
-        if (d?.kind === "sel" && !d.moved) {
-          const w = words[d.from]
-          if (!e.shiftKey) onSeek(w.t0_ms + 1)
-        }
-      }}
-    >
-      {words.map((w, i) => {
-        const s = states[i]
-        const picked = sel && i >= Math.min(...sel) && i <= Math.max(...sel)
-        const fix = s === "in" ? fixes.get(w.t0_ms) : undefined
-        const playing =
-          now >= w.t0_ms && now < w.t1_ms && (s === "in" || s === "new")
-        return (
-          <span key={i}>
-            {i > 0 && w.p !== words[i - 1].p && <br />}
-            {i === firstIn && edge("start")}
-            <span
-              data-i={i}
-              title={fix?.text ? w.text : undefined}
-              onDoubleClick={() => fix && onPick(fix.i)}
-              className={`cursor-pointer rounded-[5px] px-px ${cls[s]} ${fix?.text ? "underline decoration-mint-graphic decoration-dotted decoration-2 underline-offset-4" : ""} ${fix?.emphasis ? "font-bold" : ""} ${picked ? "bg-ink text-on-ink" : playing ? "bg-mint-tint text-mint-text" : "hover:bg-surface-2"}`}
-              onPointerDown={(e) => {
-                drag.current = {
-                  kind: "sel",
-                  from: e.shiftKey && sel ? sel[0] : i,
-                  moved: false,
-                }
-                setSel([e.shiftKey && sel ? sel[0] : i, i])
-              }}
-            >
-              {fix?.text ?? w.text}
-            </span>{" "}
-            {i === lastIn && edge("end")}
-          </span>
-        )
-      })}
-      <div className="sticky bottom-0 mt-3 flex flex-wrap gap-2 bg-surface pt-2">
-        <button
-          type="button"
-          className="nc-pill h-9 text-[13px]"
-          disabled={!sel}
-          onClick={cut}
-        >
-          {t("editor.cut")}
-        </button>
-        <button
-          type="button"
-          className="nc-pill h-9 text-[13px]"
-          disabled={!sel}
-          onClick={restore}
-        >
-          {t("editor.restore")}
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/** Source-time strip around the clip: segments with draggable outer edges, and the layout below. */
-function Timeline({
-  recipe,
-  loaded,
-  splits,
-  now,
-  onSeek,
-  onChange,
-}: {
-  recipe: ClipRecipe
-  loaded: Segment[]
-  /** Split points in source time. */
-  splits: number[]
-  now: number
-  onSeek: (clipMs: number) => void
-  onChange: (s: Segment[]) => void
-}) {
-  const t = useT()
-  const segs = recipe.segments
-  const lane = useRef<HTMLDivElement>(null)
-  const drag = useRef<"start" | "end" | null>(null)
-  const pad = 10_000
-  const lo = Math.max(0, Math.min(segs[0].start_ms, loaded[0].start_ms) - pad)
-  const hi = Math.min(
-    recipe.source.duration_ms,
-    Math.max(segs[segs.length - 1].end_ms, loaded[loaded.length - 1].end_ms) +
-      pad
-  )
-  const pct = (s: number) => `${((s - lo) / (hi - lo)) * 100}%`
-  const at = (x: number) => {
-    const r = lane.current!.getBoundingClientRect()
-    return Math.round(lo + ((x - r.left) / r.width) * (hi - lo))
-  }
-  // Parts of each segment that the loaded version did not cover.
-  const fresh = segs.flatMap((s) =>
-    loaded.reduce<Segment[]>(
-      (rest, o) => subtract(rest, o.start_ms, o.end_ms),
-      [s]
-    )
-  )
-  const clipStart = (i: number) => duration(segs.slice(0, i))
-  const ticks = Array.from({ length: 6 }, (_, i) => lo + ((hi - lo) * i) / 5)
-  const label: Record<string, string> = {
-    crop_follow: t("layout.speaker"),
-    stack: t("layout.stack"),
-    full_blur: t("layout.full"),
-    screen_facecam: t("editor.layout.screen"),
-  }
-  return (
-    <div className="grid gap-3">
-      <div className="flex items-center gap-3">
-        <span className="nc-label w-24 flex-none">{t("editor.cuts")}</span>
-        <div className="flex-1">
-          <div
-            ref={lane}
-            className="relative h-11 touch-none overflow-hidden rounded-[12px] bg-surface-2"
-            onPointerMove={(e) => {
-              if (drag.current)
-                onChange(setEdge(segs, drag.current, at(e.clientX), MIN_CLIP))
-            }}
-            onPointerUp={() => (drag.current = null)}
-            onClick={(e) => {
-              const c = toClip(segs, at(e.clientX))
-              if (c != null) onSeek(c)
-            }}
-          >
-            {segs.map((s, i) => (
-              <div
-                key={`${s.start_ms}-${i}`}
-                className="absolute inset-y-0 flex items-center justify-center rounded-[10px] border-2 border-mint-graphic bg-mint-tint text-xs font-semibold text-mint-text"
-                style={{
-                  left: pct(s.start_ms),
-                  width: `calc(${pct(s.end_ms)} - ${pct(s.start_ms)})`,
-                }}
-              >
-                <span className="truncate px-3">
-                  {fmtDuration(clipStart(i))}–{fmtDuration(clipStart(i + 1))}
-                </span>
-              </div>
-            ))}
-            {fresh.map((s) => (
-              <div
-                key={`f${s.start_ms}`}
-                className="pointer-events-none absolute inset-y-0 rounded-[10px] border-2 border-dashed border-mint-graphic bg-[image:var(--nc-hatch)]"
-                style={{
-                  left: pct(s.start_ms),
-                  width: `calc(${pct(s.end_ms)} - ${pct(s.start_ms)})`,
-                }}
-              />
-            ))}
-            {(["start", "end"] as const).map((k) => (
-              <span
-                key={k}
-                role="presentation"
-                className="absolute inset-y-1.5 w-1.5 -translate-x-1/2 cursor-ew-resize rounded-[3px] bg-mint-graphic"
-                style={{
-                  left: pct(
-                    k === "start"
-                      ? segs[0].start_ms
-                      : segs[segs.length - 1].end_ms
-                  ),
-                }}
-                onPointerDown={(e) => {
-                  e.stopPropagation()
-                  lane.current?.setPointerCapture(e.pointerId)
-                  drag.current = k
-                }}
-              />
-            ))}
-            <div
-              className="pointer-events-none absolute -inset-y-1 w-0.5 bg-text"
-              style={{ left: pct(toSource(segs, now)) }}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between font-heading text-[11.5px] text-text-faint">
-            {ticks.map((s) => (
-              <span key={s}>{fmtDuration(s)}</span>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="nc-label w-24 flex-none">{t("editor.layout")}</span>
-        <div className="relative h-9 flex-1 overflow-hidden rounded-[12px] bg-surface-2">
-          {(recipe.layout ?? []).map((l, i) => {
-            const a = toSource(segs, l.from_ms)
-            const b = toSource(segs, l.to_ms - 1) + 1
-            return (
-              <div
-                key={i}
-                title={label[l.type]}
-                className={`absolute inset-y-1.5 flex items-center overflow-hidden rounded-full px-3 text-xs font-semibold whitespace-nowrap ${l.type === "crop_follow" ? "bg-mint-tint text-mint-text" : "bg-lilac-tint text-lilac-text"}`}
-                style={{ left: pct(a), width: `calc(${pct(b)} - ${pct(a)})` }}
-              >
-                {label[l.type]}
-              </div>
-            )
-          })}
-          {splits.map((x) => (
-            <div
-              key={x}
-              title={t("editor.pos.split")}
-              className="pointer-events-none absolute inset-y-0 w-0.5 bg-text"
-              style={{ left: pct(x) }}
-            />
-          ))}
-        </div>
-      </div>
-      <p className="text-xs text-text-muted">{t("editor.timelineHelp")}</p>
+      <footer className="px-4 pt-3 pb-4" inert={readOnly}>
+        <Timeline
+          recipe={recipe}
+          base={base}
+          splits={splits.map((x) => toSource(base.segments, x))}
+          now={now}
+          proxyUrl={view.proxyUrl}
+          selected={selected}
+          onSelect={select}
+          onSeek={(c) => preview.current?.seek(c)}
+          onSegs={changeSegs}
+        />
+      </footer>
     </div>
   )
 }

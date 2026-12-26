@@ -4,6 +4,38 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+Sharper clips with the right colours, a new clip editor that saves by itself, your own watermark, and a results page you can work from.
+
+### Upgrade
+- Update both the server and the workers. Watermarks need a 1.5 worker: clips with one wait until such a worker is online, while older workers keep rendering the rest. The desktop app brings its own.
+- Run `migrate` (one migration, `00008`). The desktop app does this on its own.
+- Clips you already have stay as they are. Render them again, or make clips from the same video again, to get the sharper picture; nothing is transcribed again. The better editor preview is for videos added from now on.
+- `PUT /runs/{id}/clips/{clipId}/recipe` still saves and renders in one step. The dashboard now uses `draft` and `render` instead.
+
+### Added
+- **Watermark**: upload a PNG, JPG or WebP (up to 5 MB) and put it in one of nine positions, with its own size and transparency. Set it in **Settings** for every new clip, change or remove it per clip in the editor, or apply it to several clips at once from the results page.
+- **Edits save themselves.** Nothing is rendered until you press **Render MP4**, so you can change a clip as often as you like first. A clip with edits that are not in its MP4 is marked **Not rendered**, and downloading asks whether to render it first. If the clip was changed in another window, the editor says so and offers to load that version.
+- The results page shows the size of the source video, and says so when it is below 1080p and clips will look soft.
+- Results page: select several clips to add a watermark, download or delete them together, and delete a single clip.
+- API: `PUT /runs/{id}/clips/{clipId}/draft`, `POST /runs/{id}/clips/{clipId}/render`, `DELETE /runs/{id}/clips/{clipId}`, `POST /runs/{id}/watermark`, `GET` and `POST /watermarks`.
+
+### Changed
+- YouTube links are downloaded at up to 1440p when the video has it (1080p before), because a vertical crop of 1080p is only 607 pixels wide. The file is larger and takes longer to prepare; if it is over the size limit, 1080p is used.
+- Clips on a Mac are encoded with x264 instead of the hardware encoder: a cleaner picture, but rendering takes about twice as long.
+- The clip editor fills the window and works on the video itself: click the title, the captions, the watermark or the picture to change it, and drag the watermark or the camera into place. The transcript is on the left, and the timeline below shows frames of the video with handles to trim the ends. It replaces the tabs.
+- The results page shows the clips as cards. Point at one to play it, click to watch it large.
+
+### Fixed
+- Clips look sharper. A vertical crop is enlarged to 1080×1920, and that step used to blur it; edges now stay crisp.
+- Colours in clips match the source video. They were stored with the wrong colour matrix and without a label, so every player showed them slightly off.
+- Top and bottom no longer enlarges a small face more than twice.
+- The editor preview uses a 720p copy of the video instead of 540p.
+- A clip on the results page plays to the end. It used to start over every few seconds.
+- Clips show a picture before you play them in the desktop app and Safari. They used to be black.
+
+
 ## [1.4.0] - 2026-12-26
 
 The desktop app has its own window, says when a new version is out, and shows what a long video is doing.

@@ -320,6 +320,17 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		if _, err := analysis("work.mp4"); err != nil {
 			return nil, err
 		}
+		for _, id := range watermarkAssets(clip.Recipe) {
+			w, err := s.Repo.Watermark(ctx, id)
+			if errors.Is(err, kernel.ErrNotFound) {
+				continue // the engine renders without it and warns
+			} else if err != nil {
+				return nil, err
+			}
+			if err := s.get(ctx, c.Inputs, "watermark-"+id, w.Key); err != nil {
+				return nil, err
+			}
+		}
 		clip.Status = domain.ClipRendering
 		if err := s.Repo.UpdateClip(ctx, clip); err != nil {
 			return nil, err

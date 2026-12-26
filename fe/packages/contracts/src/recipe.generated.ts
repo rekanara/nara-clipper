@@ -11,7 +11,16 @@ export type CameraMode = "track_face" | "fixed" | "manual";
 export type LayoutType = "full_blur" | "crop_follow" | "screen_facecam" | "stack";
 export type CaptionPosition = "lower_safe" | "middle" | "upper_safe";
 export type OverlayType = "watermark" | "title" | "part_label" | "cta" | "progress_bar";
-export type OverlayAnchor = "top_left" | "top_right" | "bottom_left" | "bottom_right" | "center";
+export type OverlayAnchor =
+  | "top_left"
+  | "top_right"
+  | "bottom_left"
+  | "bottom_right"
+  | "center"
+  | "top_center"
+  | "bottom_center"
+  | "center_left"
+  | "center_right";
 export type CreatedBy = "ai" | "user" | "template";
 
 /**
@@ -147,6 +156,11 @@ export interface Overlay {
   asset?: string;
   text?: string;
   anchor?: OverlayAnchor;
+  /**
+   * Watermark width as a share of the frame width.
+   */
+  width?: number;
+  opacity?: number;
   from_ms: Ms;
   to_ms: number | null;
 }

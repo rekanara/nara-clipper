@@ -22,8 +22,9 @@ from typing import Any, Protocol
 from naraclipper.core import progress
 from naraclipper.core.errors import Code, EngineError
 
-# Best video up to 1080p + best audio, merged to MP4; a single file as the fallback.
-FORMAT = "bv*[height<=1080]+ba/b[height<=1080]/b"
+# Best video up to this height + best audio, merged to MP4; a single file as the fallback. 1440p first: a
+# vertical crop of 1080p is only 607 px wide. 1080p when the larger file is over the size limit.
+FORMATS = [f"bv*[height<={h}]+ba/b[height<={h}]/b" for h in (1440, 1080)]
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -85,11 +86,15 @@ class YtDlp:
 
     def fetch(self, url: str, out_dir: Path, max_duration_s: int, max_bytes: int) -> Downloaded:
         out_dir.mkdir(parents=True, exist_ok=True)
-        # The same -f as the download, so the size below is of the file we will get, not of a 4K one.
-        meta = self._call(["--dump-single-json", "-f", FORMAT, "--", url], 120)
-        if meta.returncode != 0:
-            raise EngineError(Code.DOWNLOAD_FAILED, f"metadata: {_tail(meta.stderr)}")
-        info: dict[str, Any] = json.loads(meta.stdout)
+        for fmt in FORMATS:
+            # The same -f as the download, so the size is of the file we will get, not of a 4K one.
+            meta = self._call(["--dump-single-json", "-f", fmt, "--", url], 120)
+            if meta.returncode != 0:
+                raise EngineError(Code.DOWNLOAD_FAILED, f"metadata: {_tail(meta.stderr)}")
+            info: dict[str, Any] = json.loads(meta.stdout)
+            size = info.get("filesize") or info.get("filesize_approx")
+            if not size or size <= max_bytes or (info.get("height") or 0) <= 1080:
+                break
         if info.get("_type") == "playlist":
             raise _refuse("playlists are not supported; link one video")
         if info.get("is_live"):
@@ -99,13 +104,12 @@ class YtDlp:
             raise _refuse("the video duration is unknown")
         if duration > max_duration_s:
             raise _refuse(f"video is {duration / 60:.0f} min, the limit is {max_duration_s / 60:.0f} min")
-        size = info.get("filesize") or info.get("filesize_approx")
         if size and size > max_bytes:
             raise _refuse(f"video is {size / 2**30:.1f} GB, the limit is {max_bytes / 2**30:.1f} GB")
 
         info_file = out_dir / "info.json"
         info_file.write_text(json.dumps(info))
-        args = ["--load-info-json", str(info_file), "-f", FORMAT, "--merge-output-format", "mp4"]
+        args = ["--load-info-json", str(info_file), "-f", fmt, "--merge-output-format", "mp4"]
         args += ["--max-filesize", str(max_bytes), "--no-progress", "-o", str(out_dir / "download.%(ext)s")]
         with _watch_size(out_dir, size or 0):
             r = self._call(args, self.timeout)

@@ -147,13 +147,14 @@ def render(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     from naraclipper.core import media
     from naraclipper.core.render import render as run
 
-    r = run(p["recipe"], i / "work.mp4", o / "clip.mp4", encoder=p.get("encoder"))
+    marks = {f.name.removeprefix("watermark-"): f for f in i.glob("watermark-*")}
+    r = run(p["recipe"], i / "work.mp4", o / "clip.mp4", encoder=p.get("encoder"), assets=marks)
     if r.video != o / "clip.mp4":
         shutil.move(r.video, o / "clip.mp4")
     if r.srt != o / "clip.srt":
         shutil.move(r.srt, o / "clip.srt")
     dur = media.probe(o / "clip.mp4").duration_ms
-    return {"duration_ms": dur, "size_bytes": (o / "clip.mp4").stat().st_size, "warnings": []}
+    return {"duration_ms": dur, "size_bytes": (o / "clip.mp4").stat().st_size, "warnings": _ws(r.warnings)}
 
 
 def refit(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:

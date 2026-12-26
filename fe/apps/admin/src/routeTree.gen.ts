@@ -40,7 +40,7 @@ import { Route as AppRunsIndexRouteImport } from './routes/app.runs.index'
 import { Route as AppRunsIdRouteImport } from './routes/app.runs.$id'
 import { Route as AdminAdministrationRolesRoleIdRouteImport } from './routes/admin.administration.roles_.$roleId'
 import { Route as AdminAdministrationUsersUserIdRouteImport } from './routes/admin.administration.users_.$userId'
-import { Route as AppRunsIdClipsClipIdEditRouteImport } from './routes/app.runs.$id_.clips.$clipId.edit'
+import { Route as AppRunsIdClipsClipIdEditRouteImport } from './routes/app_.runs.$id.clips.$clipId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -212,9 +212,9 @@ const AdminAdministrationUsersUserIdRoute =
   } as any)
 const AppRunsIdClipsClipIdEditRoute =
   AppRunsIdClipsClipIdEditRouteImport.update({
-    id: '/runs/$id_/clips/$clipId/edit',
-    path: '/runs/$id/clips/$clipId/edit',
-    getParentRoute: () => AppRoute,
+    id: '/app_/runs/$id/clips/$clipId/edit',
+    path: '/app/runs/$id/clips/$clipId/edit',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -318,7 +318,7 @@ export interface FileRoutesById {
   '/app/runs/': typeof AppRunsIndexRoute
   '/admin/administration/roles_/$roleId': typeof AdminAdministrationRolesRoleIdRoute
   '/admin/administration/users_/$userId': typeof AdminAdministrationUsersUserIdRoute
-  '/app/runs/$id_/clips/$clipId/edit': typeof AppRunsIdClipsClipIdEditRoute
+  '/app_/runs/$id/clips/$clipId/edit': typeof AppRunsIdClipsClipIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -422,7 +422,7 @@ export interface FileRouteTypes {
     | '/app/runs/'
     | '/admin/administration/roles_/$roleId'
     | '/admin/administration/users_/$userId'
-    | '/app/runs/$id_/clips/$clipId/edit'
+    | '/app_/runs/$id/clips/$clipId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -435,6 +435,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SetupRoute: typeof SetupRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  AppRunsIdClipsClipIdEditRoute: typeof AppRunsIdClipsClipIdEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -656,12 +657,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdministrationUsersUserIdRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/app/runs/$id_/clips/$clipId/edit': {
-      id: '/app/runs/$id_/clips/$clipId/edit'
-      path: '/runs/$id/clips/$clipId/edit'
+    '/app_/runs/$id/clips/$clipId/edit': {
+      id: '/app_/runs/$id/clips/$clipId/edit'
+      path: '/app/runs/$id/clips/$clipId/edit'
       fullPath: '/app/runs/$id/clips/$clipId/edit'
       preLoaderRoute: typeof AppRunsIdClipsClipIdEditRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -714,7 +715,6 @@ interface AppRouteChildren {
   AppWorkersRoute: typeof AppWorkersRoute
   AppRunsIdRoute: typeof AppRunsIdRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
-  AppRunsIdClipsClipIdEditRoute: typeof AppRunsIdClipsClipIdEditRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -723,7 +723,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppWorkersRoute: AppWorkersRoute,
   AppRunsIdRoute: AppRunsIdRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
-  AppRunsIdClipsClipIdEditRoute: AppRunsIdClipsClipIdEditRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -738,6 +737,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SetupRoute: SetupRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  AppRunsIdClipsClipIdEditRoute: AppRunsIdClipsClipIdEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -9,6 +9,7 @@ const d = (n: number): Draft => ({
   base: {} as ClipRecipe,
   segs: [{ start_ms: 0, end_ms: n }],
   splits: [],
+  orig: {} as ClipRecipe,
 })
 
 describe("history", () => {

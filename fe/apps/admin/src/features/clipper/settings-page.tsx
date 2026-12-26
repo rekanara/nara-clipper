@@ -10,6 +10,7 @@ import { settingsApi } from "@/features/settings/api"
 import { errorText, useLocale, useT, type MessageKey } from "@/i18n"
 import { useAuth } from "@/lib/auth-context"
 import { SettingsControls } from "./settings-controls"
+import { WatermarkFields } from "./watermark-fields"
 
 const GB = 2 ** 30
 
@@ -99,6 +100,24 @@ export function ClipperSettingsPage() {
         <SettingsControls
           value={form.clipDefaults}
           onChange={(v) => setForm({ ...form, clipDefaults: v })}
+        />
+      </section>
+      <section className="nc-card grid gap-4">
+        <div>
+          <h2 className="font-semibold">{t("settings.watermark")}</h2>
+          <p className="text-sm text-text-muted">
+            {t("settings.watermarkHint")}
+          </p>
+        </div>
+        <WatermarkFields
+          value={form.clipDefaults.watermark}
+          removeLabel={t("wm.remove")}
+          onChange={(watermark) =>
+            setForm({
+              ...form,
+              clipDefaults: { ...form.clipDefaults, watermark },
+            })
+          }
         />
       </section>
       <section className="nc-card grid gap-4 sm:grid-cols-2">

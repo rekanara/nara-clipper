@@ -437,6 +437,10 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 		return nil
 	}
 	run.Warnings = append(run.Warnings, r.Warnings...)
+	wm, err := s.defaultWatermark(ctx, &run)
+	if err != nil {
+		return err
+	}
 	for i, c := range r.Clips {
 		clip := domain.Clip{
 			ID: kernel.NewID(), RunID: run.ID, Rank: int32(i + 1), StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score,
@@ -453,6 +457,10 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 			clip.Status, clip.Error = domain.ClipFailed, &msg
 			if len(c.Recipe) == 0 || !json.Valid(c.Recipe) {
 				clip.Recipe = json.RawMessage("{}")
+			}
+		} else if wm != nil {
+			if clip.Recipe, err = withWatermark(c.Recipe, wm); err != nil {
+				return err
 			}
 		}
 		if err := s.Repo.InsertClip(ctx, clip); err != nil {

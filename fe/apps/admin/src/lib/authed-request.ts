@@ -36,12 +36,15 @@ function toastApiError(err: unknown): void {
   }
 }
 
-async function withRefresh<T>(request: (token: string | null) => Promise<T>) {
+async function withRefresh<T>(
+  request: (token: string | null) => Promise<T>,
+  quiet = false
+) {
   try {
     return await request(getAccessToken())
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) {
-      toastApiError(err)
+      if (!quiet) toastApiError(err)
       throw err
     }
     const session = await refreshSession()
@@ -56,10 +59,17 @@ async function withRefresh<T>(request: (token: string | null) => Promise<T>) {
 
 export function authedRequest<TResponse = void, TBody = undefined>(
   path: string,
-  options: ApiRequestOptions<TResponse, TBody> = {}
+  {
+    quiet,
+    ...options
+  }: ApiRequestOptions<TResponse, TBody> & {
+    /** The caller tells the user about a failure itself. */
+    quiet?: boolean
+  } = {}
 ): Promise<TResponse> {
-  return withRefresh((accessToken) =>
-    apiRequest(path, { ...options, accessToken })
+  return withRefresh(
+    (accessToken) => apiRequest(path, { ...options, accessToken }),
+    quiet
   )
 }
 

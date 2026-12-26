@@ -14,6 +14,8 @@ export interface Draft {
   segs: Segment[]
   /** Extra part boundaries in base time ("split here"). */
   splits: number[]
+  /** `base` before any edit: what "reset" and fixed captions compare with. */
+  orig: ClipRecipe
 }
 
 export interface History {

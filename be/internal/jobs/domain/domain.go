@@ -23,7 +23,9 @@ import (
 // workers keep working with a 1.2 server (D54). 1.3 adds recipe.refit, which
 // only workers that list it in capabilities.kinds are given; 1.1 and 1.2
 // workers keep rendering (plan M11 A11). 1.4 changed nothing in the contract.
-var EngineLines = []string{"1.1", "1.2", "1.3", "1.4"}
+// 1.5 draws watermarks; recipes with one go only to workers that list
+// CapWatermark in capabilities.kinds (D60).
+var EngineLines = []string{"1.1", "1.2", "1.3", "1.4", "1.5"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
@@ -48,6 +50,10 @@ const (
 	// workers that list it claim it (engine 1.3+).
 	KindRefit = "recipe.refit"
 )
+
+// CapWatermark is not a job kind: engines that draw watermarks (1.5+) list it
+// with their kinds, and jobs whose params.needs names it wait for one of them.
+const CapWatermark = "render.watermark"
 
 var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing, KindRefit}
 
@@ -155,6 +161,10 @@ var (
 	ErrClipVersion        = kernel.E(kernel.Conflict, "CLIP_VERSION_CONFLICT", "The clip was saved again since you opened it")
 	ErrClipNotEditable    = kernel.E(kernel.Conflict, "CLIP_NOT_EDITABLE", "This clip cannot be edited while its run is in this state")
 	ErrClipVersionMissing = kernel.E(kernel.NotFound, "CLIP_VERSION_NOT_FOUND", "Clip version not found")
+	ErrClipNoDraft        = kernel.E(kernel.Conflict, "CLIP_NO_DRAFT", "The clip has no changes to render")
+	ErrClipBusy           = kernel.E(kernel.Conflict, "CLIP_BUSY", "Wait for the clip to finish rendering")
+	ErrWatermarkInvalid   = kernel.E(kernel.Invalid, "WATERMARK_INVALID", "The watermark must be a PNG, JPG or WebP image of at most 5 MB")
+	ErrWatermarkNotFound  = kernel.E(kernel.NotFound, "WATERMARK_NOT_FOUND", "Watermark not found")
 	ErrRecipeInvalid      = kernel.E(kernel.Invalid, "RECIPE_INVALID", "The recipe is not valid")
 )
 
@@ -282,11 +292,36 @@ type Settings struct {
 	Style    string  `json:"style" validate:"min=1,max=60"`
 	Layout   string  `json:"layout" validate:"omitempty,oneof=auto speaker stack full"` // plan M8 A3; empty = auto (older runs)
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
+	// Watermark is the install's default when the run was made; nil = none.
+	Watermark *Watermark `json:"watermark"`
 }
 
 func DefaultSettings() Settings {
 	return Settings{Clips: 10, MinMs: 30_000, MaxMs: 60_000, Aspect: "9:16", Style: "karaoke-tebal", Layout: "auto"}
 }
+
+// Watermark is an uploaded image and where it sits on the video (D60).
+// Width is a share of the frame width.
+type Watermark struct {
+	Asset   string  `json:"asset" validate:"required,uuid"`
+	Anchor  string  `json:"anchor" validate:"oneof=top_left top_center top_right center_left center center_right bottom_left bottom_center bottom_right"`
+	Width   float64 `json:"width" validate:"min=0.05,max=0.6"`
+	Opacity float64 `json:"opacity" validate:"min=0.1,max=1"`
+}
+
+// WatermarkImage is a stored watermark file.
+type WatermarkImage struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	SHA256    string    `json:"-"`
+	Key       string    `json:"-"`
+	SizeBytes int64     `json:"sizeBytes"`
+	CreatedAt time.Time `json:"createdAt"`
+	URL       string    `json:"url"`
+}
+
+// MaxWatermark is the largest watermark file.
+const MaxWatermark = 5 << 20
 
 type Run struct {
 	ID             string     `json:"id"`
@@ -344,6 +379,17 @@ type Clip struct {
 	SizeBytes  *int64          `json:"sizeBytes"`
 	Warnings   []Warning       `json:"warnings"`
 	Error      *string         `json:"error"`
+	Draft      json.RawMessage `json:"-"` // a Draft not rendered yet (D60)
+	DraftRev   int32           `json:"-"`
+}
+
+// Draft is what the editor autosaves: the edited recipe, and the recipe over
+// the segments it was edited on. Base keeps the words, camera and layout of
+// parts cut out, so they come back intact, and tells recipe.refit which parts
+// are new.
+type Draft struct {
+	Recipe json.RawMessage `json:"recipe"`
+	Base   json.RawMessage `json:"base"`
 }
 
 // ClipVersion is one saved recipe of a clip (D56). Recipe is left out of lists.
@@ -354,6 +400,8 @@ type ClipVersion struct {
 	CreatedByName *string         `json:"createdByName"`
 	CreatedAt     time.Time       `json:"createdAt"`
 	Recipe        json.RawMessage `json:"recipe,omitempty"`
+	// Base is the segments the recipe was edited on; nil: the version before it.
+	Base json.RawMessage `json:"-"`
 }
 
 // Source is the slice of a source the pipeline needs.
@@ -408,7 +456,7 @@ type Repository interface {
 	DeleteWorker(ctx context.Context, id, tenant string) (Worker, error)
 	MarkStaleWorkers(ctx context.Context, after time.Duration) ([]Worker, error)
 	OnlineWorkers(ctx context.Context) (int64, error)
-	RefitWorkers(ctx context.Context) (int64, error) // online workers that run recipe.refit (engine >= 1.3)
+	WorkersWith(ctx context.Context, kind string) (int64, error) // online workers that list the kind or capability
 
 	Enqueue(ctx context.Context, j NewJob) (bool, error)
 	Claim(ctx context.Context, workerID string, kinds []string) (Job, error)
@@ -460,6 +508,13 @@ type Repository interface {
 	SetClipVersionRecipe(ctx context.Context, clipID string, version int32, recipe json.RawMessage) error
 	ClipVersions(ctx context.Context, clipID string) ([]ClipVersion, error)
 	CancelClipJobs(ctx context.Context, clipID string) error
+	ClipProgress(ctx context.Context, runID string) (map[string]float32, error)              // live renders by clip id
+	SetClipDraft(ctx context.Context, clipID string, draft json.RawMessage, rev int32) error // nil draft clears it
+	DeleteClip(ctx context.Context, id string) error
+
+	InsertWatermark(ctx context.Context, w WatermarkImage, createdBy string) (WatermarkImage, error) // the same bytes return the stored one
+	Watermark(ctx context.Context, id string) (WatermarkImage, error)
+	Watermarks(ctx context.Context) ([]WatermarkImage, error)
 
 	Emit(ctx context.Context, typ string, payload any) error
 	PendingEvents(ctx context.Context) (int, error)
@@ -479,6 +534,7 @@ type Storage interface {
 	PutURL(ctx context.Context, key string, ttl time.Duration) (string, error)
 	Stat(ctx context.Context, key string) (int64, error)
 	Remove(ctx context.Context, key string) error
+	Put(ctx context.Context, key string, body []byte, contentType string) error
 }
 
 // LLM is one entry of the model chain handed to a moments.suggest job, or

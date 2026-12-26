@@ -53,6 +53,16 @@ type ClipDefaults struct {
 	Style    string  `json:"style" validate:"min=1,max=60"`
 	Layout   string  `json:"layout" validate:"omitempty,oneof=auto speaker stack full"` // plan M8 A3; empty = auto (older runs)
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
+	// Watermark goes on every new clip; nil = none (D60).
+	Watermark *Watermark `json:"watermark"`
+}
+
+// Watermark is an uploaded watermark image (jobs module) and its place.
+type Watermark struct {
+	Asset   string  `json:"asset" validate:"required,uuid"`
+	Anchor  string  `json:"anchor" validate:"oneof=top_left top_center top_right center_left center center_right bottom_left bottom_center bottom_right"`
+	Width   float64 `json:"width" validate:"min=0.05,max=0.6"`
+	Opacity float64 `json:"opacity" validate:"min=0.1,max=1"`
 }
 
 // Queue is the fair-queue limits (PRD 6.5 "Antrean adil").

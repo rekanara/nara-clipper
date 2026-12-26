@@ -3,9 +3,10 @@
 
 import { authedRequest } from "@/lib/authed-request"
 import type {
-  ClipRecipe,
+  ClipDraft,
   ClipVersion,
   ClipView,
+  DraftSaved,
   EditorView,
 } from "@app/contracts"
 import type { FaceTrack } from "./edits"
@@ -15,22 +16,27 @@ const base = (runId: string, clipId: string) => `/runs/${runId}/clips/${clipId}`
 export const editorApi = {
   get: (runId: string, clipId: string) =>
     authedRequest<EditorView>(`${base(runId, clipId)}/editor`),
-  /** `version` is the version the edit started from (409 CLIP_VERSION_CONFLICT if newer exists). */
-  save: (runId: string, clipId: string, version: number, recipe: ClipRecipe) =>
-    authedRequest<ClipView, { version: number; recipe: ClipRecipe }>(
-      `${base(runId, clipId)}/recipe`,
-      { method: "PUT", body: { version, recipe } }
+  /** Autosave: `version` and `rev` are what the editor last saw (409 CLIP_VERSION_CONFLICT otherwise). */
+  draft: (
+    runId: string,
+    clipId: string,
+    body: ClipDraft & { version: number; rev: number }
+  ) =>
+    authedRequest<DraftSaved, typeof body>(`${base(runId, clipId)}/draft`, {
+      method: "PUT",
+      quiet: true,
+      body,
+    }),
+  /** The draft becomes the next version and renders. */
+  render: (runId: string, clipId: string, version: number) =>
+    authedRequest<ClipView, { version: number }>(
+      `${base(runId, clipId)}/render`,
+      { method: "POST", quiet: true, body: { version } }
     ),
   versions: (runId: string, clipId: string) =>
     authedRequest<ClipVersion[]>(`${base(runId, clipId)}/versions`),
   version: (runId: string, clipId: string, v: number) =>
     authedRequest<ClipVersion>(`${base(runId, clipId)}/versions/${v}`),
-  /** Saves version `v` again as a new version; `version` as in save. */
-  restore: (runId: string, clipId: string, version: number, v: number) =>
-    authedRequest<ClipView, { version: number }>(
-      `${base(runId, clipId)}/versions/${v}/restore`,
-      { method: "POST", body: { version } }
-    ),
 }
 
 /** A transcript word in source time (engine transcript.json). */

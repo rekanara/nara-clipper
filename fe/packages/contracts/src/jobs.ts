@@ -78,6 +78,40 @@ export const ASPECTS = ["9:16", "1:1", "16:9", "4:5"] as const
 export const LAYOUTS = ["auto", "speaker", "stack", "full"] as const
 export type Layout = (typeof LAYOUTS)[number]
 
+export const WATERMARK_ANCHORS = [
+  "top_left",
+  "top_center",
+  "top_right",
+  "center_left",
+  "center",
+  "center_right",
+  "bottom_left",
+  "bottom_center",
+  "bottom_right",
+] as const
+
+/** An uploaded image and its place on the video (D60). */
+export interface ClipWatermark {
+  /** WatermarkImage id */
+  asset: string
+  anchor: (typeof WATERMARK_ANCHORS)[number]
+  /** Share of the frame width, 0.05 to 0.6 */
+  width: number
+  /** 0.1 to 1 */
+  opacity: number
+}
+
+/** GET, POST /watermarks */
+export interface WatermarkImage {
+  id: string
+  name: string
+  sizeBytes: number
+  createdAt: string
+  /** Signed */
+  url: string
+}
+export const WATERMARK_MAX_BYTES = 5 * 2 ** 20
+
 export interface RunSettings {
   clips: number
   minMs: number
@@ -88,6 +122,8 @@ export interface RunSettings {
   layout: Layout | ""
   /** null = detect automatically */
   language: string | null
+  /** The install's default when the run was made; goes on every new clip. */
+  watermark: ClipWatermark | null
 }
 export type ClipDefaults = RunSettings
 
@@ -100,11 +136,12 @@ export const DEFAULT_RUN_SETTINGS: RunSettings = {
   style: "karaoke-tebal",
   layout: "auto",
   language: null,
+  watermark: null,
 }
 
 /** Settings sent to POST /runs and /runs/:id/rerun; "auto" clears the language. */
 export type RunSettingsRequest = Partial<
-  Omit<RunSettings, "language"> & { language: string }
+  Omit<RunSettings, "language" | "watermark"> & { language: string }
 >
 export type RunCreateRequest = RunSettingsRequest & { sourceId: string }
 
@@ -186,6 +223,23 @@ export interface ClipView {
   srtUrl: string | null
   /** Active recipe version (M11); every editor save adds one. */
   version: number
+  /** Edited since its last render; `title` is the draft's. */
+  hasDraft: boolean
+  /** Of the render running now, 0..1. */
+  progress: number
+}
+
+/** What the editor autosaves. */
+export interface ClipDraft {
+  recipe: ClipRecipe
+  /** The recipe over the segments it was edited on: parts cut out keep their edits here. */
+  base: ClipRecipe
+}
+
+/** PUT /runs/:id/clips/:clipId/draft */
+export interface DraftSaved {
+  rev: number
+  hasDraft: boolean
 }
 
 /** GET /runs/:id/clips/:clipId/editor */
@@ -197,11 +251,15 @@ export interface EditorView {
   refit: boolean
   /** An online worker can run recipe.refit (engine 1.3 or newer). */
   refitWorkers: boolean
-  /** Signed URLs of the run's analysis: 540p proxy, word transcript (source time), faces. */
+  /** Signed URLs of the run's analysis: 720p proxy, word transcript (source time), faces. */
   proxyUrl: string
   transcriptUrl: string
   facesUrl: string
   recipe: ClipRecipe
+  draft: ClipDraft | null
+  draftRev: number
+  /** An online worker draws watermarks (engine 1.5 or newer). */
+  watermarkWorkers: boolean
 }
 
 export interface ClipVersion {
@@ -222,6 +280,9 @@ export interface RunView extends RunResponse {
   sourceName: string | null
   sourceKind: "UPLOAD" | "URL"
   sourceDurationMs: number | null
+  /** The source picture in pixels; 0 until the first clip exists. */
+  sourceWidth: number
+  sourceHeight: number
   progress: number
   stages: StageView[]
   clips: ClipView[]

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 import { describe, expect, it } from "vitest"
-import { errorCode, pickedBy, stageMeta, statusTag } from "./status"
+import { errorCode, pickedBy, stageMeta, statusTag, steadyUrl } from "./status"
 
 describe("run status helpers", () => {
   it("maps statuses to DESIGN 2.5 tags", () => {
@@ -59,5 +59,11 @@ describe("run status helpers", () => {
       heuristic: true,
       fallback: false,
     })
+  })
+  it("keeps a player's URL when only the signature changed", () => {
+    const a = "http://h/v1-clip.mp4?exp=1&sig=a"
+    expect(steadyUrl(a, "http://h/v1-clip.mp4?exp=6&sig=b")).toBe(a)
+    const v2 = "http://h/v2-clip.mp4?exp=6&sig=c"
+    expect(steadyUrl(a, v2)).toBe(v2)
   })
 })

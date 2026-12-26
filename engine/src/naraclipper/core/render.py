@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache as memo
 from itertools import islice
 from pathlib import Path
@@ -22,19 +22,20 @@ from typing import Any, cast
 import numpy as np
 import numpy.typing as npt
 
-from naraclipper.core import cache, captions, ffmpeg, media
-from naraclipper.core.errors import Code, EngineError
+from naraclipper.core import cache, captions, ffmpeg, media, watermark
+from naraclipper.core.errors import Code, EngineError, Warning
 from naraclipper.core.recipe import load
 from naraclipper.core.recipe.invariants import clip_duration_ms
 from naraclipper.core.recipe.presets import PRESETS
 
 Frame = npt.NDArray[np.uint8]
 XFADE_S = 0.02
-# (name, extra args); the first that encodes a test frame wins (decision M2 A9).
+MIN_SHARPEN, SHARPEN = 1.2, 0.5  # enlarged more than this: sharpen by this much
+# (name, extra args); the first that encodes a test frame wins (decision M2 A9). No VideoToolbox: it
+# halves the render time on Apple Silicon, but looks worse than libx264 at the same or a larger size.
 ENCODERS: list[tuple[str, list[str]]] = [
     ("h264_nvenc", ["-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0"]),
     ("h264_qsv", ["-global_quality", "20"]),
-    ("h264_videotoolbox", ["-b:v", "10M"]),
     ("libx264", ["-preset", "medium", "-crf", "18"]),
 ]
 
@@ -45,6 +46,7 @@ class Result:
     srt: Path
     encoder: str
     cached: bool
+    warnings: list[Warning] = field(default_factory=list)
 
 
 @memo
@@ -106,7 +108,18 @@ def _warp(src: Frame, x: float, y: float, w: float, ow: int, oh: int) -> Frame:
 
     s = ow / w
     m = np.array([[s, 0, -x * s], [0, s, -y * s]], dtype=np.float64)
-    return cast(Frame, cv2.warpAffine(src, m, (ow, oh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+    how = cv2.INTER_CUBIC if s > 1 else cv2.INTER_LINEAR
+    return _crisp(cv2.warpAffine(src, m, (ow, oh), flags=how, borderMode=cv2.BORDER_REPLICATE), s)
+
+
+def _crisp(img: Any, scale: float) -> Frame:
+    """A 9:16 crop of a 1080p video is enlarged 1.8x: a light unsharp mask gives the edges back."""
+    import cv2
+
+    if scale <= MIN_SHARPEN:
+        return cast(Frame, img)
+    soft = cv2.GaussianBlur(img, (0, 0), 0.7 * min(scale, 2.5))
+    return cast(Frame, cv2.addWeighted(img, 1 + SHARPEN, soft, -SHARPEN, 0))
 
 
 def _cover(src: Frame, ow: int, oh: int) -> Frame:
@@ -134,7 +147,8 @@ def compose(src: Frame, span: dict[str, Any] | None, cam: tuple[float, float, fl
         bg = cast(Frame, cv2.resize(small, (ow, oh), interpolation=cv2.INTER_LINEAR))
         wide = sw / sh > ow / oh
         fw, fh = (ow, min(oh, round(ow * sh / sw))) if wide else (min(ow, round(oh * sw / sh)), oh)
-        fg = cv2.resize(src, (fw, fh), interpolation=cv2.INTER_AREA)
+        s = fw / sw
+        fg = _crisp(cv2.resize(src, (fw, fh), interpolation=cv2.INTER_CUBIC if s > 1 else cv2.INTER_AREA), s)
         y, x = (oh - fh) // 2, (ow - fw) // 2
         bg[y : y + fh, x : x + fw] = fg
         return bg
@@ -207,7 +221,7 @@ def render_audio(src: Path, segs: list[dict[str, Any]], lufs: float, clip_s: flo
 # --- main ---------------------------------------------------------------------------------------
 
 
-def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: str) -> None:
+def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: str, marks: dict[str, str]) -> None:
     source, out_dir = Path(src), Path(dst)
     o = next(x for x in recipe["outputs"] if x["aspect"] == aspect)
     preset = PRESETS[o["preset"]]
@@ -217,6 +231,7 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
     segs = recipe["segments"]
     info = media.probe(source)
     sw, sh = info.width, info.height
+    matrix = media.untagged_matrix(source, sh)
 
     render_audio(source, segs, recipe["audio"]["normalize_lufs"], clip_ms / 1000, out_dir / "audio.m4a", limit)
 
@@ -224,14 +239,22 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
     words = captions.words_from(recipe)
     band = captions.band(ow, oh, cap["position"], preset.safe_top, preset.safe_bottom, preset.safe_side)
     events = [(t, np.asarray(im) if im else None) for t, im in captions.timeline(words, cap["style"], band)]
-    # Title overlays only (plan M11 A2b); other overlay types are not drawn yet.
-    titles = []
-    for ov in recipe.get("overlays", []):
+    # Titles and watermarks (plan M11 A2b, D60), the watermark on top; other overlay types are not drawn yet.
+    cards = []
+    for ov in sorted(recipe.get("overlays", []), key=lambda x: x["type"] == "watermark"):
         if ov["type"] == "title" and ov.get("text", "").strip():
             card, y = captions.title(
                 ov["text"], ow, oh, ov.get("anchor", "top_left"), preset.safe_top, preset.safe_side
             )
-            titles.append((ov["from_ms"], clip_ms if ov["to_ms"] is None else ov["to_ms"], np.asarray(card), y))
+        elif ov["type"] == "watermark" and ov.get("asset") in marks:
+            card, y = watermark.card(
+                watermark.load(Path(marks[ov["asset"]])), ov.get("anchor", watermark.ANCHOR),
+                ov.get("width", watermark.WIDTH), ov.get("opacity", watermark.OPACITY), ow, oh,
+                preset.safe_top, preset.safe_bottom,
+            )  # fmt: skip
+        else:
+            continue
+        cards.append((ov["from_ms"], clip_ms if ov["to_ms"] is None else ov["to_ms"], np.asarray(card), y))
     keyframes = recipe.get("camera", {}).get(aspect, {}).get("keyframes", [])
     spans = recipe.get("layout", [])
     (out_dir / "clip.srt").write_text(captions.srt(words, captions.paginate(words, band.chars)))
@@ -244,6 +267,10 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
             "-y",
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ow}x{oh}", "-r", str(fps), "-i", "pipe:",
             "-i", str(out_dir / "audio.m4a"),
+            # Without these the RGB frames are stored with the SD colour matrix and no label, and players
+            # read HD video with the HD one: every colour comes out slightly wrong.
+            "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,"
+            "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709",
             "-map", "0:v", "-map", "1:a", "-c:v", encoder, *extra,
             "-profile:v", "high", "-pix_fmt", "yuv420p", "-maxrate", f"{preset.video_maxrate_kbps}k",
             "-bufsize", f"{preset.video_maxrate_kbps * 2}k", "-g", str(fps * 2), "-c:a", "copy",
@@ -266,7 +293,7 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
                 "-i",
                 str(source),
                 "-vf",
-                f"fps={fps}",
+                f"fps={fps}{matrix}",
                 "-frames:v",
                 str(want),
             ]
@@ -289,7 +316,7 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
             img = next(im for start, im in reversed(events) if start <= t)
             if img is not None:
                 blend(frame, img, seam if span and span["type"] == "stack" else band.y)
-            for t0, t1, card_px, y in titles:
+            for t0, t1, card_px, y in cards:
                 if t0 <= t < t1:
                     blend(frame, card_px, y)
             enc.stdin.write(frame.tobytes())
@@ -302,22 +329,42 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
     (out_dir / "audio.m4a").unlink()
 
 
-def render(recipe: Any, source: Path, out: Path, aspect: str | None = None, encoder: str | None = None) -> Result:
-    """Validate, render (or reuse the cached result), copy to `out` and `out` with .srt."""
+def _marks(recipe: dict[str, Any], assets: dict[str, Path]) -> tuple[dict[str, str], list[Warning]]:
+    """The watermark images the recipe uses. One that is missing or broken is left out with a warning:
+    a clip without its watermark beats no clip."""
+    marks, bad = {}, False
+    for asset in {o.get("asset", "") for o in recipe.get("overlays", []) if o["type"] == "watermark"}:
+        try:
+            watermark.load(assets[asset])
+            marks[asset] = str(assets[asset])
+        except (KeyError, OSError):
+            bad = True
+    msg = "the watermark image is missing or unreadable; rendered without it"
+    return marks, [Warning(Code.WATERMARK_SKIPPED, msg)] if bad else []
+
+
+def render(recipe: Any, source: Path, out: Path, aspect: str | None = None, encoder: str | None = None,
+           assets: dict[str, Path] | None = None) -> Result:  # fmt: skip
+    """Validate, render (or reuse the cached result), copy to `out` and `out` with .srt.
+
+    `assets`: watermark images by the asset id the recipe names."""
     r = load(recipe)
+    marks, warnings = _marks(r, assets or {})
     aspect = aspect or r["outputs"][0]["aspect"]
     if aspect not in [o["aspect"] for o in r["outputs"]]:
         raise ValueError(f"aspect {aspect} is not in the recipe outputs")
     encoder = encoder or pick_encoder()
-    k = cache.key("render", r, cache.file_sha256(source), aspect, encoder)
+    k = cache.key("render", r, cache.file_sha256(source), aspect, encoder,
+                  *(cache.file_sha256(Path(marks[a])) for a in sorted(marks)))  # fmt: skip
     hit = cache.done("render", k)
     cached = hit is not None
     if hit is None:
         try:
             with cache.build("render", k) as d:
                 cache.isolated(
-                    _render, r, str(source), aspect, encoder, str(d), timeout=timeout_s(clip_duration_ms(r), encoder)
-                )
+                    _render, r, str(source), aspect, encoder, str(d), marks,
+                    timeout=timeout_s(clip_duration_ms(r), encoder),
+                )  # fmt: skip
             hit = cache.stage_dir("render", k)
         except EngineError as e:
             if e.code == Code.RESOURCE_LIMIT:
@@ -327,4 +374,4 @@ def render(recipe: Any, source: Path, out: Path, aspect: str | None = None, enco
     srt = out.with_suffix(".srt")
     shutil.copyfile(hit / "clip.mp4", out)
     shutil.copyfile(hit / "clip.srt", srt)
-    return Result(out, srt, encoder, cached)
+    return Result(out, srt, encoder, cached, warnings)

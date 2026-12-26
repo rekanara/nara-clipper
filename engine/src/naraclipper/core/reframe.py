@@ -26,6 +26,7 @@ MIN_SHOT_MS = 1500  # a speaker shot lasts at least this long (plan M8 A2)
 FLIP_MS = 500  # shorter speaker changes are noise, not a turn
 STACK_SWITCHES, STACK_WINDOW_MS, STACK_PAD_MS = 3, 10_000, 1000  # back-and-forth -> stack (plan M8 A4)
 STACK_HEADROOM = 3.0  # stack region height in face heights
+STACK_MAX_SCALE = 2.0  # never enlarge a stack region more than this: a small face would turn to mush
 STACK_BOTH = 0.8  # share of a camera shot in which two faces must be on screen together
 
 Shot = tuple[int, int, int]  # source from_ms, to_ms, track id
@@ -312,7 +313,7 @@ def stack_rects(
     rects = []
     for _, _, bs in two:
         med = {f: sorted(b[f] for b in bs)[len(bs) // 2] for f in ("x", "y", "w", "h")}
-        hp = med["h"] * sh * STACK_HEADROOM
+        hp = max(med["h"] * sh * STACK_HEADROOM, oh / 2 / STACK_MAX_SCALE)
         wp = hp * aspect
         if wp > sw:
             wp, hp = sw, sw / aspect

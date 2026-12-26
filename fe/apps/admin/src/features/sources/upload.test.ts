@@ -53,13 +53,11 @@ describe("uploadFile", () => {
       partCount: 2,
     } as never)
     const start = vi.spyOn(uploadsApi, "start")
-    const partUrl = vi
-      .spyOn(uploadsApi, "partUrl")
-      .mockResolvedValue({
-        url: "https://s3/p",
-        headers: { "X-Amz-Checksum-Sha256": "x" },
-        expiresAt: "",
-      })
+    const partUrl = vi.spyOn(uploadsApi, "partUrl").mockResolvedValue({
+      url: "https://s3/p",
+      headers: { "X-Amz-Checksum-Sha256": "x" },
+      expiresAt: "",
+    })
     const put = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 200 }))

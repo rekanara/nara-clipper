@@ -8,6 +8,7 @@
 
 import type {
   ClipRecipe,
+  ClipWatermark,
   Keyframe,
   LayoutSpan,
   Overlay,
@@ -236,6 +237,39 @@ export function setTitle(r: ClipRecipe, t: Title): ClipRecipe {
   return { ...r, overlays: t.text.trim() ? [title, ...rest] : rest }
 }
 
+/** What the engine takes for a watermark that leaves these out (core/watermark.py). */
+export const WATERMARK_DEFAULTS = {
+  anchor: "top_right",
+  width: 0.25,
+  opacity: 0.85,
+} as const
+
+export const watermarkOf = (r: ClipRecipe): ClipWatermark | null => {
+  const o = r.overlays?.find((x) => x.type === "watermark" && x.asset)
+  return o
+    ? {
+        asset: o.asset!,
+        anchor: o.anchor ?? WATERMARK_DEFAULTS.anchor,
+        width: o.width ?? WATERMARK_DEFAULTS.width,
+        opacity: o.opacity ?? WATERMARK_DEFAULTS.opacity,
+      }
+    : null
+}
+
+/** The watermark over the whole clip, or taken off (null). */
+export function setWatermark(
+  r: ClipRecipe,
+  w: ClipWatermark | null
+): ClipRecipe {
+  const rest = (r.overlays ?? []).filter((o) => o.type !== "watermark")
+  return {
+    ...r,
+    overlays: w
+      ? [...rest, { type: "watermark", ...w, from_ms: 0, to_ms: null }]
+      : rest,
+  }
+}
+
 // --- faces (engine faces.json, source time, 0..1 boxes) ------------------------
 
 export interface Box {
@@ -280,6 +314,7 @@ export function facesIn(tracks: FaceTrack[], a: number, b: number): Face[] {
 }
 
 const STACK_HEADROOM = 3.0 // engine reframe.py
+const STACK_MAX_SCALE = 2.0
 
 /** engine reframe.stack_rects for two chosen faces (left one on top). */
 export function stackRects(
@@ -294,7 +329,7 @@ export function stackRects(
   const [top, bottom] = [...two]
     .sort((p, q) => p.box.x - q.box.x)
     .map(({ box: m }) => {
-      let hp = m.h * sh * STACK_HEADROOM
+      let hp = Math.max(m.h * sh * STACK_HEADROOM, oh / 2 / STACK_MAX_SCALE)
       let wp = hp * aspect
       if (wp > sw) [wp, hp] = [sw, sw / aspect]
       if (hp > sh) [hp, wp] = [sh, sh * aspect]

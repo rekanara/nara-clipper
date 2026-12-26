@@ -3,6 +3,7 @@
 
 import { z } from "zod"
 import { ACTIONS, isKnownPermission, RESOURCES, SCOPES } from "./permissions"
+import { WATERMARK_ANCHORS } from "./jobs"
 import { PasswordSchema } from "./security"
 
 export const PaginationQuerySchema = z.object({
@@ -247,6 +248,15 @@ export const AppSettingsSchema = z.object({
       // Saved before layouts existed: "" or missing reads as auto (plan M8 A3).
       layout: z.enum(["auto", "speaker", "stack", "full", ""]).default("auto"),
       language: z.string().min(2).max(10).nullable(),
+      watermark: z
+        .object({
+          asset: z.string(),
+          anchor: z.enum(WATERMARK_ANCHORS),
+          width: z.number().min(0.05).max(0.6),
+          opacity: z.number().min(0.1).max(1),
+        })
+        .nullable()
+        .default(null),
     })
     .default({
       clips: 10,
@@ -256,6 +266,7 @@ export const AppSettingsSchema = z.object({
       style: "karaoke-tebal",
       layout: "auto",
       language: null,
+      watermark: null,
     }),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
