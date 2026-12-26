@@ -14,8 +14,8 @@
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.94.0",
-    "radix-ui": "^1.9.0",
+    "lucide-react": "^1.95.0",
+    "radix-ui": "^1.9.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "shadcn": "^4.24.1",
@@ -33,7 +33,7 @@
     "globals": "^17",
     "tailwindcss": "^4",
     "typescript": "~6.0.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
