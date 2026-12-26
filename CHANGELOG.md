@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
+Better framing in podcasts edited from several cameras.
+
+### Upgrade
+- Update the workers: the framing fixes are in the engine. 1.3.0 and 1.3.1 servers and workers mix freely, and there are no migrations.
+- Clips you already have stay as they are. To get the new framing, make clips from the same video again; it is not transcribed again.
+
 ### Fixed
 - Top and bottom is used only while both faces are on screen in the same camera shot. In podcasts edited from several cameras, Automatic could show the same person twice or an empty wall; those shots now follow the speaker. Choosing **Top and bottom** yourself works the same way.
 - After a camera cut the frame no longer waits for a speaker the new shot does not show; it goes to the face that is there, on the exact frame of the cut.
