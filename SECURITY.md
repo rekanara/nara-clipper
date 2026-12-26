@@ -15,7 +15,7 @@ Include the affected version or commit, how to reproduce, and the impact you see
 Release images are signed with cosign (keyless, GitHub OIDC) and ship an SPDX SBOM:
 
 ```sh
-cosign verify ghcr.io/rekanara/nara-clipper-server:1.3.0 \
+cosign verify ghcr.io/rekanara/nara-clipper-server:1.3.1 \
   --certificate-identity-regexp 'https://github.com/rekanara/nara-clipper/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
