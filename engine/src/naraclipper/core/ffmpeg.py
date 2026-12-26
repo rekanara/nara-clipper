@@ -11,12 +11,15 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
 import time
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
 from typing import Any
 
+from naraclipper.core import progress
 from naraclipper.core.errors import Code, EngineError
 
 SAFE = ["-nostdin", "-hide_banner", "-protocol_whitelist", "file,pipe"]
@@ -73,14 +76,49 @@ def probe(path: Path, fmt: str, timeout: float = 120) -> dict[str, Any]:
     return data
 
 
-def run(args: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
-    """Run ffmpeg with the safe flags. Raises RESOURCE_LIMIT on timeout; caller checks returncode."""
+def run(args: list[str], timeout: float, duration_ms: int = 0) -> subprocess.CompletedProcess[str]:
+    """Run ffmpeg with the safe flags. Raises RESOURCE_LIMIT on timeout; caller checks returncode.
+
+    With the input's duration it also reports progress (`-progress` writes out_time_us to stdout).
+    """
+    if duration_ms:
+        return _run_reporting(args, timeout, duration_ms)
     try:
         return subprocess.run(
             [_exe("ffmpeg"), *SAFE, "-y", *args], capture_output=True, text=True, timeout=timeout, check=False
         )
     except subprocess.TimeoutExpired as e:
         raise EngineError(Code.RESOURCE_LIMIT, f"ffmpeg exceeded {timeout:.0f}s") from e
+
+
+def _run_reporting(args: list[str], timeout: float, duration_ms: int) -> subprocess.CompletedProcess[str]:
+    cmd = [_exe("ffmpeg"), *SAFE, "-nostats", "-progress", "pipe:1", "-y", *args]
+    # stderr goes to a file: nobody reads a second pipe here, and a full one would block ffmpeg.
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True)
+        late = threading.Event()
+
+        def stop() -> None:
+            late.set()
+            p.kill()
+
+        timer = threading.Timer(timeout, stop)
+        timer.start()
+        try:
+            assert p.stdout is not None
+            for line in p.stdout:
+                name, _, value = line.strip().partition("=")
+                if name == "out_time_us" and value.isdigit():  # "N/A" before the first frame
+                    progress.report(int(value) / 1000 / duration_ms)
+            p.wait()
+        finally:
+            timer.cancel()
+            p.kill()
+            p.wait()
+        if late.is_set():
+            raise EngineError(Code.RESOURCE_LIMIT, f"ffmpeg exceeded {timeout:.0f}s")
+        err.seek(0)
+        return subprocess.CompletedProcess(cmd, p.returncode, "", err.read().decode(errors="replace"))
 
 
 def run_bytes(args: list[str], timeout: float) -> bytes:

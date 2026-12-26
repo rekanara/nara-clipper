@@ -70,11 +70,13 @@ Admin (from the boilerplate, plus the worker queue):
 
 ## Desktop app (beta)
 
-For one person on one computer: download the installer for macOS (Apple Silicon) or Windows (x64) from [Releases](https://github.com/rekanara/nara-clipper/releases/latest), open it, and the dashboard opens in your browser. No Docker, no terminal, no sign-in; everything (database, videos, clips) stays in your user folder. The installers are not signed yet, so macOS asks you to allow it once in **System Settings → Privacy & Security → Open Anyway**, and Windows SmartScreen needs **More info → Run anyway**. Check the SHA-256 in the release notes first.
+For one person on one computer: download the installer for macOS (Apple Silicon) or Windows (x64) from [Releases](https://github.com/rekanara/nara-clipper/releases/latest), open it, and Nara Clipper opens in its own window. No Docker, no terminal, no sign-in; everything (database, videos, clips) stays in your user folder. The installers are not signed yet, so macOS asks you to allow it once in **System Settings → Privacy & Security → Open Anyway**, and Windows SmartScreen needs **More info → Run anyway**. Check the SHA-256 in the release notes first.
 
-The app lives in the menu bar (macOS) or the system tray (Windows):
+![The Nara Clipper window on a Mac, on the Create clips page](screenshots/desktop-window.png)
 
-<img src="screenshots/desktop-menu.png" alt="The Nara Clipper menu in the macOS menu bar: Open Nara Clipper, Open data folder, Open logs folder, Quit" width="190">
+Closing the window does not stop your clips: the app stays in the menu bar (macOS) or the system tray (Windows) until you quit it there. The window uses the web view of the system (WebKit, or WebView2 on Windows, which the installer adds when it is missing); **Open in browser** in the same menu shows the dashboard in a tab instead.
+
+<img src="screenshots/desktop-menu.png" alt="The Nara Clipper menu in the macOS menu bar: Open Nara Clipper, Open in browser, Open data folder, Open logs folder, Quit" width="144">
 
 ## Setup
 

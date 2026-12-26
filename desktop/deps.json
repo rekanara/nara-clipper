@@ -8,6 +8,7 @@
   "win": {
     "postgres": { "url": "https://get.enterprisedb.com/postgresql/postgresql-17.7-1-windows-x64-binaries.zip", "sha256": "2aacc055d9bac49763ac0164759c13866bc0235123d7ffdbb6a6aaa20dc25d9a" },
     "python": { "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-pc-windows-msvc-install_only.tar.gz", "sha256": "b5bd28026facbca690b9bd546d98e638a1fa9351298de0896f0d31073c4e7a81" },
-    "ffmpeg": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd" }
+    "ffmpeg": { "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip", "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd" },
+    "webview2": { "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/63f5c9e2-3ccf-47c3-88cc-36a62477a1c5/MicrosoftEdgeWebview2Setup.exe", "sha256": "63e5bf691a7ef836950a28ab98dca63a0572bdadabe15a69588e61cf7f1812a1" }
   }
 }

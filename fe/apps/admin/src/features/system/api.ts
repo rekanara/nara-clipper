@@ -6,8 +6,10 @@ import {
 } from "@/lib/authed-request"
 import type {
   SystemStatus,
+  SystemUpdate,
 } from "@app/contracts"
 
 export const systemApi = {
   status: () => authedRequest<SystemStatus>("/system/status"),
+  update: () => authedRequest<SystemUpdate>("/system/update"),
 }

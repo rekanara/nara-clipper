@@ -7,15 +7,19 @@ Phase 1 has one implementation, yt-dlp, run in a subprocess. The duration and si
 from the metadata before any byte of video is downloaded; a video over a limit fails without retry.
 """
 
+import contextlib
 import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from naraclipper.core import progress
 from naraclipper.core.errors import Code, EngineError
 
 # Best video up to 1080p + best audio, merged to MP4; a single file as the fallback.
@@ -46,6 +50,25 @@ def _tail(text: str) -> str:
     return text.strip().splitlines()[-1][:300] if text.strip() else "no output"
 
 
+@contextmanager
+def _watch_size(folder: Path, total: float) -> Iterator[None]:
+    """Report the download by the bytes on disk: video and audio are separate files, merged at the end."""
+    stop = threading.Event()
+
+    def watch() -> None:
+        while total and not stop.wait(1):
+            with contextlib.suppress(OSError):  # yt-dlp renames and removes files meanwhile
+                progress.report(sum(f.stat().st_size for f in folder.glob("download.*")) / total)
+
+    t = threading.Thread(target=watch, daemon=True)
+    t.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        t.join()
+
+
 class YtDlp:
     name = "yt-dlp"
 
@@ -62,7 +85,8 @@ class YtDlp:
 
     def fetch(self, url: str, out_dir: Path, max_duration_s: int, max_bytes: int) -> Downloaded:
         out_dir.mkdir(parents=True, exist_ok=True)
-        meta = self._call(["--dump-single-json", "--", url], 120)
+        # The same -f as the download, so the size below is of the file we will get, not of a 4K one.
+        meta = self._call(["--dump-single-json", "-f", FORMAT, "--", url], 120)
         if meta.returncode != 0:
             raise EngineError(Code.DOWNLOAD_FAILED, f"metadata: {_tail(meta.stderr)}")
         info: dict[str, Any] = json.loads(meta.stdout)
@@ -83,7 +107,8 @@ class YtDlp:
         info_file.write_text(json.dumps(info))
         args = ["--load-info-json", str(info_file), "-f", FORMAT, "--merge-output-format", "mp4"]
         args += ["--max-filesize", str(max_bytes), "--no-progress", "-o", str(out_dir / "download.%(ext)s")]
-        r = self._call(args, self.timeout)
+        with _watch_size(out_dir, size or 0):
+            r = self._call(args, self.timeout)
         if r.returncode != 0:
             raise EngineError(Code.DOWNLOAD_FAILED, _tail(r.stderr))
         files = sorted(out_dir.glob("download.*"))

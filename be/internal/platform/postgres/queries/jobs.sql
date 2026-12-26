@@ -103,7 +103,8 @@ SELECT count(*) FROM jobs WHERE status IN ('QUEUED', 'CLAIMED', 'RUNNING') AND (
 
 -- name: StageJobs :many
 SELECT kind, status, progress, chunk_index FROM jobs
-WHERE (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.narg(analysis_id)) AND status NOT IN ('FAILED', 'CANCELED');
+WHERE (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.narg(analysis_id)
+   OR (source_id = sqlc.narg(source_id) AND kind = 'source.download')) AND status NOT IN ('FAILED', 'CANCELED');
 
 -- name: ListJobs :many
 SELECT * FROM jobs

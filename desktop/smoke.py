@@ -5,7 +5,8 @@
 Starts the app headless with a fresh data folder, signs in through the
 one-time link, uploads VIDEO, waits for a clip, checks it with the bundled
 ffprobe, then quits the app the way the uninstaller does and checks the
-database stopped. Runs with the app's own Python (it has httpx):
+database stopped. A second start checks that the dashboard loads in the app's
+own window. Runs with the app's own Python (it has httpx):
 
     <app>/engine/bin/python3 desktop/smoke.py APP_BINARY VIDEO
 """
@@ -30,6 +31,25 @@ def data(r: httpx.Response) -> dict:
     if r.status_code >= 400:
         sys.exit(f"{r.request.method} {r.request.url}: {r.status_code} {r.text}")
     return r.json()["data"]
+
+
+def window(app: Path, folder: Path, env: dict[str, str]) -> int:
+    """Start like a user does; the launcher logs when the page runs in its window."""
+    proc = subprocess.Popen([app], env=env)
+    log = folder / "logs" / "app.log"
+    log_text = ""
+    for _ in range(120):
+        time.sleep(1)
+        log_text = log.read_text(errors="replace") if log.exists() else ""
+        if "dashboard loaded in the app window" in log_text or proc.poll() is not None:
+            break
+    subprocess.run([app, "--quit"], env=env)
+    code = proc.wait(120)
+    if "dashboard loaded in the app window" not in log_text:
+        print("\n".join(log_text.splitlines()[-60:]))
+        sys.exit("the dashboard did not load in the app window")
+    print("window ok")
+    return code
 
 
 def main() -> None:
@@ -124,6 +144,8 @@ def main() -> None:
             proc.kill()
             code = -1
         print(f"quit: {q.returncode}, app exit {code}")
+    if not (q.returncode or code):
+        code = window(app, folder, env)
     pg = subprocess.run([res / "pgsql" / "bin" / f"pg_ctl{EXE}", "status", "-D", folder / "db"], capture_output=True)
     if q.returncode or code or pg.returncode != 3:
         sys.exit(f"app did not stop cleanly (pg_ctl status {pg.returncode})")

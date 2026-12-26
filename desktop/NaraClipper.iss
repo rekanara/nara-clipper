@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: AGPL-3.0-only
 ; Copyright (c) 2026 Rekanara Digital Labs
 ; Windows installer for the desktop app (M9c). Built by desktop/build.py:
-;   iscc /DVersion=1.2.0 /DStage=dist\stage-win /DOut=dist /DName=nara-clipper-1.2.0-windows-x64 NaraClipper.iss
+;   iscc /DVersion=1.4.0 /DStage=dist\stage-win /DOut=dist /DName=nara-clipper-1.4.0-windows-x64 /DWebView=webview2.exe NaraClipper.iss
 ; Per user, no admin rights, no certificate (beta, D53).
 
 [Setup]
@@ -34,6 +34,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Name: "autostart"; Description: "Start Nara Clipper when I sign in to Windows"; Flags: unchecked
 
 [Files]
+Source: "{#WebView}"; DestName: "webview2.exe"; Flags: dontcopy
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
@@ -57,6 +58,31 @@ begin
   if FileExists(ExpandConstant('{app}\NaraClipper.exe')) then
     Exec(ExpandConstant('{app}\NaraClipper.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
+end;
+
+// The app window needs Microsoft's WebView2 runtime. Windows 11 has it; on a
+// Windows 10 without it, Microsoft's own installer downloads it for this user.
+// Offline or refused: the app still works and opens the dashboard in the browser.
+function HasWebView(): Boolean;
+var
+  V: String;
+begin
+  Result := (RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V) or
+             RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V)) and
+            (V <> '') and (V <> '0.0.0.0');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (CurStep = ssPostInstall) and not HasWebView() then
+  begin
+    WizardForm.StatusLabel.Caption := 'Installing Microsoft Edge WebView2...';
+    ExtractTemporaryFile('webview2.exe');
+    if not Exec(ExpandConstant('{tmp}\webview2.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      Log('WebView2 was not installed, code ' + IntToStr(Code));
+  end;
 end;
 
 // Videos, clips and the database live apart from the program; ask before deleting them.

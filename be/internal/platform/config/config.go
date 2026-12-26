@@ -58,6 +58,7 @@ type Config struct {
 	GoogleRedirectURL    string
 	GoogleAllowedDomains []string
 	StorageQuotaBytes    int64
+	UpdateCheck          bool // UPDATE_CHECK: ask GitHub once a day for a newer release
 
 	// Desktop app and single-machine installs (M9).
 	Desktop       bool   // APP_MODE=desktop: local only, no sign-in (D53)
@@ -145,6 +146,7 @@ func Load() (Config, error) {
 		GoogleIssuer:               strings.TrimRight(str("GOOGLE_ISSUER", "https://accounts.google.com"), "/"),
 		GoogleRedirectURL:          str("GOOGLE_REDIRECT_URL", ""),
 		StorageQuotaBytes:          int64(num("STORAGE_QUOTA_GB", 0)) << 30,
+		UpdateCheck:                str("UPDATE_CHECK", "true") == "true",
 	}
 	switch mode := str("APP_MODE", "server"); mode {
 	case "server":

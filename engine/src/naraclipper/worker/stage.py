@@ -8,6 +8,7 @@ WORKDIR/in, writes outputs to WORKDIR/out, and the outcome to WORKDIR/result.jso
 {"result": {...}} or {"error": {"code", "message", "retryable"}}. No network except yt-dlp's download.
 """
 
+import contextlib
 import json
 import shutil
 import sys
@@ -15,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from naraclipper.core import cache
+from naraclipper.core import cache, progress
 from naraclipper.core.errors import Code, EngineError, Warning
 
 KINDS = [
@@ -210,8 +211,14 @@ def run(workdir: Path) -> dict[str, Any]:
         return {"error": {"code": "INTERNAL", "message": f"{type(e).__name__}: {e}"[:500], "retryable": True}}
 
 
+def _write_progress(path: Path, done: float) -> None:
+    with contextlib.suppress(OSError):  # Windows: the worker may be reading it
+        path.write_text(f"{done:.4f}")
+
+
 def main() -> None:
     workdir = Path(sys.argv[1])
+    progress.listen(lambda x: _write_progress(workdir / "progress", x))
     cache._limit_memory()  # noqa: SLF001 - same limits as the CLI's isolated stages
     (workdir / "result.json").write_text(json.dumps(run(workdir), ensure_ascii=False))
 

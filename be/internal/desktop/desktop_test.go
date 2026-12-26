@@ -5,8 +5,12 @@ package desktop
 
 import (
 	"context"
+	"net"
 	"os"
+	"os/exec"
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -73,13 +77,61 @@ func TestSingleInstance(t *testing.T) {
 	}
 }
 
-func TestNewer(t *testing.T) {
-	for _, c := range []struct {
-		a, b string
-		want bool
-	}{{"1.2.0", "1.1.9", true}, {"1.10.0", "1.9.0", true}, {"1.1.0", "1.1.0", false}, {"1.0.9", "1.1.0", false}, {"1.2.0", "dev", false}} {
-		if got := newer(c.a, c.b); got != c.want {
-			t.Errorf("newer(%s, %s) = %v", c.a, c.b, got)
+func TestPortsStay(t *testing.T) {
+	t.Setenv("NARA_DATA_DIR", t.TempDir())
+	l, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := l.Ports()
+	if err != nil || a[0] == 0 || a[0] == a[1] || a[1] == a[2] || a[0] == a[2] {
+		t.Fatalf("ports %v %v", a, err)
+	}
+	if b, _ := l.Ports(); b != a {
+		t.Fatalf("ports changed: %v then %v", a, b)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(a[1]))
+	if err != nil {
+		t.Skip("another program took the port")
+	}
+	defer ln.Close()
+	if b, err := l.Ports(); err != nil || b[1] == a[1] || b[0] != a[0] {
+		t.Fatalf("taken port kept: %v then %v (%v)", a, b, err)
+	}
+}
+
+func TestPageMessage(t *testing.T) {
+	const home = "http://127.0.0.1:4000/api/v1/auth/desktop?t=x"
+	for _, c := range []struct{ origin, msg, verb, arg string }{
+		{"http://127.0.0.1:4000/app/new", "nara:ready", "ready", ""},
+		{"http://127.0.0.1:4000", "nara:open:https://github.com/a?b=c:d", "open", "https://github.com/a?b=c:d"},
+		{"http://127.0.0.1:4000", "nara:reveal:clip-01 (1).mp4", "reveal", "clip-01 (1).mp4"},
+		{"http://127.0.0.1:4001", "nara:ready", "", ""}, // another program's page
+		{"https://evil.example", "nara:open:https://github.com", "", ""},
+		{"", "nara:ready", "", ""},
+		{"http://127.0.0.1:4000", "nara:open:file:///Applications/Calculator.app", "", ""},
+		{"http://127.0.0.1:4000", "nara:open:http://127.0.0.1:4000", "", ""},
+		{"http://127.0.0.1:4000", "nara:open:https://user@evil.example", "", ""},
+		{"http://127.0.0.1:4000", "nara:reveal:../../.ssh/id_rsa", "", ""},
+		{"http://127.0.0.1:4000", `nara:reveal:..\x`, "", ""},
+		{"http://127.0.0.1:4000", "nara:quit", "", ""},
+		{"http://127.0.0.1:4000", "ready", "", ""},
+	} {
+		if v, a := pageMessage(c.origin, home, c.msg); v != c.verb || a != c.arg {
+			t.Errorf("%q from %q: got %q %q", c.msg, c.origin, v, a)
 		}
+	}
+}
+
+// cmd/api is also the server: its Linux image must not carry the window.
+func TestServerHasNoWindow(t *testing.T) {
+	cmd := exec.Command("go", "list", "-deps", "../../cmd/api")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Skipf("go list: %v", err)
+	}
+	if strings.Contains(string(out), "wailsapp") {
+		t.Fatal("the Linux server links Wails")
 	}
 }

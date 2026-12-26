@@ -15,7 +15,7 @@ import pytest
 from conftest import MEDIA
 from test_transcribe import FakeAdapter
 
-from naraclipper.core import analyze
+from naraclipper.core import analyze, ffmpeg, progress
 from naraclipper.core.errors import Code, EngineError
 from naraclipper.core.sources import YtDlp
 from naraclipper.worker import loop, stage
@@ -315,3 +315,46 @@ def test_lifeline_stdin_registers_and_stops(tmp_path: Path) -> None:
     finally:
         if p.poll() is None:
             p.kill()
+
+
+def test_stage_progress_reaches_the_heartbeat(monkeypatch: pytest.MonkeyPatch) -> None:
+    code = "import sys, time, pathlib; pathlib.Path(sys.argv[1], 'progress').write_text('0.5'); time.sleep(30)"
+    spawn = loop._spawn
+    monkeypatch.setattr(loop, "_spawn", lambda cmd: spawn([sys.executable, "-c", code, cmd[-1]]))
+    srv = FakeServer([{"id": "j5", "kind": "media.prepare", "inputs": {}, "params": {}}], {}, cancel_after=10)
+    run_one(srv)
+    assert {"progress": 0.5} in [b for p, b in srv.calls if p.endswith("/heartbeat")]
+
+
+def test_ffmpeg_reports_progress_and_keeps_its_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[float] = []
+    monkeypatch.setattr(progress, "_last", -1e9)
+    monkeypatch.setattr(progress, "_sink", seen.append)
+    src = ["-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=4"]
+    with progress.part(0.5, 1.0):
+        # -re plays in real time, so there is something to report on a fast machine
+        assert ffmpeg.run(["-re", *src, "-f", "null", "-"], 60, duration_ms=4000).returncode == 0
+    assert len(seen) >= 3 and seen == sorted(seen) and seen[0] >= 0.5 and 0.8 < seen[-1] <= 1.0
+    bad = ffmpeg.run(["-i", str(tmp_path / "missing.mp4"), "-f", "null", "-"], 60, duration_ms=4000)
+    assert bad.returncode != 0 and "missing.mp4" in bad.stderr
+    with pytest.raises(EngineError) as e:
+        ffmpeg.run(["-re", *src, "-f", "null", "-"], 0.5, duration_ms=4000)
+    assert e.value.code == Code.RESOURCE_LIMIT
+
+
+def test_download_progress_counts_the_files_on_disk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[float] = []
+    monkeypatch.setattr(progress, "_last", -1e9)
+    monkeypatch.setattr(progress, "_sink", seen.append)
+
+    def run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        if "--dump-single-json" in cmd:
+            assert "height<=1080" in cmd[cmd.index("-f") + 1]  # sized for the format we download
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"id": "a", "duration": 60, "filesize_approx": 100}))
+        (tmp_path / "download.f137.mp4.part").write_bytes(b"x" * 25)
+        time.sleep(1.3)
+        (tmp_path / "download.f137.mp4.part").rename(tmp_path / "download.mp4")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    YtDlp(run).fetch("https://youtu.be/a", tmp_path, max_duration_s=3600, max_bytes=1000)
+    assert seen == [0.25]

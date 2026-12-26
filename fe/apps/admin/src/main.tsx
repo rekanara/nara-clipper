@@ -11,7 +11,10 @@ import "./styles/theme.css"
 import { router } from "./router.tsx"
 import { queryClient } from "@/lib/query-client"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
+import { setupAppWindow } from "@/lib/app-window"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
+
+setupAppWindow()
 
 function AppRouter() {
   const auth = useAuth()

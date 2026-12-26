@@ -40,6 +40,29 @@ type Handler struct {
 	StorageUsage func(ctx context.Context) (any, error)
 	// Queue reports worker queue health (M5); nil leaves it out.
 	Queue func(ctx context.Context) (Queue, error)
+	// Newer returns a newer published version or ""; nil turns the check off.
+	Newer   func(ctx context.Context) string
+	Desktop bool // the update link is the installer, not the upgrade guide
+}
+
+const (
+	releases     = "https://github.com/rekanara/nara-clipper/releases"
+	upgradeGuide = "https://clipper.rekanara.id/docs/upgrading/"
+)
+
+// updateURL is where "a new version is out" leads: this system's installer in
+// the desktop app, the upgrade guide on a server.
+func updateURL(version, goos string, desktop bool) string {
+	if !desktop {
+		return upgradeGuide
+	}
+	switch goos {
+	case "darwin":
+		return releases + "/download/v" + version + "/nara-clipper-" + version + "-macos-arm64.dmg"
+	case "windows":
+		return releases + "/download/v" + version + "/nara-clipper-" + version + "-windows-x64.exe"
+	}
+	return releases + "/tag/v" + version
 }
 
 // Queue is the worker queue as /metrics and /system/status show it.
@@ -74,6 +97,18 @@ func (h Handler) Routes(g rbac.Guarded) {
 			return err
 		}
 		return httpx.Created(c, r)
+	})
+	g.Get("/system/update", "settings.manage", func(c *fiber.Ctx) error {
+		var v string
+		if h.Newer != nil {
+			v = h.Newer(c.UserContext())
+		}
+		if v == "" {
+			return httpx.OK(c, fiber.Map{"version": nil, "url": nil, "notesUrl": nil})
+		}
+		return httpx.OK(c, fiber.Map{
+			"version": v, "url": updateURL(v, runtime.GOOS, h.Desktop), "notesUrl": releases + "/tag/v" + v,
+		})
 	})
 	g.Get("/system/status", "settings.manage", func(c *fiber.Ctx) error {
 		db, redis, _ := h.Svc.Checks(c.UserContext())

@@ -58,7 +58,7 @@ func (s *Service) bundleView(ctx context.Context, run domain.Run, clips []domain
 		return v, nil
 	}
 	if run.BundleHash != nil && *run.BundleHash == hash && run.BundleKey != nil && s.Store != nil {
-		u, err := s.Store.GetURL(ctx, *run.BundleKey, downloadTTL)
+		u, err := s.Store.GetURL(ctx, *run.BundleKey, "clips.zip", downloadTTL)
 		v.Status, v.URL = "READY", &u
 		return v, err
 	}

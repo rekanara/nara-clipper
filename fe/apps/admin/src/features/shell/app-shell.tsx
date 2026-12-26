@@ -15,6 +15,7 @@ import { AppSidebar } from "@/features/shell/app-sidebar"
 import { NavSearch } from "@/features/shell/nav-search"
 import { NavUser } from "@/features/shell/nav-user"
 import { NotificationBell } from "@/features/shell/notification-bell"
+import { UpdateBanner } from "@/features/shell/update-banner"
 import { setLocale, useLocale, useT } from "@/i18n"
 import type { RouterContext } from "@/router-context"
 import { settledStatus } from "@/lib/auth-context"
@@ -78,6 +79,7 @@ export function AppShell() {
             <NavUser />
           </header>
           <main className="flex flex-1 flex-col gap-4 px-4 pt-5 pb-8 md:px-8">
+            <UpdateBanner />
             <Outlet />
           </main>
         </SidebarInset>

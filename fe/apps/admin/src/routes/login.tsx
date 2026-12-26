@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
+import { useEffect } from "react"
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router"
 import { Button } from "@app/ui/components/button"
 import { AuthLayout } from "@/features/auth/components/auth-layout"
@@ -8,6 +9,7 @@ import { LoginForm } from "@/features/auth/components/login-form"
 import { useSetupStatus } from "@/features/setup/api"
 import { usePublicSettings } from "@/lib/public-settings"
 import { settledStatus } from "@/lib/auth-context"
+import { askApp } from "@/lib/app-window"
 import { useT } from "@/i18n"
 
 const isInternalPath = (v: unknown): v is string =>
@@ -39,7 +41,11 @@ function LoginPage() {
   const { redirect: redirectTo, error, challenge } = Route.useSearch()
   const setup = useSetupStatus()
   const settings = usePublicSettings()
-  if (settings.data?.desktop) {
+  const desktop = settings.data?.desktop
+  useEffect(() => {
+    if (desktop) askApp("signin") // the app window gets a new link by itself
+  }, [desktop])
+  if (desktop) {
     // The desktop app signs in through the launcher's link only (D53).
     return (
       <AuthLayout
