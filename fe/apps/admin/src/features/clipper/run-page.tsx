@@ -38,7 +38,7 @@ export function RunPage({ id }: { id: string }) {
   if (!run.data) return <p className="text-text-muted">{t("run.notFound")}</p>
   const r = run.data
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Header run={r} />
       {isActive(r.status) ? <Progress run={r} /> : <Results run={r} />}
     </div>
