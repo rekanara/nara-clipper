@@ -191,6 +191,56 @@ def test_plan_layout_modes() -> None:
     assert plan_layout("stack", facecam, tracks, seg, turns, SW, SH, OW, OH)[0] == [facecam]
 
 
+def test_a_stack_needs_both_faces_in_the_same_camera_shot() -> None:
+    # Edited podcast: close-up of A, wide shot of both, close-up of B, a wide shot too short to stack.
+    cuts = [0, 6000, 12000, 18000, 19000]
+    scenes = [scene(x, y, faces=1) for x, y in zip(cuts, cuts[1:], strict=False)]
+    tracks = [
+        track(1, 0, 6000, lambda t: 0.5, w=0.14),
+        track(2, 6000, 12000, lambda t: 0.2, w=0.08),
+        track(3, 6000, 12000, lambda t: 0.7, w=0.08),
+        track(4, 12000, 18000, lambda t: 0.5, w=0.14),
+        track(5, 18000, 19000, lambda t: 0.2, w=0.08),
+        track(6, 18000, 19000, lambda t: 0.7, w=0.08),
+    ]
+    seg, base = {"start_ms": 0, "end_ms": 19000}, {"from_ms": 0, "to_ms": 19000, "type": "crop_follow"}
+    turns = [(0, 6000, 1), (6000, 9000, 2), (9000, 12000, 3), (12000, 19000, 4)]
+    for mode in ("auto", "stack"):
+        spans, _ = plan_layout(mode, base, tracks, seg, turns, SW, SH, OW, OH, scenes)
+        assert [(s["type"], s["from_ms"], s["to_ms"]) for s in spans] == [
+            ("crop_follow", 0, 6000),
+            ("stack", 6000, 12000),
+            ("crop_follow", 12000, 19000),
+        ]
+        assert spans[1]["top"]["x"] < 0.3 < spans[1]["bottom"]["x"]
+    close = [t for t in tracks if t["id"] in (1, 4)]
+    assert plan_layout("stack", base, close, seg, turns, SW, SH, OW, OH, scenes)[0] == [base]
+
+
+def test_the_camera_drops_a_speaker_the_new_shot_does_not_show() -> None:
+    # Face 1 keeps the turn over the cut at 5 s, but the new shot shows only face 2, on the right.
+    tracks = [track(1, 0, 5000, lambda t: 0.2, w=0.1), track(2, 5000, 10000, lambda t: 0.75, w=0.1)]
+    keys = camera_path(
+        {"tracks": tracks},
+        [scene(0, 5000, faces=1), scene(5000, 10000, faces=1)],
+        [{"start_ms": 0, "end_ms": 10000}],
+        SW,
+        SH,
+        OW,
+        OH,
+        [(0, 10000, 1)],
+    )
+    assert camera_at(keys, 3000)[0] < 0.4 and camera_at(keys, 6000)[0] > 0.7
+
+
+def test_the_camera_cuts_exactly_on_the_shot_change() -> None:
+    # The cut is between two 100 ms steps: no frame of the new shot may use the old position.
+    tracks = [track(1, 0, 5040, lambda t: 0.2, w=0.1), track(2, 5040, 10000, lambda t: 0.75, w=0.1)]
+    seg = [{"start_ms": 0, "end_ms": 10000}]
+    keys = camera_path({"tracks": tracks}, [scene(0, 5040), scene(5040, 10000)], seg, SW, SH, OW, OH)
+    assert camera_at(keys, 5039)[0] < 0.4 and camera_at(keys, 5040)[0] > 0.7
+
+
 def test_two_small_faces_on_a_busy_backdrop_are_a_podcast_not_a_screen() -> None:
     tracks = [track(1, 0, 30000, lambda t: 0.2, w=0.07), track(2, 0, 30000, lambda t: 0.7, w=0.06)]
     span, warns = layout(

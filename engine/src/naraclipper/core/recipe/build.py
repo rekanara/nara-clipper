@@ -91,11 +91,14 @@ def build(
             seg = segments[0]
             seen = [t for t in faces["tracks"] if any(seg["start_ms"] <= b["t_ms"] < seg["end_ms"] for b in t["boxes"])]
             turns: list[reframe.Shot] = []
-            whole_stack = layout == "stack" and h > w  # both faces all the time: who speaks does not matter
+            size = (work["width"], work["height"], w, h)
+            if layout == "stack":
+                spans, _ = reframe.plan_layout(layout, base, seen, seg, turns, *size, scenes)
+            whole_stack = all(s["type"] == "stack" for s in spans)  # both faces all the time: nobody to follow
             if len(seen) >= 2 and base["type"] == "crop_follow" and layout != "full" and not whole_stack:
                 turns, warns = _turns(analysis, seen, seg, work)
                 warnings += warns
-            spans, shots = reframe.plan_layout(layout, base, seen, seg, turns, work["width"], work["height"], w, h)
+            spans, shots = reframe.plan_layout(layout, base, seen, seg, turns, *size, scenes)
         elif layout == "full":
             spans = [{"from_ms": 0, "to_ms": dur, "type": "full_blur"}]
         keys = reframe.camera_path(faces, scenes, segments, work["width"], work["height"], w, h, shots)

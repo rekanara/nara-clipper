@@ -4,6 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+- Top and bottom is used only while both faces are on screen in the same camera shot. In podcasts edited from several cameras, Automatic could show the same person twice or an empty wall; those shots now follow the speaker. Choosing **Top and bottom** yourself works the same way.
+- After a camera cut the frame no longer waits for a speaker the new shot does not show; it goes to the face that is there, on the exact frame of the cut.
+- The results page no longer runs off the side of a phone screen when the video has a long name.
+
 ## [1.3.0] - 2026-12-25
 
 Edit any clip in the dashboard: trim it, cut words out, move the camera, change the layout, fix captions and add a title, with a live preview in the browser. Saving renders only that clip again, and every save is a version you can restore.
