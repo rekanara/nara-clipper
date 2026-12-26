@@ -20,7 +20,7 @@ from typing import Any
 import numpy as np
 
 from naraclipper import __version__
-from naraclipper.core import cache, ffmpeg, media, signals
+from naraclipper.core import cache, ffmpeg, media, progress, signals
 from naraclipper.core.errors import Code, Warning
 from naraclipper.core.models import YUNET, models_dir
 from naraclipper.core.transcribe import (
@@ -72,9 +72,11 @@ def _normalize_stage(src: str, dst: str) -> list[dict[str, Any]]:
     s, d = Path(src), Path(dst)
     info = media.probe(s)
     track = media.pick_audio_track(s, info, speech_ms)
-    warnings = media.normalize(s, info, track, d / "work.mp4")
+    with progress.part(0, 0.7):
+        warnings = media.normalize(s, info, track, d / "work.mp4")
     work = media.probe(d / "work.mp4")
-    media.proxy(d / "work.mp4", d / "proxy.mp4", work.duration_ms)
+    with progress.part(0.7, 0.95):
+        media.proxy(d / "work.mp4", d / "proxy.mp4", work.duration_ms)
     np.save(d / "audio.npy", media.decode_audio(d / "work.mp4"))
     _dump(d / "media.json", {"source": info.to_json(), "work": work.to_json(), "audio_track": track})
     return [w.to_json() for w in warnings]

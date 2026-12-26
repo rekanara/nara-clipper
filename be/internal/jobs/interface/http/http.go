@@ -201,7 +201,7 @@ var runGroups = map[string][]string{
 // reconnects and gets the current state first, so nothing is lost.
 const (
 	streamFor     = 50 * time.Second
-	streamPing    = 15 * time.Second
+	streamPing    = 5 * time.Second
 	streamMinGap  = time.Second
 	streamRetryMs = 2000
 )
@@ -445,8 +445,8 @@ func (h Handler) events(c *fiber.Ctx) error {
 				if !send(v) {
 					return
 				}
-			case <-ping.C:
-				if _, err := w.WriteString(": ping\n\n"); err != nil || w.Flush() != nil {
+			case <-ping.C: // keeps the stream open; a link's download has no run to notify, so it shows here
+				if v, err := h.Svc.Run(ctx, id); err != nil || !send(v) {
 					return
 				}
 			case <-end.C:

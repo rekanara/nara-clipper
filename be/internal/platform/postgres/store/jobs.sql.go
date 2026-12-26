@@ -1732,12 +1732,14 @@ func (q *Queries) SourceDownloaded(ctx context.Context, arg SourceDownloadedPara
 
 const stageJobs = `-- name: StageJobs :many
 SELECT kind, status, progress, chunk_index FROM jobs
-WHERE (run_id = $1 OR analysis_id = $2) AND status NOT IN ('FAILED', 'CANCELED')
+WHERE (run_id = $1 OR analysis_id = $2
+   OR (source_id = $3 AND kind = 'source.download')) AND status NOT IN ('FAILED', 'CANCELED')
 `
 
 type StageJobsParams struct {
 	RunID      *string
 	AnalysisID *string
+	SourceID   *string
 }
 
 type StageJobsRow struct {
@@ -1748,7 +1750,7 @@ type StageJobsRow struct {
 }
 
 func (q *Queries) StageJobs(ctx context.Context, arg StageJobsParams) ([]StageJobsRow, error) {
-	rows, err := q.db.Query(ctx, stageJobs, arg.RunID, arg.AnalysisID)
+	rows, err := q.db.Query(ctx, stageJobs, arg.RunID, arg.AnalysisID, arg.SourceID)
 	if err != nil {
 		return nil, err
 	}

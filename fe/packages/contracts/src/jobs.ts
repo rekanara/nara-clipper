@@ -153,11 +153,12 @@ export interface RunSummary extends RunResponse {
 }
 
 export type StageKey =
-  "prepare" | "transcribe" | "analyze" | "select" | "render"
+  "download" | "prepare" | "transcribe" | "analyze" | "select" | "render"
 
 export interface StageView {
   key: StageKey
-  status: "done" | "running" | "waiting"
+  /** queued: its turn, but no worker has it yet. */
+  status: "done" | "running" | "queued" | "waiting"
   progress: number
   done: number
   total: number

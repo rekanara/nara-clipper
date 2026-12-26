@@ -6,6 +6,7 @@ package application
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/rekanara/nara-clipper/be/internal/jobs/domain"
@@ -73,10 +74,11 @@ type ClipView struct {
 	SrtURL   *string `json:"srtUrl"`
 }
 
-// Stage is one of the five steps the dashboard shows (DESIGN 1.2).
+// Stage is one of the steps the dashboard shows (DESIGN 1.2): five, and a
+// download first when the source is a link.
 type Stage struct {
 	Key      string  `json:"key"`
-	Status   string  `json:"status"` // done | running | waiting
+	Status   string  `json:"status"` // done | running | queued (its turn, but no worker has it yet) | waiting
 	Progress float64 `json:"progress"`
 	Done     int     `json:"done"`
 	Total    int     `json:"total"`
@@ -106,6 +108,7 @@ const (
 	wAnalyze    = 0.10
 	wSelect     = 0.05
 	wRender     = 0.25
+	wDownload   = 0.10 // link sources: taken off the top, the rest shares what is left
 )
 
 const downloadTTL = time.Hour
@@ -115,8 +118,8 @@ func (s *Service) clipViews(ctx context.Context, clips []domain.Clip) ([]ClipVie
 	for _, c := range clips {
 		cv := ClipView{Clip: c}
 		if s.Store != nil && c.Status == domain.ClipReady && c.VideoKey != nil && c.SrtKey != nil {
-			video, err1 := s.Store.GetURL(ctx, *c.VideoKey, downloadTTL)
-			srt, err2 := s.Store.GetURL(ctx, *c.SrtKey, downloadTTL)
+			video, err1 := s.Store.GetURL(ctx, *c.VideoKey, clipName(c.Rank)+".mp4", downloadTTL)
+			srt, err2 := s.Store.GetURL(ctx, *c.SrtKey, clipName(c.Rank)+".srt", downloadTTL)
 			if err := errors.Join(err1, err2); err != nil {
 				return out, err
 			}
@@ -145,7 +148,7 @@ func (s *Service) Run(ctx context.Context, id string) (RunView, error) {
 	if v.Clips, err = s.clipViews(ctx, clips); err != nil {
 		return v, err
 	}
-	if v.Progress, v.Stages, err = s.progress(ctx, run, clips); err != nil {
+	if v.Progress, v.Stages, err = s.progress(ctx, run, src, clips); err != nil {
 		return v, err
 	}
 	v.Bundle, err = s.bundleView(ctx, run, clips)
@@ -175,7 +178,7 @@ func stageOf(key string, p float64, running bool, done, total int) Stage {
 	return st
 }
 
-func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.Clip) (float64, []Stage, error) {
+func (s *Service) progress(ctx context.Context, run domain.Run, src domain.Source, clips []domain.Clip) (float64, []Stage, error) {
 	rendered := 0
 	for _, c := range clips {
 		if c.Status == domain.ClipReady || c.Status == domain.ClipFailed {
@@ -187,19 +190,25 @@ func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.C
 		render = float64(rendered) / float64(len(clips))
 	}
 	if run.Status == domain.RunDone || run.Status == domain.RunDoneWarnings {
-		return 1, []Stage{stageOf("prepare", 1, false, 0, 0), stageOf("transcribe", 1, false, 0, 0), stageOf("analyze", 1, false, 0, 0),
-			stageOf("select", 1, false, 0, 0), stageOf("render", 1, false, rendered, len(clips))}, nil
+		stages := []Stage{stageOf("prepare", 1, false, 0, 0), stageOf("transcribe", 1, false, 0, 0), stageOf("analyze", 1, false, 0, 0),
+			stageOf("select", 1, false, 0, 0), stageOf("render", 1, false, rendered, len(clips))}
+		if src.URL != nil {
+			stages = slices.Insert(stages, 0, stageOf("download", 1, false, 0, 0))
+		}
+		return 1, stages, nil
 	}
 	got := map[string]float64{}
 	chunks := map[int32]float64{}
+	working := false // a worker holds one of this run's jobs
 	var a domain.Analysis
 	if run.AnalysisID != nil {
-		jobs, err := s.Repo.StageJobs(ctx, &run.ID, run.AnalysisID)
+		jobs, err := s.Repo.StageJobs(ctx, &run.ID, run.AnalysisID, &run.SourceID)
 		if err != nil {
 			return 0, nil, err
 		}
 		for _, j := range jobs {
 			p := float64(j.Progress)
+			working = working || j.Status == domain.JobClaimed || j.Status == domain.JobRunning
 			if j.Status == domain.JobSucceeded {
 				p = 1
 			}
@@ -246,12 +255,28 @@ func (s *Service) progress(ctx context.Context, run domain.Run, clips []domain.C
 	if run.Status == domain.RunRendering {
 		p = max(p, 1-wRender+wRender*render)
 	}
+	download := 1.0
+	if src.StorageKey == nil {
+		download = min(got[domain.KindDownload], 0.99)
+	}
+	preparing := run.Status == domain.RunPreparing || run.Status == domain.RunQueued
 	stages := []Stage{
-		stageOf("prepare", stage(domain.KindPrepare), run.Status == domain.RunPreparing || run.Status == domain.RunQueued, 0, 0),
+		stageOf("prepare", stage(domain.KindPrepare), preparing && download == 1, 0, 0),
 		stageOf("transcribe", trans, run.Status == domain.RunTranscribing, transDone, transTotal),
 		stageOf("analyze", analyze, run.Status == domain.RunAnalyzing || (run.Status == domain.RunTranscribing && analyze > 0), 0, 0),
 		stageOf("select", sel, run.Status == domain.RunSelecting, 0, 0),
 		stageOf("render", render, run.Status == domain.RunRendering, rendered, len(clips)),
+	}
+	if src.URL != nil {
+		stages = slices.Insert(stages, 0, stageOf("download", download, preparing, 0, 0))
+		p = wDownload*download + (1-wDownload)*p
+	}
+	if !working {
+		for i := range stages {
+			if stages[i].Status == "running" {
+				stages[i].Status = "queued"
+			}
+		}
 	}
 	return min(p, 0.99), stages, nil
 }

@@ -15,6 +15,7 @@ from naraclipper.core.analyze import _transcribe_chunks
 from naraclipper.core.transcribe import (
     TSegment,
     TWord,
+    adapters,
     chunk_cuts,
     filter_hallucinations,
     join_parts,
@@ -149,3 +150,14 @@ def test_openai_compatible_adapter_parses_word_timestamps() -> None:
     assert b'name="timestamp_granularities[]"' in seen["body"] and b"RIFF" in seen["body"]
     assert out[0].language == "id"
     assert [(w.t0_ms, w.t1_ms, w.text) for w in out[0].words] == [(100, 500, "halo"), (600, 1000, "semua")]
+
+
+def test_gpu_without_cuda_libraries_uses_the_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Windows PC with only the NVIDIA driver: the GPU is there, the CUDA 12 libraries are not."""
+    import ctranslate2
+
+    monkeypatch.setattr(ctranslate2, "get_cuda_device_count", lambda: 1)
+    monkeypatch.setattr(adapters, "CUDA_LIBS", ["no-such-cuda-library"])
+    assert adapters.default_model() == ("small", "cpu", "int8")
+    monkeypatch.setattr(adapters, "CUDA_LIBS", [])
+    assert adapters.default_model() == ("large-v3-turbo", "cuda", "float16")

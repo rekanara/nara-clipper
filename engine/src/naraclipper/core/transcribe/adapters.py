@@ -3,9 +3,11 @@
 
 """TranscriberAdapter implementations: local faster-whisper (default) and OpenAI-compatible HTTP APIs."""
 
+import ctypes
 import io
 import json
 import os
+import sys
 import uuid
 import wave
 from typing import Any
@@ -13,6 +15,7 @@ from urllib import request
 
 import numpy as np
 
+from naraclipper.core import progress
 from naraclipper.core.media import SAMPLE_RATE
 from naraclipper.core.transcribe import Audio, TSegment, TWord, join_parts
 
@@ -25,11 +28,28 @@ WHISPER_MODELS = {
 }
 
 
-def default_model() -> tuple[str, str, str]:
-    """(model, device, compute_type): large-v3-turbo on CUDA, small int8 on CPU (decision A3)."""
+# What CTranslate2 loads on first use and its wheel does not bring. The NVIDIA driver alone makes
+# the GPU count, so without this check a PC with just the driver picks CUDA and then fails.
+CUDA_LIBS = ["cublas64_12.dll", "cudnn_ops64_9.dll"] if sys.platform == "win32" else ["libcublas.so.12"]
+
+
+def cuda_devices() -> int:
+    """NVIDIA GPUs Whisper can really use: 0 when the CUDA 12 libraries are missing."""
     import ctranslate2
 
-    if ctranslate2.get_cuda_device_count() > 0:
+    n = int(ctranslate2.get_cuda_device_count())
+    if n > 0:
+        try:
+            for lib in CUDA_LIBS:
+                ctypes.CDLL(lib, winmode=0)  # 0 = search PATH too, as CTranslate2 does
+        except OSError:
+            return 0
+    return n
+
+
+def default_model() -> tuple[str, str, str]:
+    """(model, device, compute_type): large-v3-turbo on CUDA, small int8 on CPU (decision A3)."""
+    if cuda_devices() > 0:
         return "large-v3-turbo", "cuda", "float16"
     return "small", "cpu", "int8"
 
@@ -69,6 +89,7 @@ class FasterWhisper:
         )
         out: list[TSegment] = []
         for s in segments:
+            progress.report(s.end * SAMPLE_RATE / len(audio))
             seg_audio = audio[int(s.start * SAMPLE_RATE) : int(s.end * SAMPLE_RATE)]
             # Language per segment; short segments inherit the previous one (detection is unreliable < 1.5 s).
             lang = language or (

@@ -64,10 +64,16 @@ export function stageMeta(s: StageView): {
   key: MessageKey
   vars?: Record<string, number>
 } | null {
+  if (s.status === "queued") return { key: "stage.meta.queued" }
   if (s.key === "transcribe" && s.total > 0)
     return { key: "stage.meta.parts", vars: { done: s.done, total: s.total } }
   if (s.key === "render" && s.total > 0)
     return { key: "stage.meta.clips", vars: { done: s.done, total: s.total } }
+  if (s.status === "running")
+    return {
+      key: "stage.meta.percent",
+      vars: { percent: Math.round(s.progress * 100) },
+    }
   if (s.status === "waiting") return { key: "stage.meta.waiting" }
   return null
 }

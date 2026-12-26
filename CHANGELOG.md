@@ -4,6 +4,22 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-26
+
+Fixes for the desktop app on Windows with an NVIDIA card, progress that moves, and clip downloads.
+
+### Upgrade
+- Update both the server and the workers: the download fix is in the server and dashboard, the rest is in the engine. There are no migrations, and 1.3.x servers and workers mix freely.
+
+### Fixed
+- A computer with an NVIDIA card but without the CUDA 12 libraries, such as a Windows PC with only the graphics driver, transcribes on the CPU. It used to pick the GPU anyway. `naraclipper doctor` says which libraries are missing.
+- Progress moves while a video is prepared, transcribed and analyzed, and the running step shows its own percentage. It used to stay at 2% for the whole of "Preparing video", which takes many minutes for a long video.
+- YouTube links show **Downloading video** as its own step with a percentage. It used to be hidden in "Preparing video".
+- A video whose turn has not come says it is waiting for a free worker. Several videos at once all said "Preparing video", although a worker does one at a time.
+- The size limit for links is checked against the 1080p file that is downloaded, not a larger format of the same video.
+- **Download** on a clip saves the file (`clip-01.mp4`) instead of opening the video in place of the dashboard.
+- `worker.log` says which step finished, how long it took, and why one failed.
+
 ## [1.3.1] - 2026-12-26
 
 Better framing in podcasts edited from several cameras.

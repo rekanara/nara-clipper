@@ -424,7 +424,8 @@ type Repository interface {
 	TranscribeModel(ctx context.Context, analysisID string) (*string, error)
 	CancelJobs(ctx context.Context, runID, analysisID *string) (canceled, requested int64, err error)
 	ActiveJobs(ctx context.Context, runID, analysisID *string) (int64, error)
-	StageJobs(ctx context.Context, runID, analysisID *string) ([]StageJob, error)
+	// StageJobs are the jobs of a run, of its analysis, and its source's download.
+	StageJobs(ctx context.Context, runID, analysisID, sourceID *string) ([]StageJob, error)
 	Jobs(ctx context.Context, f JobFilter, limit, offset int32) ([]Job, int64, error)
 	QueueStats(ctx context.Context) (map[string]map[string]int64, *time.Time, error)
 
@@ -471,7 +472,10 @@ type Repository interface {
 
 // Storage signs URLs for workers and checks what they uploaded.
 type Storage interface {
-	GetURL(ctx context.Context, key string, ttl time.Duration) (string, error)
+	// GetURL signs a link. downloadAs names the file and makes browsers save it
+	// instead of opening it: the <a download> attribute does nothing across
+	// origins, and storage is one. "" leaves the link plain.
+	GetURL(ctx context.Context, key, downloadAs string, ttl time.Duration) (string, error)
 	PutURL(ctx context.Context, key string, ttl time.Duration) (string, error)
 	Stat(ctx context.Context, key string) (int64, error)
 	Remove(ctx context.Context, key string) error

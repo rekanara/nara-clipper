@@ -8,6 +8,7 @@ picks up a cancel, which kills the group within one heartbeat. SIGTERM stops cla
 job finish within the grace period, or releases it back to the queue.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -49,9 +50,9 @@ class _Job:
 def capabilities(kinds: list[str]) -> dict[str, Any]:
     gpu, vram = False, 0.0
     try:
-        import ctranslate2
+        from naraclipper.core.transcribe.adapters import cuda_devices
 
-        gpu = ctranslate2.get_cuda_device_count() > 0
+        gpu = cuda_devices() > 0
     except Exception:  # noqa: BLE001 - no CUDA runtime means CPU
         pass
     if gpu and shutil.which("nvidia-smi"):
@@ -144,7 +145,7 @@ class Worker:
     def work(self, job: dict[str, Any]) -> None:
         j = self.job = _Job(job["id"])
         logger = logging.LoggerAdapter(log, {"job_id": j.id, "kind": job["kind"]})
-        done = threading.Event()
+        done, started = threading.Event(), time.monotonic()
         hb = threading.Thread(target=self._heartbeat, args=(j, done), daemon=True)
         hb.start()
         wd = Path(tempfile.mkdtemp(prefix="naraclipper-job-"))
@@ -164,7 +165,8 @@ class Worker:
         except (ApiError, httpx.TransportError) as e:
             logger.warning("%s not accepted: %s", path, e)  # the lease expires and the server retries
             return
-        logger.info("%s", path if path == "complete" else f"fail {body.get('code')}")
+        outcome_text = path if path == "complete" else f"fail {body.get('code')}"
+        logger.info("%s %s after %.0f s", job["kind"], outcome_text, time.monotonic() - started)
 
     def _heartbeat(self, j: _Job, done: threading.Event) -> None:
         while not done.wait(self.heartbeat_s):
@@ -197,6 +199,7 @@ class Worker:
             (wd / "job.json").write_text(json.dumps({"kind": job["kind"], "params": job.get("params") or {}}))
             res = self._stage(wd, j)
             if "error" in res:
+                log.warning("%s: %s", job["kind"], res["error"].get("message"))
                 return "fail", res["error"]
             j.progress = 0.9
             out = sorted(p for p in (wd / "out").iterdir() if p.is_file())
@@ -228,6 +231,9 @@ class Worker:
                     break
                 except subprocess.TimeoutExpired:
                     self._check(j)
+                    # Transfers are the first and last tenth. No file yet, or caught mid-write: next time.
+                    with contextlib.suppress(OSError, ValueError):
+                        j.progress = 0.1 + 0.8 * float((wd / "progress").read_text())
         except Interrupted:
             _kill_tree(p)
             p.wait()
