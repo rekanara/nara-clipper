@@ -253,6 +253,8 @@ type RunClip struct {
 	Error      *string
 	Model      *string
 	Version    int32
+	Draft      json.RawMessage
+	DraftRev   int32
 }
 
 type RunClipVersion struct {
@@ -263,6 +265,7 @@ type RunClipVersion struct {
 	Refit     bool
 	CreatedBy *string
 	CreatedAt time.Time
+	Base      json.RawMessage
 }
 
 type Source struct {
@@ -342,6 +345,17 @@ type UserTwoFactor struct {
 	EnabledAt       *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+type Watermark struct {
+	ID         string
+	TenantID   string
+	Name       string
+	Sha256     string
+	StorageKey string
+	SizeBytes  int64
+	CreatedBy  *string
+	CreatedAt  time.Time
 }
 
 type WebhookEvent struct {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
-// Editor tabs past cutting (plan M11c): position, caption, title, history.
+// The inspector: camera, caption and title of the clip, and its versions.
 // Every panel edits the `base` recipe (see edits.ts).
 
 import { useEffect, useRef, useState } from "react"
@@ -25,14 +25,13 @@ import {
   setFocus,
   setLayout,
   setTitle,
-  setWord,
   stackRects,
   titleOf,
   type Face,
   type Title,
 } from "./edits"
 import { cropRect } from "./frame"
-import { cameraAt, pieces, toClip, toSource } from "./model"
+import { cameraAt, pieces, toSource } from "./model"
 
 const pill = (on: boolean) => ({
   "aria-pressed": on,
@@ -45,20 +44,20 @@ function Card({
   children,
 }: {
   title: string
-  help: string
+  help?: string
   children: React.ReactNode
 }) {
   return (
-    <div className="rounded-card bg-surface p-5">
+    <div>
       <h2 className="font-semibold">{title}</h2>
-      <p className="mt-1 mb-4 text-sm text-text-muted">{help}</p>
-      {children}
+      {help && <p className="mt-1 text-[13px] text-text-muted">{help}</p>}
+      <div className="mt-3">{children}</div>
     </div>
   )
 }
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="nc-label mt-5 mb-2">{children}</div>
+  <div className="mt-5 mb-2 text-[13px] text-text-muted">{children}</div>
 )
 
 // --- position ---------------------------------------------------------------
@@ -188,7 +187,7 @@ export function PositionPanel({
       />
       {kind === "crop_follow" && (
         <label className="mt-3 flex items-center gap-3 text-sm">
-          <span className="nc-label w-14 flex-none">
+          <span className="text-[13px] text-text-muted">
             {t("editor.pos.zoom")}
           </span>
           <input
@@ -197,7 +196,7 @@ export function PositionPanel({
             max={2.5}
             step={0.05}
             value={zoom}
-            className="flex-1 accent-mint-graphic"
+            className="nc-range min-w-0 flex-1"
             onChange={(e) =>
               onChange(setFocus(base, part, cx, cy, Number(e.target.value)))
             }
@@ -400,83 +399,15 @@ const POSITIONS: CaptionPosition[] = ["lower_safe", "middle", "upper_safe"]
 
 export function CaptionPanel({
   base,
-  segs,
-  now,
-  sel,
-  onSelect,
-  onSeek,
   onChange,
 }: {
   base: ClipRecipe
-  segs: Segment[]
-  now: number
-  /** Index of the selected word in base.captions.words. */
-  sel: number | null
-  onSelect: (i: number) => void
-  onSeek: (clipMs: number) => void
   onChange: (r: ClipRecipe) => void
 }) {
   const t = useT()
-  // Base words still in the clip, with their clip time now.
-  const words = base.captions.words.flatMap((w, i) => {
-    const c = toClip(segs, toSource(base.segments, w.t0_ms))
-    return c == null ? [] : [{ i, w, c }]
-  })
-  const picked = words.find((x) => x.i === sel)
-  const choose = (i: number, c: number) => {
-    onSelect(i)
-    onSeek(c)
-  }
   const cap = base.captions
   return (
-    <Card title={t("editor.cap.title")} help={t("editor.cap.help")}>
-      {words.length ? (
-        <div className="max-h-[220px] overflow-auto rounded-thumb bg-surface-2 p-3 text-sm leading-[2]">
-          {words.map(({ i, w, c }) => (
-            <button
-              key={i}
-              type="button"
-              aria-pressed={i === sel}
-              className={`mr-1 rounded-[5px] px-1 aria-pressed:bg-ink aria-pressed:text-on-ink ${w.emphasis ? "font-bold text-mint-text" : ""} ${now >= c && now < c + w.t1_ms - w.t0_ms ? "bg-mint-tint" : ""}`}
-              onClick={() => choose(i, c)}
-            >
-              {w.text}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-text-muted">{t("editor.cap.none")}</p>
-      )}
-      {picked && (
-        <div className="mt-4 grid gap-2">
-          <label className="grid gap-2">
-            <span className="nc-label">{t("editor.cap.word")}</span>
-            <WordText
-              key={picked.i}
-              text={picked.w.text}
-              onText={(text) => onChange(setWord(base, picked.i, { text }))}
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-mint-graphic"
-              checked={!!picked.w.emphasis}
-              onChange={(e) =>
-                onChange(
-                  setWord(base, picked.i, { emphasis: e.target.checked })
-                )
-              }
-            />
-            {t("editor.cap.emphasis")}
-          </label>
-          {cap.style !== "karaoke-tebal" && (
-            <p className="text-xs text-text-muted">
-              {t("editor.cap.emphasisNote")}
-            </p>
-          )}
-        </div>
-      )}
+    <Card title={t("editor.obj.caption")} help={t("editor.cap.help")}>
       <Label>{t("editor.cap.style")}</Label>
       <div className="flex flex-wrap gap-2">
         {STYLES.map((s) => (
@@ -511,28 +442,6 @@ export function CaptionPanel({
   )
 }
 
-/** The word's text; a blank field is allowed while typing but never saved. */
-function WordText({
-  text,
-  onText,
-}: {
-  text: string
-  onText: (t: string) => void
-}) {
-  const [blank, setBlank] = useState(false)
-  return (
-    <input
-      className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
-      value={blank ? "" : text}
-      onChange={(e) => {
-        const v = e.target.value.trim()
-        setBlank(!v)
-        if (v) onText(v)
-      }}
-    />
-  )
-}
-
 // --- title ------------------------------------------------------------------
 
 const SHOW = [2000, 3000, 5000, null]
@@ -560,11 +469,13 @@ export function TitlePanel({
     onChange(setTitle(base, next))
   }
   return (
-    <Card title={t("editor.title.title")} help={t("editor.title.help")}>
+    <Card title={t("editor.obj.title")} help={t("editor.title.help")}>
       <label className="grid gap-2">
-        <span className="nc-label">{t("editor.title.text")}</span>
+        <span className="text-[13px] text-text-muted">
+          {t("editor.title.text")}
+        </span>
         <input
-          className="h-11 rounded-thumb border border-surface-3 bg-surface px-3"
+          className="h-11 w-full rounded-thumb border border-surface-3 bg-surface px-3"
           value={text}
           maxLength={120}
           onChange={(e) => set({ ...v, text: e.target.value })}
@@ -580,7 +491,7 @@ export function TitlePanel({
           {t("editor.title.useAi")}
         </button>
       )}
-      <div className="flex flex-wrap gap-x-6">
+      <div>
         <div>
           <Label>{t("editor.title.show")}</Label>
           <div className="flex flex-wrap gap-2">
@@ -624,18 +535,14 @@ export function HistoryPanel({
   runId,
   clipId,
   active,
-  dirty,
-  viewing,
   onView,
-  onRestored,
+  onRestore,
 }: {
   runId: string
   clipId: string
   active: number
-  dirty: boolean
-  viewing: number | null
-  onView: (v: ClipVersion | null) => void
-  onRestored: (v: number) => void
+  onView: (v: ClipVersion) => void
+  onRestore: (v: ClipVersion) => void
 }) {
   const t = useT()
   const locale = useLocale()
@@ -643,14 +550,10 @@ export function HistoryPanel({
     queryKey: ["clipVersions", clipId, active],
     queryFn: () => editorApi.versions(runId, clipId),
   })
-  const view = useMutation({
-    mutationFn: (v: number) => editorApi.version(runId, clipId, v),
-    onSuccess: onView,
-    onError: (err) => toast.error(errorText(err, locale)),
-  })
-  const restore = useMutation({
-    mutationFn: (v: number) => editorApi.restore(runId, clipId, active, v),
-    onSuccess: (_, v) => onRestored(v),
+  const load = useMutation({
+    mutationFn: ({ v }: { v: number; then: (v: ClipVersion) => void }) =>
+      editorApi.version(runId, clipId, v),
+    onSuccess: (v, { then }) => then(v),
     onError: (err) => toast.error(errorText(err, locale)),
   })
   const rows = [...(list.data ?? [])].sort((a, b) => b.version - a.version)
@@ -682,29 +585,17 @@ export function HistoryPanel({
               <>
                 <button
                   type="button"
-                  {...pill(viewing === r.version)}
-                  disabled={view.isPending}
-                  onClick={() =>
-                    viewing === r.version
-                      ? onView(null)
-                      : view.mutate(r.version)
-                  }
+                  className="nc-pill h-9 text-[13px]"
+                  disabled={load.isPending}
+                  onClick={() => load.mutate({ v: r.version, then: onView })}
                 >
                   {t("editor.hist.view")}
                 </button>
                 <button
                   type="button"
                   className="nc-pill h-9 text-[13px]"
-                  disabled={r.refit || restore.isPending}
-                  onClick={() => {
-                    const msg = t(
-                      dirty
-                        ? "editor.hist.confirmDirty"
-                        : "editor.hist.confirm",
-                      { v: r.version }
-                    )
-                    if (window.confirm(msg)) restore.mutate(r.version)
-                  }}
+                  disabled={r.refit || load.isPending}
+                  onClick={() => load.mutate({ v: r.version, then: onRestore })}
                 >
                   {t("editor.hist.restore")}
                 </button>

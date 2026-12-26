@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
-import {
-  authedPage,
-  authedRequest,
-  qs,
-} from "@/lib/authed-request"
-import type {
-  NotificationResponse,
-} from "@app/contracts"
+import { authedPage, authedRequest, qs } from "@/lib/authed-request"
+import type { NotificationResponse } from "@app/contracts"
 
 export const notificationsApi = {
   list: (p: { page: number; limit: number; unreadOnly?: boolean }) =>

@@ -7,7 +7,9 @@ import { UpdateBanner } from "./update-banner"
 import { click, render } from "@/test-utils"
 
 const state = vi.hoisted(() => ({ update: vi.fn(), allowed: true }))
-vi.mock("@/features/system/api", () => ({ systemApi: { update: state.update } }))
+vi.mock("@/features/system/api", () => ({
+  systemApi: { update: state.update },
+}))
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ can: () => state.allowed }),
 }))

@@ -28,8 +28,8 @@ Clipper (one-click flow), the same in the desktop app and on a server:
 | | |
 | --- | --- |
 | ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
-| ![Results](screenshots/clipper-results.png) Results: word-by-word captions, MP4/ZIP, rerun | ![History](screenshots/clipper-history.png) History |
-| ![Workers](screenshots/clipper-workers.png) Workers: the desktop app brings its own | ![Settings](screenshots/clipper-settings.png) Clip defaults |
+| ![Results](screenshots/clipper-results.png) Results: point at a clip to play it, open the editor or download | ![History](screenshots/clipper-history.png) History |
+| ![Workers](screenshots/clipper-workers.png) Workers: the desktop app brings its own | ![Settings](screenshots/clipper-settings.png) Clip defaults and your watermark |
 | ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Users, light](screenshots/users-light.png) Users, light |
 | ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
 
@@ -37,9 +37,9 @@ Clip editor:
 
 | | |
 | --- | --- |
-| ![Cut](screenshots/editor-cut.png) Cut words out of the transcript, with a live preview | ![Position](screenshots/editor-position.png) Position: focus, zoom and layout per part |
-| ![Captions](screenshots/editor-captions.png) Captions: fix or highlight a word, change the style | ![Title](screenshots/editor-title.png) Title at the start of the clip |
-| ![History](screenshots/editor-history.png) Version history: view or restore | ![Editor, light](screenshots/editor-light.png) Editor, light |
+| ![Cut](screenshots/editor-cut.png) Cut, fix or highlight words in the transcript | ![Watermark](screenshots/editor-watermark.png) Watermark: nine positions, size and transparency |
+| ![Camera](screenshots/editor-position.png) Camera: focus, zoom and layout per part | ![Editor, light](screenshots/editor-light.png) Title card, light |
+| ![Select clips](screenshots/clipper-select.png) Select clips to watermark, download or delete them together | |
 
 Admin (from the boilerplate, plus the worker queue):
 
@@ -58,7 +58,8 @@ Admin (from the boilerplate, plus the worker queue):
 
 ## Features
 
-- Clip editor: open any clip with **Edit** to trim it, cut words out of the transcript, move the camera focus or zoom, change the layout per part, fix and highlight caption words, add a title, and undo as you go. The preview plays in the browser; **Save & render** renders only that clip again, and every save is a version you can restore.
+- Clip editor: open any clip with **Edit** to trim it, cut words out of the transcript, move the camera focus or zoom, change the layout per part, fix and highlight caption words, add a title or your watermark, and undo as you go. Click a part in the preview to change it. Edits save themselves; **Render MP4** makes the new file for that clip only, and every render is a version you can restore.
+- Watermark: a PNG, JPG or WebP in one of nine positions, with its own size and transparency. Set it once in **Settings** for every new clip, or change it per clip or for several at once.
 - Auth: JWT access token + rotating refresh cookie (reuse revokes the session), forgot/reset password (web link or mobile OTP), invites, email verification, session list/revoke, mobile clients via `X-Client: mobile`.
 - RBAC: roles, permission catalog, `self|team|all` scopes, role-required TOTP 2FA with backup codes.
 - Users: list/sort/filter, bulk actions, soft delete/restore, CSV/XLSX export, CSV import with preview.

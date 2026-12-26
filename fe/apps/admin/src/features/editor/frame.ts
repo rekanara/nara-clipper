@@ -3,9 +3,10 @@
 
 // Preview frames on a canvas, ported from the engine (core/render.py compose,
 // core/captions). Close to the render, not identical: fonts come from the
-// browser and the proxy is 540p. The render stays the reference (plan M11 A6).
+// browser and the proxy is 720p. The render stays the reference (plan M11 A6).
 
 import type { ClipRecipe, LayoutSpan, Rect, Word } from "@app/contracts"
+import { WATERMARK_DEFAULTS } from "./edits"
 import { cameraAt } from "./model"
 
 // engine/src/naraclipper/core/recipe/presets.py
@@ -289,7 +290,7 @@ function drawTitle(
   oh: number,
   top: number,
   side: number
-) {
+): Box {
   const inner = ow * (1 - 2 * side)
   let size = Math.round(ow / 14)
   let lines: string[]
@@ -321,7 +322,48 @@ function drawTitle(
     ctx.fillText(l, ow / 2, y + pad + row * lineH + lineH - size * 0.25)
   )
   ctx.textAlign = "left"
+  return { x: (ow - boxW) / 2, y, w: boxW, h }
 }
+
+/** Where a watermark goes; the same numbers as engine core/watermark.py box(). */
+export function watermarkBox(
+  iw: number,
+  ih: number,
+  anchor: string,
+  width: number,
+  ow: number,
+  oh: number,
+  safeTop: number,
+  safeBottom: number
+): Box {
+  let w = width * ow
+  let h = (w * ih) / iw
+  if (h > 0.4 * oh) [w, h] = [(w * 0.4 * oh) / h, 0.4 * oh]
+  const side = 0.04 * ow
+  return {
+    x: anchor.endsWith("left")
+      ? side
+      : anchor.endsWith("right")
+        ? ow - side - w
+        : (ow - w) / 2,
+    y: anchor.startsWith("top")
+      ? (oh * safeTop) / 2
+      : anchor.startsWith("bottom")
+        ? oh - (oh * safeBottom) / 2 - h
+        : (oh - h) / 2,
+    w,
+    h,
+  }
+}
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+/** What a frame shows on top of the video, in output pixels: what the editor can select. */
+export type Boxes = Partial<Record<"title" | "caption" | "watermark", Box>>
 
 /** Caption pages of a recipe, computed once per edit. */
 export function pagesOf(r: ClipRecipe) {
@@ -339,13 +381,16 @@ export function drawFrame(
   r: ClipRecipe,
   pages: Page[],
   t: number,
-  fresh: boolean
-) {
+  fresh: boolean,
+  images: Record<string, HTMLImageElement> = {}
+): Boxes {
+  const boxes: Boxes = {}
   const o = r.outputs[0]
   const ow = o.width
   const oh = o.height
   const k = ctx.canvas.width / ow
   ctx.setTransform(k, 0, 0, k, 0, 0)
+  ctx.imageSmoothingQuality = "high"
   ctx.fillStyle = "#0B0B0C"
   ctx.fillRect(0, 0, ow, oh)
   if (v.videoWidth) {
@@ -370,11 +415,33 @@ export function drawFrame(
           middle: Math.floor((oh - bandH) / 2),
         }[r.captions.position]
   const page = fresh ? undefined : pages.find((p) => p.t0 <= t && t < p.t1)
-  if (page)
+  if (page) {
     drawPage(ctx, r.captions.words, page, t, st, ow, y, bandH, inner, size)
-  for (const ov of r.overlays ?? []) {
-    const end = ov.to_ms ?? Infinity
-    if (ov.type === "title" && ov.text?.trim() && ov.from_ms <= t && t < end)
-      drawTitle(ctx, ov.text.trim(), ov.anchor, ow, oh, top, side)
+    boxes.caption = { x: (ow - inner) / 2, y, w: inner, h: bandH }
   }
+  const shown = (r.overlays ?? []).filter(
+    (ov) => ov.from_ms <= t && t < (ov.to_ms ?? Infinity)
+  )
+  for (const ov of shown)
+    if (ov.type === "title" && ov.text?.trim())
+      boxes.title = drawTitle(ctx, ov.text.trim(), ov.anchor, ow, oh, top, side)
+  for (const ov of shown) {
+    const im = images[ov.asset ?? ""]
+    if (ov.type !== "watermark" || !im?.naturalWidth) continue
+    const b = watermarkBox(
+      im.naturalWidth,
+      im.naturalHeight,
+      ov.anchor ?? WATERMARK_DEFAULTS.anchor,
+      ov.width ?? WATERMARK_DEFAULTS.width,
+      ow,
+      oh,
+      top,
+      bottom
+    )
+    ctx.globalAlpha = ov.opacity ?? WATERMARK_DEFAULTS.opacity
+    ctx.drawImage(im, b.x, b.y, b.w, b.h)
+    ctx.globalAlpha = 1
+    boxes.watermark = b
+  }
+  return boxes
 }

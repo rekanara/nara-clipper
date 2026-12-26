@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -25,6 +26,7 @@ func (s *Service) createRun(ctx context.Context, sourceID, key string, st domain
 		return domain.Run{}, false, domain.ErrIdempotencyKey
 	}
 	me := kernel.PrincipalFrom(ctx).ID
+	st.Watermark = s.Limits(ctx).Defaults.Watermark
 	var run domain.Run
 	var created bool
 	err := s.Tx.Do(ctx, func(ctx context.Context) error {
@@ -72,6 +74,8 @@ type ClipView struct {
 	domain.Clip
 	VideoURL *string `json:"videoUrl"`
 	SrtURL   *string `json:"srtUrl"`
+	HasDraft bool    `json:"hasDraft"` // edited since its last render (D60); title is the draft's
+	Progress float32 `json:"progress"` // of its render, 0 when none runs
 }
 
 // Stage is one of the steps the dashboard shows (DESIGN 1.2): five, and a
@@ -95,6 +99,8 @@ type RunView struct {
 	SourceName       *string    `json:"sourceName"`
 	SourceKind       string     `json:"sourceKind"`
 	SourceDurationMs *int64     `json:"sourceDurationMs"`
+	SourceWidth      int        `json:"sourceWidth"` // 0 until the first clip exists
+	SourceHeight     int        `json:"sourceHeight"`
 	Progress         float64    `json:"progress"`
 	Stages           []Stage    `json:"stages"`
 	Clips            []ClipView `json:"clips"`
@@ -117,6 +123,12 @@ func (s *Service) clipViews(ctx context.Context, clips []domain.Clip) ([]ClipVie
 	out := make([]ClipView, 0, len(clips))
 	for _, c := range clips {
 		cv := ClipView{Clip: c}
+		if d, err := draftOf(c); err != nil {
+			return out, err
+		} else if d != nil {
+			cv.HasDraft = true
+			cv.Title, _, _, _ = recipeMeta(d.Recipe)
+		}
 		if s.Store != nil && c.Status == domain.ClipReady && c.VideoKey != nil && c.SrtKey != nil {
 			video, err1 := s.Store.GetURL(ctx, *c.VideoKey, clipName(c.Rank)+".mp4", downloadTTL)
 			srt, err2 := s.Store.GetURL(ctx, *c.SrtKey, clipName(c.Rank)+".srt", downloadTTL)
@@ -145,8 +157,23 @@ func (s *Service) Run(ctx context.Context, id string) (RunView, error) {
 	if err != nil {
 		return v, err
 	}
+	if len(clips) > 0 {
+		var r struct{ Source struct{ Width, Height int } }
+		if err := json.Unmarshal(clips[0].Recipe, &r); err == nil {
+			v.SourceWidth, v.SourceHeight = r.Source.Width, r.Source.Height
+		}
+	}
 	if v.Clips, err = s.clipViews(ctx, clips); err != nil {
 		return v, err
+	}
+	if run.Status == domain.RunRendering {
+		p, err := s.Repo.ClipProgress(ctx, id)
+		if err != nil {
+			return v, err
+		}
+		for i := range v.Clips {
+			v.Clips[i].Progress = p[v.Clips[i].ID]
+		}
 	}
 	if v.Progress, v.Stages, err = s.progress(ctx, run, src, clips); err != nil {
 		return v, err

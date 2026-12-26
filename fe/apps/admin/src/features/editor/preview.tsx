@@ -15,10 +15,18 @@ import {
   PauseIcon,
   PlayIcon,
 } from "lucide-react"
-import type { ClipRecipe } from "@app/contracts"
+import {
+  WATERMARK_ANCHORS,
+  type ClipRecipe,
+  type ClipWatermark,
+} from "@app/contracts"
 import { fmtDuration, useT } from "@/i18n"
-import { drawFrame, loadFonts, pagesOf } from "./frame"
-import { duration, toSource, type Span } from "./model"
+import { watermarkOf } from "./edits"
+import { cropRect, drawFrame, loadFonts, pagesOf, type Boxes } from "./frame"
+import { cameraAt, duration, toSource, type Span } from "./model"
+
+/** What the inspector shows; null: nothing picked. */
+export type Selected = "title" | "caption" | "watermark" | "camera" | null
 
 export interface PreviewHandle {
   seek: (clipMs: number) => void
@@ -36,16 +44,37 @@ interface Props {
   /** Clip time waiting for recipe.refit. */
   fresh: Span[]
   onTime: (clipMs: number) => void
+  /** Uploaded pictures by id, loaded. */
+  images: Record<string, HTMLImageElement>
+  selected: Selected
+  onSelect: (s: Selected) => void
+  /** Not set: looking only (an old version, or a render in the way). */
+  onAnchor?: (a: ClipWatermark["anchor"]) => void
+  /** The picture was dragged: the new centre of the crop at `clipMs`. */
+  onFocus?: (clipMs: number, cx: number, cy: number) => void
 }
 
-const W = 360
+const W = 540
+// Where the nine places are shown while a watermark is dragged, in %.
+const DOTS_X = [17, 50, 83]
+const DOTS_Y = [8, 50, 90]
 
 /**
- * Plays the 540p proxy through the recipe: clip time is mapped to source time,
+ * Plays the 720p proxy through the recipe: clip time is mapped to source time,
  * the player jumps over cuts, and each frame is composed on a canvas.
  */
 export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
-  { recipe, proxyUrl, fresh, onTime },
+  {
+    recipe,
+    proxyUrl,
+    fresh,
+    onTime,
+    images,
+    selected,
+    onSelect,
+    onAnchor,
+    onFocus,
+  },
   ref
 ) {
   const t = useT()
@@ -54,6 +83,21 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
   const clip = useRef(0) // clip ms shown
   const [now, setNow] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [boxes, setBoxes] = useState<Boxes>({})
+  const [moving, setMoving] = useState(false) // a watermark
+  const drag = useRef<
+    | { kind: "watermark" }
+    | {
+        kind: "camera"
+        x: number
+        y: number
+        /** Crop centre and size at the start, shares of the source. */
+        c: { x: number; y: number; w: number; h: number }
+        at: number
+        moved: boolean
+      }
+    | null
+  >(null)
   const pages = useMemo(() => pagesOf(recipe), [recipe])
   const segs = recipe.segments
   const dur = duration(segs)
@@ -65,13 +109,17 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     const ctx = canvas.current?.getContext("2d")
     if (!v || !ctx) return
     const tc = clip.current
-    drawFrame(
+    const next = drawFrame(
       ctx,
       v,
       recipe,
       pages,
       tc,
-      fresh.some(([a, b]) => a <= tc && tc < b)
+      fresh.some(([a, b]) => a <= tc && tc < b),
+      images
+    )
+    setBoxes((old) =>
+      JSON.stringify(old) === JSON.stringify(next) ? old : next
     )
   }
   const report = (ms: number) => {
@@ -103,7 +151,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     if (clip.current >= dur) seek(0)
     else draw()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipe, fresh])
+  }, [recipe, fresh, images])
 
   // Playback: follow the video in source time, jump over cuts, stop at the end.
   useEffect(() => {
@@ -143,7 +191,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, recipe])
+  }, [playing, recipe, images])
 
   const toggle = () => {
     const v = video.current
@@ -157,23 +205,138 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     void v.play().then(() => setPlaying(true))
   }
 
+  const names = {
+    title: t("editor.obj.title"),
+    caption: t("editor.obj.caption"),
+    watermark: t("editor.obj.watermark"),
+  }
+  const anchor = watermarkOf(recipe)?.anchor
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button) return
+    const obj = (e.target as HTMLElement).closest<HTMLElement>("[data-obj]")
+    const kind = (obj?.dataset.obj ?? "camera") as Exclude<Selected, null>
+    onSelect(kind)
+    if (kind === "watermark" && onAnchor) {
+      drag.current = { kind }
+      setMoving(true)
+    } else if (kind === "camera" && onFocus) {
+      const span = recipe.layout?.find(
+        (l) => l.from_ms <= clip.current && clip.current < l.to_ms
+      )
+      if (span && span.type !== "crop_follow") return
+      const { width: sw, height: sh } = recipe.source
+      const c = cropRect(
+        sw,
+        sh,
+        o.width,
+        o.height,
+        ...cameraAt(recipe.camera?.[o.aspect]?.keyframes ?? [], clip.current)
+      )
+      drag.current = {
+        kind,
+        x: e.clientX,
+        y: e.clientY,
+        c: {
+          x: (c.x + c.w / 2) / sw,
+          y: (c.y + c.h / 2) / sh,
+          w: c.w / sw,
+          h: c.h / sh,
+        },
+        at: clip.current,
+        moved: false,
+      }
+    } else return
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d) return
+    const r = e.currentTarget.getBoundingClientRect()
+    if (d.kind === "watermark") {
+      const cell = (v: number) => Math.min(2, Math.max(0, Math.floor(v * 3)))
+      const a =
+        WATERMARK_ANCHORS[
+          cell((e.clientY - r.top) / r.height) * 3 +
+            cell((e.clientX - r.left) / r.width)
+        ]
+      if (a !== anchor) onAnchor?.(a)
+      return
+    }
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.moved && Math.hypot(dx, dy) < 4) return
+    d.moved = true
+    // The centre can only go as far as the crop stays inside the source.
+    const to = (v: number, size: number) =>
+      Math.min(1 - size / 2, Math.max(size / 2, v))
+    onFocus?.(
+      d.at,
+      to(d.c.x - (dx / r.width) * d.c.w, d.c.w),
+      to(d.c.y - (dy / r.height) * d.c.h, d.c.h)
+    )
+  }
+  const up = () => {
+    drag.current = null
+    setMoving(false)
+  }
+
+  const round =
+    "inline-flex size-10 items-center justify-center rounded-full text-text hover:bg-surface-2"
   return (
-    <div className="grid gap-3">
-      <div className="flex justify-center rounded-thumb bg-video-frame p-3">
-        <div className="relative">
+    <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-2.5">
+      <div className="@container-size grid min-h-0 place-items-center">
+        <div
+          className={`relative touch-none overflow-hidden rounded-[14px] bg-video-frame select-none ${selected === "camera" ? "ring-2 ring-mint-graphic" : ""}`}
+          style={{
+            width: `min(100cqw, ${(100 * o.width) / o.height}cqh)`,
+            aspectRatio: `${o.width}/${o.height}`,
+          }}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+        >
           <canvas
             ref={canvas}
             width={W}
             height={H}
-            className="block max-h-[70vh] w-auto max-w-full rounded-[12px]"
-            style={{ aspectRatio: `${o.width}/${o.height}` }}
+            role="img"
+            aria-label={t("editor.preview")}
+            className="block size-full"
           />
-          <span className="absolute top-2 right-2 rounded-full bg-video-frame/75 px-2 py-0.5 text-xs text-white">
-            {fmtDuration(now)} / {fmtDuration(dur)}
-          </span>
-          <span className="absolute bottom-2 left-2 rounded-full bg-video-frame/75 px-2 py-0.5 text-xs text-white">
-            {t("editor.preview")}
-          </span>
+          {(["title", "caption", "watermark"] as const).map((k) => {
+            const b = boxes[k]
+            return (
+              b && (
+                <button
+                  key={k}
+                  type="button"
+                  data-obj={k}
+                  aria-label={names[k]}
+                  aria-pressed={selected === k}
+                  className={`absolute rounded-[8px] hover:shadow-[0_0_0_1.5px_rgb(244_244_242/70%)] aria-pressed:shadow-[0_0_0_2px_var(--nc-mint)] ${k === "watermark" ? "cursor-grab" : "cursor-pointer"}`}
+                  style={{
+                    left: `${(b.x / o.width) * 100}%`,
+                    top: `${(b.y / o.height) * 100}%`,
+                    width: `${(b.w / o.width) * 100}%`,
+                    height: `${(b.h / o.height) * 100}%`,
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && onSelect(k)}
+                />
+              )
+            )
+          })}
+          {moving &&
+            WATERMARK_ANCHORS.map((a, i) => (
+              <span
+                key={a}
+                className={`pointer-events-none absolute -m-[5px] size-2.5 rounded-full border-[1.5px] ${a === anchor ? "border-mint bg-mint" : "border-white bg-video-frame/50"}`}
+                style={{
+                  left: `${DOTS_X[i % 3]}%`,
+                  top: `${DOTS_Y[Math.floor(i / 3)]}%`,
+                }}
+              />
+            ))}
         </div>
         {/* The proxy only feeds the canvas; kept rendered (not display:none) so frames decode. */}
         <video
@@ -187,49 +350,40 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
           onPause={() => setPlaying(false)}
         />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-center gap-1.5">
         <button
           type="button"
-          className="nc-pill size-10 p-0"
+          className={round}
           aria-label={t("editor.back5")}
           onClick={() => seek(clip.current - 5000)}
         >
-          <ChevronsLeftIcon className="mx-auto size-[18px]" />
+          <ChevronsLeftIcon className="size-[18px]" />
         </button>
         <button
           type="button"
-          className="inline-flex size-10 items-center justify-center rounded-full bg-ink text-on-ink"
+          className="inline-flex size-11 items-center justify-center rounded-full bg-ink text-on-ink"
           aria-label={t(playing ? "editor.pause" : "editor.play")}
+          title={t("editor.shortcuts")}
           onClick={toggle}
         >
           {playing ? (
-            <PauseIcon className="size-[18px]" />
+            <PauseIcon className="size-[18px]" fill="currentColor" />
           ) : (
-            <PlayIcon className="size-[18px]" />
+            <PlayIcon className="size-[18px]" fill="currentColor" />
           )}
         </button>
         <button
           type="button"
-          className="nc-pill size-10 p-0"
+          className={round}
           aria-label={t("editor.fwd5")}
           onClick={() => seek(clip.current + 5000)}
         >
-          <ChevronsRightIcon className="mx-auto size-[18px]" />
+          <ChevronsRightIcon className="size-[18px]" />
         </button>
-        <input
-          type="range"
-          min={0}
-          max={Math.max(dur - 1, 0)}
-          value={now}
-          aria-label={t("editor.position")}
-          className="flex-1 accent-mint-graphic"
-          onChange={(e) => seek(Number(e.target.value))}
-        />
-        <span className="font-heading text-sm font-semibold tabular-nums">
-          {fmtDuration(now)}
+        <span className="min-w-24 text-center font-heading text-sm font-semibold tabular-nums">
+          {fmtDuration(now)} / {fmtDuration(dur)}
         </span>
       </div>
-      <p className="text-xs text-text-muted">{t("editor.previewNote")}</p>
     </div>
   )
 })

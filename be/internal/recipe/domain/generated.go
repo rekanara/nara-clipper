@@ -191,6 +191,9 @@ type Overlay struct {
 	// FromMs corresponds to the JSON schema field "from_ms".
 	FromMs Ms `json:"from_ms"`
 
+	// Opacity corresponds to the JSON schema field "opacity".
+	Opacity *float64 `json:"opacity,omitempty"`
+
 	// Text corresponds to the JSON schema field "text".
 	Text *string `json:"text,omitempty"`
 
@@ -199,13 +202,20 @@ type Overlay struct {
 
 	// Type corresponds to the JSON schema field "type".
 	Type OverlayType `json:"type"`
+
+	// Watermark width as a share of the frame width.
+	Width *float64 `json:"width,omitempty"`
 }
 
 type OverlayAnchor string
 
+const OverlayAnchorBottomCenter OverlayAnchor = "bottom_center"
 const OverlayAnchorBottomLeft OverlayAnchor = "bottom_left"
 const OverlayAnchorBottomRight OverlayAnchor = "bottom_right"
 const OverlayAnchorCenter OverlayAnchor = "center"
+const OverlayAnchorCenterLeft OverlayAnchor = "center_left"
+const OverlayAnchorCenterRight OverlayAnchor = "center_right"
+const OverlayAnchorTopCenter OverlayAnchor = "top_center"
 const OverlayAnchorTopLeft OverlayAnchor = "top_left"
 const OverlayAnchorTopRight OverlayAnchor = "top_right"
 

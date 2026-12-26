@@ -69,11 +69,12 @@ func toRun(r store.ClipRun) domain.Run {
 func toClip(c store.RunClip) domain.Clip {
 	return domain.Clip{ID: c.ID, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason,
 		Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
-		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error, Version: c.Version}
+		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error, Version: c.Version,
+		Draft: c.Draft, DraftRev: c.DraftRev}
 }
 
 func toVersion(v store.RunClipVersion) domain.ClipVersion {
-	return domain.ClipVersion{Version: v.Version, Refit: v.Refit, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, Recipe: v.Recipe}
+	return domain.ClipVersion{Version: v.Version, Refit: v.Refit, CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt, Recipe: v.Recipe, Base: v.Base}
 }
 
 func mapped[S, D any](rows []S, err error, f func(S) D) ([]D, error) {
@@ -156,9 +157,9 @@ func (r Repository) OnlineWorkers(ctx context.Context) (int64, error) {
 	return r.q(ctx).CountOnlineWorkers(ctx)
 }
 
-func (r Repository) RefitWorkers(ctx context.Context) (int64, error) {
+func (r Repository) WorkersWith(ctx context.Context, kind string) (int64, error) {
 	t := kernel.TenantFrom(ctx)
-	return r.q(ctx).CountRefitWorkers(ctx, &t)
+	return r.q(ctx).CountWorkersWith(ctx, store.CountWorkersWithParams{TenantID: &t, Kind: kind})
 }
 
 // --- tenant tables -----------------------------------------------------------
@@ -473,7 +474,7 @@ func (r Repository) SetClipRecipe(ctx context.Context, c domain.Clip) error {
 func (r Repository) InsertClipVersion(ctx context.Context, clipID string, v domain.ClipVersion) error {
 	return exec(ctx, r, func(q *store.Queries) error {
 		return q.InsertClipVersion(ctx, store.InsertClipVersionParams{TenantID: kernel.TenantFrom(ctx), ClipID: clipID, Version: v.Version,
-			Recipe: v.Recipe, Refit: v.Refit, CreatedBy: v.CreatedBy})
+			Recipe: v.Recipe, Refit: v.Refit, CreatedBy: v.CreatedBy, Base: v.Base})
 	})
 }
 
@@ -502,6 +503,47 @@ func (r Repository) ClipVersions(ctx context.Context, clipID string) ([]domain.C
 	return mapped(rows, err, func(v store.ListClipVersionsRow) domain.ClipVersion {
 		return domain.ClipVersion{Version: v.Version, Refit: v.Refit, CreatedBy: v.CreatedBy, CreatedByName: v.CreatedByName, CreatedAt: v.CreatedAt}
 	})
+}
+
+func (r Repository) ClipProgress(ctx context.Context, runID string) (map[string]float32, error) {
+	rows, err := run(ctx, r, func(q *store.Queries) ([]store.ClipProgressRow, error) { return q.ClipProgress(ctx, &runID) })
+	out := make(map[string]float32, len(rows))
+	for _, x := range rows {
+		out[x.ClipID] = x.Progress
+	}
+	return out, err
+}
+
+func (r Repository) SetClipDraft(ctx context.Context, clipID string, draft json.RawMessage, rev int32) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.SetClipDraft(ctx, store.SetClipDraftParams{ID: clipID, Draft: draft, DraftRev: rev})
+	})
+}
+
+func (r Repository) DeleteClip(ctx context.Context, id string) error {
+	return exec(ctx, r, func(q *store.Queries) error { return q.DeleteRunClip(ctx, id) })
+}
+
+func toWatermark(w store.Watermark) domain.WatermarkImage {
+	return domain.WatermarkImage{ID: w.ID, Name: w.Name, SHA256: w.Sha256, Key: w.StorageKey, SizeBytes: w.SizeBytes, CreatedAt: w.CreatedAt}
+}
+
+func (r Repository) InsertWatermark(ctx context.Context, w domain.WatermarkImage, createdBy string) (domain.WatermarkImage, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.Watermark, error) {
+		return q.InsertWatermark(ctx, store.InsertWatermarkParams{ID: w.ID, TenantID: kernel.TenantFrom(ctx), Name: w.Name, Sha256: w.SHA256,
+			StorageKey: w.Key, SizeBytes: w.SizeBytes, CreatedBy: &createdBy})
+	})
+	return toWatermark(row), postgres.Err(err)
+}
+
+func (r Repository) Watermark(ctx context.Context, id string) (domain.WatermarkImage, error) {
+	row, err := run(ctx, r, func(q *store.Queries) (store.Watermark, error) { return q.GetWatermark(ctx, id) })
+	return toWatermark(row), postgres.Err(err)
+}
+
+func (r Repository) Watermarks(ctx context.Context) ([]domain.WatermarkImage, error) {
+	rows, err := run(ctx, r, func(q *store.Queries) ([]store.Watermark, error) { return q.ListWatermarks(ctx) })
+	return mapped(rows, err, toWatermark)
 }
 
 func (r Repository) CancelClipJobs(ctx context.Context, clipID string) error {
@@ -583,3 +625,7 @@ func (s Storage) PutURL(ctx context.Context, key string, ttl time.Duration) (str
 func (s Storage) Stat(ctx context.Context, key string) (int64, error) { return s.Store.Stat(ctx, key) }
 
 func (s Storage) Remove(ctx context.Context, key string) error { return s.Store.Remove(ctx, key) }
+
+func (s Storage) Put(ctx context.Context, key string, body []byte, contentType string) error {
+	return s.Store.Put(ctx, key, body, contentType)
+}

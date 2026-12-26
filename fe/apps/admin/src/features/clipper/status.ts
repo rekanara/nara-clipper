@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
-import type { RunStatus, RunView, StageView } from "@app/contracts"
-import type { MessageKey } from "@/i18n"
+import type { ClipView, RunStatus, RunView, StageView } from "@app/contracts"
+import type { MessageKey, useT } from "@/i18n"
 
 export type Tone = "ok" | "run" | "bad" | "muted"
 
@@ -91,4 +91,21 @@ export function pickedBy(run: Pick<RunView, "clips" | "warnings">) {
     heuristic: run.clips.length > 0 && names.length < run.clips.length,
     fallback: run.warnings.some((w) => w.code === "W_LLM_FALLBACK"),
   }
+}
+
+/**
+ * The URL a player should keep. The server signs a new one with every run
+ * event, and a changed `src` restarts the video, so the shown URL stays until
+ * it points at another file (a new version of the clip).
+ */
+export function steadyUrl(shown: string, latest: string): string {
+  const file = (u: string) => u.split("?")[0]
+  return file(shown) === file(latest) ? shown : latest
+}
+
+/** What a clip on its way to a video says; no percentage until the worker has sent one. */
+export function renderText(t: ReturnType<typeof useT>, clip: ClipView) {
+  if (clip.status !== "RENDERING") return t("clip.queued")
+  const n = Math.round(clip.progress * 100)
+  return n ? t("clip.rendering", { n }) : t("clip.status.RENDERING")
 }

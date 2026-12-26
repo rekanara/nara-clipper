@@ -1,35 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { ClipView, RunSettings, RunView } from "@app/contracts"
+import { EllipsisIcon } from "lucide-react"
+import type { RunSettings, RunView } from "@app/contracts"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@app/ui/components/dialog"
-import { ConfirmAction } from "@/components/confirm-action"
-import { useAuth } from "@/lib/auth-context"
-import { saveUrl } from "@/lib/download"
 import {
-  errorText,
-  fmtBytes,
-  fmtDuration,
-  hasKey,
-  useLocale,
-  useT,
-} from "@/i18n"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@app/ui/components/dropdown-menu"
+import { ConfirmAction } from "@/components/confirm-action"
+import { saveUrl } from "@/lib/download"
+import { errorText, fmtDuration, hasKey, useLocale, useT } from "@/i18n"
 import { runsApi } from "./api"
 import { useRunStream } from "./run-stream"
 import { RunTag } from "./run-tag"
 import { SettingsControls, toRequest } from "./settings-controls"
-import { errorCode, isActive, pickedBy, stageMeta } from "./status"
+import { isActive, pickedBy, stageMeta } from "./status"
+import { ClipGrid, useRenderClips } from "./clip-grid"
 
 export function RunPage({ id }: { id: string }) {
   const t = useT()
@@ -40,11 +39,21 @@ export function RunPage({ id }: { id: string }) {
   const r = run.data
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <Header run={r} />
-      {isActive(r.status) ? <Progress run={r} /> : <Results run={r} />}
+      {isActive(r.status) && !again(r) ? (
+        <>
+          <Header run={r} />
+          <Progress run={r} />
+        </>
+      ) : (
+        <Results run={r} />
+      )}
     </div>
   )
 }
+
+/** Only edited clips are rendering: the results stay on screen. */
+const again = (r: RunView) =>
+  r.status === "RENDERING" && r.clips.some((c) => c.version > 1)
 
 function Header({ run }: { run: RunView }) {
   const t = useT()
@@ -208,7 +217,8 @@ function Results({ run }: { run: RunView }) {
   const t = useT()
   const locale = useLocale()
   const navigate = useNavigate()
-  const ready = run.clips.filter((c) => c.status === "READY").length
+  const [rerun, setRerun] = useState(false)
+  const [asking, setAsking] = useState(false)
   const remove = useMutation({
     mutationFn: () => runsApi.remove(run.id),
     onSuccess: () => navigate({ to: "/app/runs" }),
@@ -217,6 +227,79 @@ function Results({ run }: { run: RunView }) {
   const ended = run.status === "FAILED" || run.status === "CANCELED"
   return (
     <div className="grid gap-5">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-[1_1_320px]">
+          <p className="truncate text-sm text-text-muted">
+            <Link to="/app/runs" className="hover:text-text">
+              {t("nav.history")}
+            </Link>
+            {" / "}
+            {run.sourceName ?? t("run.untitled")}
+            {run.sourceDurationMs != null &&
+              `, ${fmtDuration(run.sourceDurationMs)}`}
+            {run.sourceWidth > 0 && `, ${run.sourceWidth}×${run.sourceHeight}`}
+          </p>
+          <h1 className="font-heading text-3xl font-bold tracking-tight">
+            {run.clips.length === 1
+              ? t("clips.countOne")
+              : t("clips.count", { n: run.clips.length })}
+          </h1>
+          <PickedBy run={run} />
+          {run.sourceWidth > 0 &&
+            Math.min(run.sourceWidth, run.sourceHeight) < 1080 && (
+              <p className="text-sm text-text-muted">
+                {t("run.lowRes", {
+                  p: Math.min(run.sourceWidth, run.sourceHeight),
+                })}
+              </p>
+            )}
+        </div>
+        <button
+          type="button"
+          className="nc-pill"
+          onClick={() => setRerun(true)}
+        >
+          {t("run.again")}
+        </button>
+        {run.clips.some((c) => c.videoUrl) && <BundleButton run={run} />}
+        {!isActive(run.status) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="grid size-10 place-items-center rounded-full bg-surface-2"
+                aria-label={t("run.more")}
+              >
+                <EllipsisIcon className="size-[18px]" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-auto">
+              {run.parentRunId && (
+                <DropdownMenuItem asChild>
+                  <Link to="/app/runs/$id" params={{ id: run.parentRunId }}>
+                    {t("run.parent")}
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setAsking(true)}
+              >
+                {t("run.delete.title").replace("?", "")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <ConfirmAction
+          open={asking}
+          onOpenChange={setAsking}
+          title={t("run.delete.title")}
+          description={t("run.delete.desc")}
+          confirmLabel={t("run.delete")}
+          onConfirm={() => remove.mutate()}
+        />
+        <RerunDialog run={run} open={rerun} onOpenChange={setRerun} />
+      </div>
       {ended && (
         <div className="rounded-panel bg-coral-tint p-5 text-coral-text">
           <div className="font-semibold">
@@ -225,31 +308,6 @@ function Results({ run }: { run: RunView }) {
           {run.error && <p className="mt-1 text-sm">{run.error}</p>}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        {!ended && (
-          <div>
-            <h2 className="font-heading text-2xl font-bold">
-              {t("run.ready", { n: ready })}
-            </h2>
-            <PickedBy run={run} />
-          </div>
-        )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          {ready > 0 && <BundleButton run={run} />}
-          <RerunDialog run={run} />
-          <ConfirmAction
-            trigger={
-              <button type="button" className="nc-pill text-coral-text">
-                {t("run.delete")}
-              </button>
-            }
-            title={t("run.delete.title")}
-            description={t("run.delete.desc")}
-            confirmLabel={t("run.delete")}
-            onConfirm={() => remove.mutate()}
-          />
-        </div>
-      </div>
       {run.warnings.length > 0 && (
         <ul className="grid gap-1 rounded-panel bg-lilac-tint p-4 text-sm text-lilac-text">
           {run.warnings.map((w, i) => {
@@ -269,130 +327,15 @@ function Results({ run }: { run: RunView }) {
   )
 }
 
-// Run states the server accepts editor saves in (jobs/application editable).
-const EDITABLE = new Set(["RENDERING", "DONE", "DONE_WITH_WARNINGS", "FAILED"])
-
-function ClipGrid({ run }: { run: RunView }) {
-  const { can } = useAuth()
-  const editable = EDITABLE.has(run.status) && can("recipes", "edit")
-  const clips = [...run.clips].sort((a, b) => b.score - a.score)
-  return (
-    <div className="grid [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))] gap-4">
-      {clips.map((c) => (
-        <ClipCard key={c.id} clip={c} runId={run.id} editable={editable} />
-      ))}
-    </div>
-  )
-}
-
-function ClipCard({
-  clip,
-  runId,
-  editable,
-}: {
-  clip: ClipView
-  runId: string
-  editable: boolean
-}) {
-  const t = useT()
-  const locale = useLocale()
-  const qc = useQueryClient()
-  const video = useRef<HTMLVideoElement>(null)
-  const retry = useMutation({
-    mutationFn: () => runsApi.retryClip(clip.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["run", runId] }),
-    onError: (err) => toast.error(errorText(err, locale)),
-  })
-  const failed = clip.status === "FAILED"
-  const dur = clip.durationMs ?? clip.endMs - clip.startMs
-  return (
-    <article
-      className={`grid gap-3 rounded-clip p-3 ${failed ? "bg-coral-tint" : "bg-surface"}`}
-    >
-      <div className="relative aspect-[9/16] overflow-hidden rounded-thumb bg-video-placeholder">
-        {clip.videoUrl ? (
-          <video
-            ref={video}
-            src={clip.videoUrl}
-            preload="metadata"
-            controls
-            playsInline
-            className="size-full bg-video-frame object-contain"
-          />
-        ) : (
-          <div className="grid size-full place-items-center text-sm text-text-muted">
-            {failed ? errorCode(clip.error) : t(`clip.status.${clip.status}`)}
-          </div>
-        )}
-        <span className="nc-tag nc-tag--ok absolute top-2 left-2">
-          {Math.round(clip.score)}
-        </span>
-        <span className="absolute top-2 right-2 rounded-full bg-video-frame/80 px-2 py-0.5 text-xs text-white">
-          {fmtDuration(dur)}
-        </span>
-      </div>
-      <div className="grid gap-1 px-1">
-        <h3 className="font-semibold">
-          {clip.title || t("clip.untitled", { n: clip.rank })}
-        </h3>
-        {clip.reason && (
-          <p className="line-clamp-2 text-sm text-text-muted">{clip.reason}</p>
-        )}
-        {failed && clip.error && (
-          <p className="text-xs text-coral-text">{clip.error}</p>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-2 px-1 pb-1">
-        {clip.status === "READY" && clip.videoUrl && (
-          <>
-            <a
-              href={clip.videoUrl}
-              download
-              onClick={(e) => {
-                e.preventDefault()
-                if (clip.videoUrl) saveUrl(clip.videoUrl)
-              }}
-              className="inline-flex h-10 items-center rounded-full bg-mint px-4 text-sm font-semibold text-on-mint"
-            >
-              {t("clip.download")}
-              {clip.sizeBytes ? ` · ${fmtBytes(locale, clip.sizeBytes)}` : ""}
-            </a>
-            <button
-              type="button"
-              className="nc-pill"
-              onClick={() => void video.current?.play()}
-            >
-              {t("clip.play")}
-            </button>
-          </>
-        )}
-        {failed && (
-          <button
-            type="button"
-            className="nc-pill"
-            disabled={retry.isPending}
-            onClick={() => retry.mutate()}
-          >
-            {t("clip.retry")}
-          </button>
-        )}
-        {editable && (
-          <Link
-            to="/app/runs/$id/clips/$clipId/edit"
-            params={{ id: runId, clipId: clip.id }}
-            className="nc-pill inline-flex items-center"
-          >
-            {t("clip.edit")}
-          </Link>
-        )}
-      </div>
-    </article>
-  )
-}
-
 function BundleButton({ run }: { run: RunView }) {
   const t = useT()
   const locale = useLocale()
+  const [asking, setAsking] = useState(false)
+  const render = useRenderClips(run.id)
+  const drafts = run.clips.filter((c) => c.hasDraft)
+  const busy = run.clips.some(
+    (c) => c.status === "PENDING" || c.status === "RENDERING"
+  )
   const [waiting, setWaiting] = useState(false)
   // 202 PENDING → ask again until the worker has zipped it (PRD 6.4).
   useEffect(() => {
@@ -420,54 +363,87 @@ function BundleButton({ run }: { run: RunView }) {
     }
   }, [waiting, run.id, t, locale])
   return (
-    <button
-      type="button"
-      className="nc-pill"
-      disabled={waiting}
-      onClick={() => setWaiting(true)}
-    >
-      {waiting ? t("bundle.preparing") : t("bundle.download")}
-    </button>
+    <>
+      <button
+        type="button"
+        className="inline-flex h-10 items-center rounded-full bg-mint px-4 text-sm font-semibold text-on-mint disabled:opacity-60"
+        disabled={waiting || busy}
+        onClick={() => (drafts.length ? setAsking(true) : setWaiting(true))}
+      >
+        {waiting ? t("bundle.preparing") : t("bundle.download")}
+      </button>
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("clips.drafts.title", { n: drafts.length })}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-text-muted">{t("clips.drafts.desc")}</p>
+          <DialogFooter>
+            <button
+              type="button"
+              className="nc-pill"
+              onClick={() => {
+                setAsking(false)
+                setWaiting(true)
+              }}
+            >
+              {t("clips.drafts.asIs")}
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-10 items-center justify-center rounded-full bg-mint px-4 text-sm font-semibold text-on-mint"
+              onClick={() => {
+                setAsking(false)
+                render.mutate(drafts)
+              }}
+            >
+              {t("clips.drafts.render")}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
-function RerunDialog({ run }: { run: RunView }) {
+function RerunDialog({
+  run,
+  open,
+  onOpenChange,
+}: {
+  run: RunView
+  open: boolean
+  onOpenChange: (v: boolean) => void
+}) {
   const t = useT()
   const locale = useLocale()
   const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
   const [value, setValue] = useState(run.settings)
-  const key = useRef("")
+  // One key per opening, so a resend of the same click makes one run.
+  const [key, setKey] = useState("")
+  const [was, setWas] = useState(open)
+  if (was !== open) {
+    setWas(open)
+    if (open) {
+      setKey(crypto.randomUUID())
+      setValue(run.settings)
+    }
+  }
   const rerun = useMutation({
-    mutationFn: () => runsApi.rerun(run.id, toRequest(value), key.current),
+    mutationFn: () => runsApi.rerun(run.id, toRequest(value), key),
     onSuccess: (r) => {
-      setOpen(false)
+      onOpenChange(false)
       void navigate({ to: "/app/runs/$id", params: { id: r.id } })
     },
     onError: (err) => toast.error(errorText(err, locale)),
   })
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        setOpen(v)
-        if (v) {
-          key.current = crypto.randomUUID()
-          setValue(run.settings)
-        }
-      }}
-    >
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex h-10 items-center rounded-full bg-mint px-4 text-sm font-semibold text-on-mint"
-        >
-          {t("run.rerun")}
-        </button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t("run.rerun")}</DialogTitle>
+          <DialogTitle>{t("run.again")}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-text-muted">{t("run.rerun.desc")}</p>
         <SettingsControls value={value} onChange={setValue} />

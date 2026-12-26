@@ -41,6 +41,16 @@ export function toClip(segs: Segment[], s: number): number | null {
   return null
 }
 
+/** Source time → the nearest clip time: a cut leads to the part after it. */
+export function nearestClip(segs: Segment[], s: number): number {
+  let off = 0
+  for (const g of segs) {
+    if (s < g.end_ms) return off + Math.max(0, s - g.start_ms)
+    off += g.end_ms - g.start_ms
+  }
+  return Math.max(0, off - 1)
+}
+
 function norm(segs: Segment[]): Segment[] {
   const out: Segment[] = []
   for (const s of [...segs].sort((x, y) => x.start_ms - y.start_ms)) {
@@ -82,6 +92,34 @@ export function setEdge(
   }
   const at = Math.max(s, first + min)
   return at > last ? add(segs, last, at) : subtract(segs, at, Infinity)
+}
+
+/** Moves one edge of segment i, up to its neighbour; the segment keeps at least `min` ms. */
+export function moveSegEdge(
+  segs: Segment[],
+  i: number,
+  edge: "start" | "end",
+  s: number,
+  min = 300
+): Segment[] {
+  const g = segs[i]
+  const at = Math.round(
+    edge === "start"
+      ? Math.max(segs[i - 1]?.end_ms ?? 0, Math.min(s, g.end_ms - min))
+      : Math.min(
+          segs[i + 1]?.start_ms ?? Infinity,
+          Math.max(s, g.start_ms + min)
+        )
+  )
+  return norm(
+    segs.map((x, j) =>
+      j !== i
+        ? x
+        : edge === "start"
+          ? { ...x, start_ms: at }
+          : { ...x, end_ms: at }
+    )
+  )
 }
 
 export function pieces(from: Segment[], to: Segment[]): Piece[] {
@@ -162,8 +200,13 @@ export function cameraAt(
   ]
 }
 
+export const sameSegs = (a: Segment[], b: Segment[]) =>
+  a.length === b.length &&
+  a.every((s, i) => s.start_ms === b[i].start_ms && s.end_ms === b[i].end_ms)
+
 /** The recipe moved onto new segments (see the top of this file). */
 export function remap(r: ClipRecipe, segs: Segment[]): ClipRecipe {
+  if (sameSegs(r.segments, segs)) return r
   const ps = pieces(r.segments, segs)
   const dur = duration(segs)
   const words = r.captions.words.flatMap((w) => {

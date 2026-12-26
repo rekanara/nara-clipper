@@ -19,6 +19,7 @@ import (
 	"github.com/rekanara/nara-clipper/be/internal/jobs/domain"
 	"github.com/rekanara/nara-clipper/be/internal/jobs/infrastructure"
 	"github.com/rekanara/nara-clipper/be/internal/platform/httpx"
+	"github.com/rekanara/nara-clipper/be/internal/platform/storage"
 	"github.com/rekanara/nara-clipper/be/internal/rbac"
 )
 
@@ -466,6 +467,21 @@ type recipeReq struct {
 	Recipe  json.RawMessage `json:"recipe" validate:"required"`
 }
 
+type draftReq struct {
+	Version int32 `json:"version" validate:"min=1"`
+	Rev     int32 `json:"rev" validate:"min=0"` // the draft the editor last saw; 0: none yet
+	domain.Draft
+}
+
+type renderReq struct {
+	Version int32 `json:"version" validate:"min=1"`
+}
+
+type watermarkReq struct {
+	ClipIDs   []string          `json:"clipIds" validate:"required,min=1,max=30,unique,dive,uuid"`
+	Watermark *domain.Watermark `json:"watermark"` // null takes it off
+}
+
 type restoreReq struct {
 	Version int32 `json:"version" validate:"min=1"` // the version the editor has open
 }
@@ -513,6 +529,88 @@ func (h Handler) editorRoutes(g rbac.Guarded) {
 			return err
 		}
 		return httpx.OK(c, v)
+	})
+	g.Put("/runs/:id/clips/:clipId/draft", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		var b draftReq
+		if err := httpx.Body(c, &b); err != nil {
+			return err
+		}
+		if len(b.Recipe) == 0 || len(b.Base) == 0 {
+			return httpx.Validation("recipe and base are required")
+		}
+		v, err := h.Svc.SaveDraft(c.UserContext(), run, clip, b.Version, b.Rev, b.Draft)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Post("/runs/:id/clips/:clipId/render", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		var b renderReq
+		if err := httpx.Body(c, &b); err != nil {
+			return err
+		}
+		v, err := h.Svc.RenderDraft(c.UserContext(), run, clip, b.Version)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Delete("/runs/:id/clips/:clipId", "runs.create", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		if err := h.Svc.DeleteClip(c.UserContext(), run, clip); err != nil {
+			return err
+		}
+		return httpx.NoContent(c)
+	})
+	g.Post("/runs/:id/watermark", "recipes.edit", func(c *fiber.Ctx) error {
+		id, err := httpx.ID(c, "id")
+		if err != nil {
+			return err
+		}
+		var b watermarkReq
+		if err := httpx.Body(c, &b); err != nil {
+			return err
+		}
+		if err := h.Svc.SetWatermark(c.UserContext(), id, b.ClipIDs, b.Watermark); err != nil {
+			return err
+		}
+		return httpx.OK(c, nil)
+	})
+	g.Get("/watermarks", "recipes.edit", func(c *fiber.Ctx) error {
+		v, err := h.Svc.Watermarks(c.UserContext())
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
+	g.Post("/watermarks", "recipes.edit", func(c *fiber.Ctx) error {
+		up, err := httpx.FormFile(c, "file", domain.MaxWatermark)
+		if err == httpx.ErrTooLarge {
+			return domain.ErrWatermarkInvalid
+		} else if err != nil {
+			return err
+		}
+		mime, ext, ok := storage.DetectImage(up.Body) // magic bytes; SVG has none, so it never gets in
+		if !ok {
+			return domain.ErrWatermarkInvalid
+		}
+		name := []rune(strings.ToValidUTF8(up.Name, ""))
+		v, err := h.Svc.UploadWatermark(c.UserContext(), string(name[:min(len(name), 120)]), up.Body, mime, ext)
+		if err != nil {
+			return err
+		}
+		return httpx.Created(c, v)
 	})
 	g.Get("/runs/:id/clips/:clipId/versions", "runs.view", func(c *fiber.Ctx) error {
 		run, clip, err := clipParams(c)

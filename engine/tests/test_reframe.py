@@ -13,6 +13,7 @@ from naraclipper.core.reframe import (
     plan_layout,
     speaker_shots,
     speaker_turns,
+    stack_rects,
     stack_windows,
 )
 from naraclipper.core.render import camera_at, crop_rect
@@ -247,3 +248,11 @@ def test_two_small_faces_on_a_busy_backdrop_are_a_podcast_not_a_screen() -> None
         {"tracks": tracks}, [scene(0, 30000, faces=2, screen=True)], [{"start_ms": 0, "end_ms": 30000}], 30000
     )
     assert span["type"] == "crop_follow" and not warns
+
+
+def test_a_small_face_is_not_blown_up_in_a_stack() -> None:
+    def track(i: int, x: float) -> dict[str, Any]:
+        return {"id": i, "boxes": [{"t_ms": 0, "x": x, "y": 0.4, "w": 0.03, "h": 0.06, "score": 0.9}]}
+
+    r = stack_rects([track(1, 0.2), track(2, 0.7)], 0, 1000, 1920, 1080, 1080, 1920)
+    assert r is not None and all(960 / (r[k]["h"] * 1080) <= 2.001 for k in ("top", "bottom"))

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Rekanara Digital Labs
 
-import {
-  authedDownload,
-  authedPage,
-  qs,
-} from "@/lib/authed-request"
+import { authedDownload, authedPage, qs } from "@/lib/authed-request"
 
 export interface AuditEntry {
   id: string

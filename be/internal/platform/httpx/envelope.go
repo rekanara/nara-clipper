@@ -126,6 +126,10 @@ var messageInd = map[string]string{
 	"CLIP_NOT_EDITABLE":            "Klip tidak bisa diedit saat run dalam status ini",
 	"CLIP_VERSION_NOT_FOUND":       "Versi klip tidak ditemukan",
 	"RECIPE_INVALID":               "Resep tidak valid",
+	"CLIP_NO_DRAFT":                "Tidak ada perubahan yang perlu dirender",
+	"CLIP_BUSY":                    "Tunggu klip selesai dirender",
+	"WATERMARK_INVALID":            "Watermark harus gambar PNG, JPG, atau WebP, maksimal 5 MB",
+	"WATERMARK_NOT_FOUND":          "Watermark tidak ditemukan",
 	"IDEMPOTENCY_KEY_REQUIRED":     "Header Idempotency-Key (8-100 karakter) wajib diisi",
 	"SHARED_WORKER_FORBIDDEN":      "Hanya Super Admin yang bisa membuat worker bersama",
 }

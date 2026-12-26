@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 import { Outlet, redirect } from "@tanstack/react-router"
-import { MoonIcon, SunIcon } from "lucide-react"
 import { Button } from "@app/ui/components/button"
 import {
   SidebarInset,
@@ -10,7 +9,7 @@ import {
   SidebarTrigger,
 } from "@app/ui/components/sidebar"
 import { TooltipProvider } from "@app/ui/components/tooltip"
-import { useTheme } from "@/components/theme-provider"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { AppSidebar } from "@/features/shell/app-sidebar"
 import { NavSearch } from "@/features/shell/nav-search"
 import { NavUser } from "@/features/shell/nav-user"
@@ -37,11 +36,6 @@ export async function requireSession({
 export function AppShell() {
   const t = useT()
   const locale = useLocale()
-  const { theme, setTheme } = useTheme()
-  const dark =
-    theme === "dark" ||
-    (theme === "system" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches)
 
   return (
     <TooltipProvider>
@@ -66,15 +60,7 @@ export function AppShell() {
             >
               {locale === "id" ? "EN" : "ID"}
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full"
-              aria-label={t("shell.toggleTheme")}
-              onClick={() => setTheme(dark ? "light" : "dark")}
-            >
-              {dark ? <SunIcon /> : <MoonIcon />}
-            </Button>
+            <ThemeToggle />
             <NotificationBell />
             <NavUser />
           </header>

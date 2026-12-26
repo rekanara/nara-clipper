@@ -333,6 +333,17 @@
         "anchor": {
           "$ref": "#/$defs/OverlayAnchor"
         },
+        "width": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.6,
+          "description": "Watermark width as a share of the frame width."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
         "from_ms": {
           "$ref": "#/$defs/Ms"
         },
@@ -454,7 +465,11 @@
         "top_right",
         "bottom_left",
         "bottom_right",
-        "center"
+        "center",
+        "top_center",
+        "bottom_center",
+        "center_left",
+        "center_right"
       ]
     },
     "CreatedBy": {

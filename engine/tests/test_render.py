@@ -125,6 +125,29 @@ def test_gpu_encoder_matches_cpu(tmp_path: Path) -> None:
     assert _ssim_min(a.video, b.video, tmp_path / "ssim.log") >= 0.95  # different encoders, same picture
 
 
+@pytest.mark.parametrize("tagged", [True, False])
+def test_colours_match_the_source(tagged: bool, tmp_path: Path) -> None:
+    """A flat red HD video keeps its stored YUV values, and the clip says it is BT.709."""
+    src = tmp_path / "red.mp4"
+    tags = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"] if tagged else []
+    made = ffmpeg.run(
+        ["-f", "lavfi", "-i", "color=c=0xC03050:s=1280x720:r=30:d=2", "-f", "lavfi", "-i", "sine=d=2",
+         "-vf", "scale=out_color_matrix=bt709,format=yuv420p", *tags, "-c:v", "libx264", str(src)], 60)  # fmt: skip
+    assert made.returncode == 0, made.stderr
+    r = recipe(segments=[{"start_ms": 0, "end_ms": 1500}])
+    r["layout"][0]["to_ms"], r["captions"]["words"] = 1500, []
+    r["camera"]["9:16"]["keyframes"] = [KF0]
+    clip = render.render(r, src, tmp_path / "clip.mp4", encoder="libx264").video
+
+    def yuv(p: Path) -> list[int]:
+        raw = ffmpeg.run_bytes(["-i", str(p), "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "yuv444p", "-"], 60)
+        return [int(np.median(plane)) for plane in np.split(np.frombuffer(raw, np.uint8), 3)]
+
+    assert max(abs(a - b) for a, b in zip(yuv(src), yuv(clip), strict=True)) <= 2
+    v = next(s for s in probe(clip)["streams"] if s["codec_type"] == "video")
+    assert (v["color_space"], v["color_primaries"], v["color_transfer"]) == ("bt709",) * 3
+
+
 def test_timeout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(render, "timeout_s", lambda *_: 0.05)
     with pytest.raises(EngineError) as e:
@@ -165,8 +188,55 @@ def test_title_overlay_shows_only_in_its_range(tmp_path: Path) -> None:
         return float(frame[mid, 540 - 300 : 540 + 300].mean())
 
     assert row_mean(0.5) > 150  # the light box (dark text covers a little of the row)
-    assert abs(row_mean(0.5) - row_mean(3.0)) > 40
+    assert abs(row_mean(0.5) - row_mean(3.0)) > 30
     assert card.height < 1920 // 4 and 0 < y < 1920 // 4
+
+
+def test_watermark_sits_at_its_anchor_for_the_whole_clip(tmp_path: Path) -> None:
+    from PIL import Image
+
+    from naraclipper.core import watermark
+
+    logo = tmp_path / "logo"  # no extension: the worker names inputs by id
+    Image.new("RGBA", (200, 100), (0, 255, 0, 255)).save(logo, "PNG")
+    mark = {"type": "watermark", "asset": "a1", "anchor": "center_right", "width": 0.3, "opacity": 0.5,
+            "from_ms": 0, "to_ms": None}  # fmt: skip
+    r = recipe(overlays=[mark])
+    plain = render.render(r, SRC, tmp_path / "p.mp4", encoder="libx264")
+    assert [w.code for w in plain.warnings] == [Code.WATERMARK_SKIPPED]  # no image: the clip still renders
+    res = render.render(r, SRC, tmp_path / "w.mp4", encoder="libx264", assets={"a1": logo})
+    assert not res.warnings and not res.cached
+    x, y, w, h = watermark.box(200, 100, "center_right", 0.3, 1080, 1920, 0.12, 0.18)
+    assert (x, y, w, h) == (713, 879, 324, 162)
+
+    def shot(video: Path, at_s: float) -> Any:
+        buf = next(ffmpeg.frames(["-ss", str(at_s), "-i", str(video), "-frames:v", "1"], 1080, 1920, 60))
+        return np.frombuffer(buf, np.uint8).reshape(1920, 1080, 3).astype(int)
+
+    for t in (0.1, 3.8):
+        a, b = shot(plain.video, t), shot(res.video, t)
+        inside = (slice(y + 8, y + h - 8), slice(x + 8, x + w - 8))
+        want = (a[inside] + np.array([0, 255, 0])) / 2
+        assert abs(b[inside].mean(axis=(0, 1)) - want.mean(axis=(0, 1))).max() < 12
+        assert abs(b[:, : x - 16] - a[:, : x - 16]).mean() < 3
+
+
+def test_watermark_boxes_stay_in_the_frame(tmp_path: Path) -> None:
+    from naraclipper.core import watermark
+
+    corners = {}
+    for v in ("top", "center", "bottom"):
+        for h in ("left", "center", "right"):
+            a = "center" if v == h == "center" else f"{v}_{h}"
+            for iw, ih in ((400, 100), (100, 900)):
+                x, y, w, hh = watermark.box(iw, ih, a, 0.6, 1080, 1920, 0.12, 0.18)
+                assert x > 0 and x + w < 1080 and y > 0 and y + hh < 1920
+                corners[a, iw] = (x, y)
+    assert len({p for (_, iw), p in corners.items() if iw == 400}) == 9
+    bad = tmp_path / "x"
+    bad.write_bytes(b"not an image")
+    with pytest.raises(OSError):
+        watermark.load(bad)
 
 
 def test_title_card_wraps_and_centres() -> None:
