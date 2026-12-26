@@ -8,9 +8,11 @@ Run from the repo root: scripts/check-licenses.py
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 
 # Matched as whole tokens against the license string, so "MIT" accepts "MIT License" and "(MIT OR CC0-1.0)".
 ALLOWED = [
@@ -28,13 +30,18 @@ def ok(license_str: str) -> bool:
     return any(re.search(rf"(^|[^\w-]){re.escape(a)}(-only|-or-later|\+)?([^\w-]|$)", license_str) for a in ALLOWED)
 
 
-def run(cmd: list[str], cwd: str) -> str:
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True).stdout
+def run(cmd: list[str], cwd: str, env: dict[str, str] | None = None) -> str:
+    env = {**os.environ, **(env or {})}
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=True).stdout
 
 
 def go() -> list[tuple[str, str]]:
-    out = run(["go", "run", "github.com/google/go-licenses/v2@v2.0.1", "report", "./...", "--ignore", "github.com/rekanara/nara-clipper"], "be")
-    return [(row.split(",")[0], row.split(",")[2]) for row in out.splitlines() if row]
+    # Per system: only the Windows and macOS builds link the app window (Wails).
+    with tempfile.TemporaryDirectory() as bin:
+        run(["go", "install", "github.com/google/go-licenses/v2@v2.0.1"], "be", {"GOBIN": bin})
+        cmd = [f"{bin}/go-licenses", "report", "./...", "--ignore", "github.com/rekanara/nara-clipper"]
+        rows = {r for goos in ("linux", "windows") for r in run(cmd, "be", {"GOOS": goos, "CGO_ENABLED": "0"}).splitlines() if r}
+    return sorted((row.split(",")[0], row.split(",")[2]) for row in rows)
 
 
 def python() -> list[tuple[str, str]]:

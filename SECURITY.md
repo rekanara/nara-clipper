@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release and the minor release before it receive security fixes (for example, when 1.3 is current, 1.3.x and 1.2.x are supported).
+The latest release and the minor release before it receive security fixes (for example, when 1.4 is current, 1.4.x and 1.3.x are supported).
 
 ## Reporting a vulnerability
 
@@ -15,7 +15,7 @@ Include the affected version or commit, how to reproduce, and the impact you see
 Release images are signed with cosign (keyless, GitHub OIDC) and ship an SPDX SBOM:
 
 ```sh
-cosign verify ghcr.io/rekanara/nara-clipper-server:1.3.2 \
+cosign verify ghcr.io/rekanara/nara-clipper-server:1.4.0 \
   --certificate-identity-regexp 'https://github.com/rekanara/nara-clipper/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

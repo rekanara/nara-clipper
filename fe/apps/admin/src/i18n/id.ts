@@ -27,6 +27,10 @@ export const id = {
   "update.download": "Unduh",
   "update.guide": "Cara upgrade",
   "update.dismiss": "Tutup pemberitahuan",
+  "download.saved": "{name} tersimpan di Downloads",
+  "download.reveal": "Tampilkan di folder",
+  "download.failed":
+    "File gagal disimpan. Periksa sisa ruang disk, lalu coba lagi.",
   "worker.card.title": "Worker",
   "worker.card.online": "{count} online",
   "worker.card.none": "Belum ada worker online",

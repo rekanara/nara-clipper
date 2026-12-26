@@ -22,8 +22,8 @@ import (
 // silently ignore (D52); 1.2 changed nothing in the worker contract, so 1.1
 // workers keep working with a 1.2 server (D54). 1.3 adds recipe.refit, which
 // only workers that list it in capabilities.kinds are given; 1.1 and 1.2
-// workers keep rendering (plan M11 A11).
-var EngineLines = []string{"1.1", "1.2", "1.3"}
+// workers keep rendering (plan M11 A11). 1.4 changed nothing in the contract.
+var EngineLines = []string{"1.1", "1.2", "1.3", "1.4"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription

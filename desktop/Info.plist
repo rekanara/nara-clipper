@@ -13,8 +13,9 @@
   <key>CFBundleVersion</key><string>{{VERSION}}</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSArchitecturePriority</key><array><string>arm64</string></array>
-  <!-- Menu bar only, no Dock icon (M9c C4). -->
+  <!-- Starts without a Dock icon; the app shows one while its window is open (M12). -->
   <key>LSUIElement</key><true/>
+  <key>NSDownloadsFolderUsageDescription</key><string>Your clips are saved in the Downloads folder.</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 Rekanara Digital Labs, AGPL-3.0</string>
 </dict>
 </plist>

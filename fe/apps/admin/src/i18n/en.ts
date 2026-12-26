@@ -29,6 +29,10 @@ export const en: Record<MessageKey, string> = {
   "update.download": "Download",
   "update.guide": "How to upgrade",
   "update.dismiss": "Dismiss",
+  "download.saved": "Saved {name} to Downloads",
+  "download.reveal": "Show in folder",
+  "download.failed":
+    "The file could not be saved. Check your disk space and try again.",
   "worker.card.title": "Workers",
   "worker.card.online": "{count} online",
   "worker.card.none": "No worker online yet",

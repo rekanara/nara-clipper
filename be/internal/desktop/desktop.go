@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 // Package desktop is the launcher of the desktop app (M9b, D53): one process
-// that keeps Postgres, the API and a worker running on this computer, shows
-// a tray / menu bar icon, and opens the dashboard in the browser.
+// that keeps Postgres, the API and a worker running on this computer and shows
+// the dashboard in its own window, with a tray / menu bar icon (M12, D58).
 //
 // Everything the app writes lives in one data folder; everything it ships
 // (Postgres, the dashboard, the engine, FFmpeg) lives next to the binary.
@@ -13,12 +13,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/joho/godotenv"
@@ -142,14 +144,27 @@ func Open() (*Launcher, error) {
 	return l, nil
 }
 
-// FreePort asks the OS for a port nobody uses on 127.0.0.1.
-func FreePort() (int, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
+// Ports are the local ports of the database, the API and the file server: the
+// ones of the last start when they are still free, else new ones. The page
+// keeps the theme, the language and resumable uploads per address, so a new
+// API port would forget them.
+func (l *Launcher) Ports() (ports [3]int, err error) {
+	file := l.Path("ports.json")
+	if b, err := os.ReadFile(file); err == nil {
+		_ = json.Unmarshal(b, &ports) // unreadable: all new
 	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port, nil
+	for i := range ports {
+		ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(ports[i]))
+		if err != nil {
+			if ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+				return ports, err
+			}
+		}
+		defer ln.Close() // all held until the end, so they differ
+		ports[i] = ln.Addr().(*net.TCPAddr).Port
+	}
+	b, _ := json.Marshal(ports)
+	return ports, os.WriteFile(file, b, 0o600)
 }
 
 // tool finds a shipped program: Resources/<dir>/<name>, then NARA_<ENV>_DIR,

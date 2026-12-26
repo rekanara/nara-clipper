@@ -14,3 +14,4 @@ __pycache__/
 # Desktop app builds (desktop/build.py)
 /dist/
 /desktop/.cache/
+/be/cmd/api/*.syso

@@ -33,7 +33,7 @@ func OpenURL(url string) error {
 }
 
 // One launcher per user: the first listens on a control port (written to
-// launcher.port) and a second start just asks it to open the dashboard. The
+// launcher.port) and a second start just asks it to show the dashboard. The
 // key from secrets.env (owner-only) keeps other accounts on the computer out.
 // ponytail: two launches in the same instant can both start; a lock file
 // fixes that if it ever shows up.
@@ -93,8 +93,9 @@ func (l *Launcher) Listen(ctx context.Context, open, quit func()) error {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		go fn()
 		w.WriteHeader(http.StatusNoContent)
+		_ = http.NewResponseController(w).Flush() // quit closes this server: answer first
+		go fn()
 	})}
 	go func() {
 		<-ctx.Done()
