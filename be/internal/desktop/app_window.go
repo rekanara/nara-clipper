@@ -38,7 +38,8 @@ type window struct {
 	win  *application.WebviewWindow
 	quit func()
 
-	windowed bool // false: no WebView2, the browser is used
+	windowed bool     // false: no WebView2, the browser is used
+	waiting  []func() // onWindow calls made before the window exists; main thread only
 
 	state, openItem, browserItem, update *application.MenuItem
 
@@ -154,12 +155,28 @@ func (w *window) newWindow() {
 		w.win.SetBounds(application.Rect{X: p.X, Y: p.Y, Width: p.Width, Height: p.Height})
 	}
 	w.open()
+	for _, fn := range w.waiting {
+		fn()
+	}
+	w.waiting = nil
+}
+
+// onWindow queues fn on the main thread, after the window is there: while
+// WebView2 starts, Windows already runs what else is queued.
+func (w *window) onWindow(fn func()) {
+	application.InvokeAsync(func() {
+		if w.win == nil {
+			w.waiting = append(w.waiting, fn)
+			return
+		}
+		fn()
+	})
 }
 
 // tell sends an event to the dashboard.
 func (w *window) tell(event, detail string) {
 	d, _ := json.Marshal(detail)
-	application.InvokeAsync(func() {
+	w.onWindow(func() {
 		w.win.ExecJS(`window.dispatchEvent(new CustomEvent("` + event + `",{detail:` + string(d) + `}))`)
 	})
 }
@@ -185,7 +202,7 @@ func (w *window) open() {
 		w.browser()
 		return
 	}
-	application.InvokeAsync(func() {
+	w.onWindow(func() {
 		if w.quitting.Load() {
 			return
 		}
@@ -230,7 +247,7 @@ func (w *window) ready(link func() string, busy func() bool) {
 		_ = OpenURL(first)
 		return
 	}
-	application.InvokeAsync(func() { w.win.SetURL(first) })
+	w.onWindow(func() { w.win.SetURL(first) })
 	time.AfterFunc(time.Minute, func() {
 		if !w.loaded.Load() && !w.quitting.Load() {
 			slog.Error("the dashboard did not load in the window; opening the browser")
@@ -251,7 +268,7 @@ func (w *window) message(verb, arg string) {
 	case "reveal":
 		revealDownload(arg)
 	case "signin": // the session ended while the window was open
-		application.InvokeAsync(func() {
+		w.onWindow(func() {
 			if time.Since(w.signedIn) > 10*time.Second { // never a loop
 				w.signedIn = time.Now()
 				w.win.SetURL((*w.link.Load())())
