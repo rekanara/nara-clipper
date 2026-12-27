@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
-    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router": "^1.172.1",
     "@app/contracts": "workspace:*",
     "@app/ui": "workspace:*",
-    "lucide-react": "^1.95.0",
+    "lucide-react": "^1.96.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -26,7 +26,7 @@
   "devDependencies": {
     "@eslint/js": "^10",
     "@tailwindcss/vite": "^4",
-    "@tanstack/router-plugin": "^1.170.1",
+    "@tanstack/router-plugin": "^1.170.3",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
