@@ -639,7 +639,7 @@ func (q *Queries) GetRun(ctx context.Context, id string) (ClipRun, error) {
 }
 
 const getRunClip = `-- name: GetRunClip :one
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error FROM run_clip WHERE id = $1
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE id = $1
 `
 
 func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
@@ -672,6 +672,7 @@ func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
 		&i.Text,
 		&i.TextStatus,
 		&i.TextError,
+		&i.Hook,
 	)
 	return i, err
 }
@@ -909,8 +910,8 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (ClipRun, 
 }
 
 const insertRunClip = `-- name: InsertRunClip :exec
-INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model, hook)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertRunClipParams struct {
@@ -930,6 +931,7 @@ type InsertRunClipParams struct {
 	Error    *string
 	Warnings json.RawMessage
 	Model    *string
+	Hook     json.RawMessage
 }
 
 func (q *Queries) InsertRunClip(ctx context.Context, arg InsertRunClipParams) error {
@@ -950,6 +952,7 @@ func (q *Queries) InsertRunClip(ctx context.Context, arg InsertRunClipParams) er
 		arg.Error,
 		arg.Warnings,
 		arg.Model,
+		arg.Hook,
 	)
 	return err
 }
@@ -1140,7 +1143,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listRunClips = `-- name: ListRunClips :many
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error FROM run_clip WHERE run_id = $1 ORDER BY rank
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE run_id = $1 ORDER BY rank
 `
 
 func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, error) {
@@ -1179,6 +1182,7 @@ func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, er
 			&i.Text,
 			&i.TextStatus,
 			&i.TextError,
+			&i.Hook,
 		); err != nil {
 			return nil, err
 		}
@@ -1458,7 +1462,7 @@ func (q *Queries) LockRun(ctx context.Context, id string) (ClipRun, error) {
 
 const lockRunClip = `-- name: LockRunClip :one
 
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error FROM run_clip WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE id = $1 FOR UPDATE
 `
 
 // Clip editor (M11, D56).
@@ -1492,6 +1496,7 @@ func (q *Queries) LockRunClip(ctx context.Context, id string) (RunClip, error) {
 		&i.Text,
 		&i.TextStatus,
 		&i.TextError,
+		&i.Hook,
 	)
 	return i, err
 }

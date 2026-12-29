@@ -216,11 +216,22 @@ func (s *Service) selectMoments(ctx context.Context, runID string) error {
 	if err != nil || !slices.Contains([]string{domain.RunPreparing, domain.RunTranscribing, domain.RunAnalyzing}, run.Status) {
 		return err
 	}
+	job := domain.NewJob{Kind: domain.KindMoments, RunID: &run.ID, DedupKey: "r:" + run.ID + ":moments"}
+	if run.Settings.Tighten || run.Settings.Hook {
+		// Without a worker that can, the run would wait forever: make plain clips.
+		if n, err := s.Repo.WorkersWith(ctx, domain.CapHook); err != nil {
+			return err
+		} else if n > 0 {
+			job.Params = map[string]any{"needs": domain.CapHook}
+		} else {
+			run.Warnings = append(run.Warnings, domain.Warning{Code: "W_TIGHTEN_SKIPPED", Message: "no online worker tightens clips or adds hooks; update the worker to engine 1.7"})
+		}
+	}
 	run.Status = domain.RunSelecting
 	if err := s.Repo.UpdateRun(ctx, run); err != nil {
 		return err
 	}
-	_, err = s.Repo.Enqueue(ctx, domain.NewJob{Kind: domain.KindMoments, RunID: &run.ID, DedupKey: "r:" + run.ID + ":moments"})
+	_, err = s.Repo.Enqueue(ctx, job)
 	return err
 }
 
@@ -266,6 +277,7 @@ type momentsResult struct {
 		Method   string           `json:"method"`
 		Model    *string          `json:"model"`
 		Recipe   json.RawMessage  `json:"recipe"`
+		Hook     *domain.Hook     `json:"hook"`
 		Warnings []domain.Warning `json:"warnings"`
 	} `json:"clips"`
 	Warnings []domain.Warning `json:"warnings"`
@@ -447,13 +459,16 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 	for i, c := range r.Clips {
 		clip := domain.Clip{
 			ID: kernel.NewID(), RunID: run.ID, Rank: int32(i + 1), StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score,
-			Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: domain.ClipPending, Warnings: c.Warnings,
+			Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: domain.ClipPending, Warnings: c.Warnings, Hook: c.Hook,
 		}
 		if clip.Hashtags == nil {
 			clip.Hashtags = []string{}
 		}
 		if c.EndMs <= c.StartMs || c.StartMs < 0 {
 			return domain.ErrJobOutput.WithDetail(fmt.Sprintf("clip %d: bad range", i+1))
+		}
+		if h := c.Hook; h != nil && (h.StartMs < c.StartMs || h.EndMs > c.EndMs || h.EndMs <= h.StartMs || len(h.Text) > 2000) {
+			return domain.ErrJobOutput.WithDetail(fmt.Sprintf("clip %d: bad hook", i+1))
 		}
 		if err := s.ValidateRecipe(c.Recipe); err != nil {
 			msg := "RECIPE_INVALID: " + err.Error()

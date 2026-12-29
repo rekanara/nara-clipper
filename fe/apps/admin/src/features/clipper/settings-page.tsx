@@ -128,6 +128,30 @@ export function ClipperSettingsPage() {
             value={form.clipDefaults}
             onChange={(v) => setForm({ ...form, clipDefaults: v })}
           />
+          {(["tighten", "hook"] as const).map((k) => (
+            <label key={k} className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.clipDefaults[k]}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    clipDefaults: {
+                      ...form.clipDefaults,
+                      [k]: e.target.checked,
+                    },
+                  })
+                }
+              />
+              <span>
+                {t(`settings.${k}`)}
+                <span className="block text-text-muted">
+                  {t(`settings.${k}Hint`)}
+                </span>
+              </span>
+            </label>
+          ))}
         </section>
         <section className="nc-card grid gap-4">
           <div>

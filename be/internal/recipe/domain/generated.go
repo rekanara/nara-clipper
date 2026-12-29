@@ -69,8 +69,9 @@ type ClipRecipe struct {
 	// in Phase 2).
 	Captions Captions `json:"captions"`
 
-	// Hook corresponds to the JSON schema field "hook".
-	Hook *map[string]interface{} `json:"hook,omitempty"`
+	// Source-time range in ms played before the clip starts. What was cut from the
+	// clip is left out of it.
+	Hook *ClipRecipeHook `json:"hook,omitempty"`
 
 	// Layout corresponds to the JSON schema field "layout".
 	Layout []LayoutSpan `json:"layout,omitempty"`
@@ -95,6 +96,16 @@ type ClipRecipe struct {
 
 	// Source corresponds to the JSON schema field "source".
 	Source Source `json:"source"`
+}
+
+// Source-time range in ms played before the clip starts. What was cut from the
+// clip is left out of it.
+type ClipRecipeHook struct {
+	// EndMs corresponds to the JSON schema field "end_ms".
+	EndMs Ms `json:"end_ms"`
+
+	// StartMs corresponds to the JSON schema field "start_ms".
+	StartMs Ms `json:"start_ms"`
 }
 
 type CreatedBy string

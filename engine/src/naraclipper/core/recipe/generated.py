@@ -157,6 +157,18 @@ class Rect(BaseModel):
     h: Annotated[float, Field(ge=0.0, le=1.0)]
 
 
+class Hook(BaseModel):
+    """
+    Source-time range in ms played before the clip starts. What was cut from the clip is left out of it.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    start_ms: Ms
+    end_ms: Ms
+
+
 class Camera(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -249,7 +261,12 @@ class ClipRecipe(BaseModel):
         ),
     ]
     overlays: list[Overlay] | None = None
-    hook: dict[str, Any] | None = None
+    hook: Annotated[
+        Hook | None,
+        Field(
+            description="Source-time range in ms played before the clip starts. What was cut from the clip is left out of it."
+        ),
+    ] = None
     audio: Audio | None = None
     meta: Meta
     provenance: Provenance

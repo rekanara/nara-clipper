@@ -11003,7 +11003,7 @@
   "info": {
     "title": "Nara Clipper API",
     "description": "Nara Clipper API (Go Fiber). Every JSON response uses the shared envelope.",
-    "version": "1.6.0"
+    "version": "1.7.0"
   },
   "tags": [
     {

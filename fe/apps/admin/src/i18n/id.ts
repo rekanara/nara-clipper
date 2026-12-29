@@ -283,6 +283,47 @@ export const id = {
   "editor.word.restore": "Kembalikan",
   "editor.word.edit": "Ubah teks",
   "editor.word.emphasis": "Sorot",
+  "editor.word.hook": "Jadikan hook",
+  "editor.obj.hook": "Hook",
+  "editor.hook.title": "Hook pembuka",
+  "editor.tighten.title": "Rapikan",
+  "editor.tighten.help":
+    "Buang jeda hening dan “um/uh”. Kalau ada yang memang disengaja, kembalikan satu per satu atau semuanya. Jeda yang ada suaranya cuma ditandai.",
+  "editor.tighten.none": "Tidak ada jeda panjang di klip ini.",
+  "editor.tighten.error":
+    "Data suara tidak bisa dimuat. Muat ulang halaman untuk mencoba lagi.",
+  "editor.tighten.all": "Rapikan semua ({n})",
+  "editor.tighten.restoreAll": "Kembalikan semua",
+  "editor.tighten.saved": "{n} dibuang, klip {s} dtk lebih pendek.",
+  "editor.tighten.pause": "Hening",
+  "editor.tighten.filler": "“um/uh”",
+  "editor.tighten.sound": "Ada suara",
+  "editor.tighten.listen": "Dengarkan",
+  "editor.tighten.sec": "{s} dtk",
+  "editor.tighten.chip": "Jeda {s} detik dibuang. Klik untuk mengembalikan.",
+  "editor.hook.help":
+    "Satu kalimat yang diputar paling awal, lalu klip berjalan seperti biasa.",
+  "editor.hook.now": "Hook sekarang ({s} dtk)",
+  "editor.hook.suggested": "Usulan",
+  "editor.hook.use": "Pasang",
+  "editor.hook.remove": "Lepas",
+  "editor.hook.other":
+    "Mau kalimat lain? Sorot katanya di transkrip, lalu pilih Jadikan hook.",
+  "editor.hook.none":
+    "Belum ada usulan untuk klip ini. Sorot satu kalimat di transkrip, lalu pilih Jadikan hook.",
+  "editor.hook.length": "Hook harus 0,5 sampai 10 detik dan ada di dalam klip.",
+  "editor.hook.dropped":
+    "Hook dilepas karena kalimatnya ikut terbuang. Urungkan untuk mengembalikannya.",
+  "editor.hook.noWorker":
+    "Klip dengan hook baru bisa dirender setelah worker diperbarui ke versi 1.7.",
+  "settings.tighten": "Rapikan jeda di klip baru",
+  "settings.tightenHint":
+    "Jeda hening dan “um/uh” langsung dibuang, selama klip tidak jadi lebih pendek dari durasi pilihanmu. Semuanya bisa dikembalikan di editor.",
+  "settings.hook": "Pasang hook pembuka di klip baru",
+  "settings.hookHint":
+    "Kalimat paling menarik diputar di awal, kalau ada yang cocok. Pilihannya jauh lebih pas kalau AI terhubung. Bisa dilepas di editor.",
+  "warn.W_TIGHTEN_SKIPPED":
+    "Klip dibuat tanpa dirapikan dan tanpa hook: worker belum versi 1.7.",
   "editor.word.plain": "Hapus sorotan",
   "clip.render": "Render MP4",
   "clip.rendering": "Merender {n}%",

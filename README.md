@@ -40,6 +40,7 @@ Clip editor:
 | --- | --- |
 | ![Cut](screenshots/editor-cut.png) Cut, fix or highlight words in the transcript | ![Watermark](screenshots/editor-watermark.png) Watermark: nine positions, size and transparency |
 | ![Camera](screenshots/editor-position.png) Camera: focus, zoom and layout per part | ![Editor, light](screenshots/editor-light.png) Title card with the AI's suggestions, light |
+| ![Tighten](screenshots/editor-tighten.png) Tighten: cut pauses, put any of them back | ![Hook](screenshots/editor-hook.png) Opening hook: the strongest sentence first |
 | ![Select clips](screenshots/clipper-select.png) Select clips to watermark, download or delete them together | |
 
 Admin (from the boilerplate, plus the worker queue):
@@ -60,6 +61,7 @@ Admin (from the boilerplate, plus the worker queue):
 ## Features
 
 - Clip editor: open any clip with **Edit** to trim it, cut words out of the transcript, move the camera focus or zoom, change the layout per part, fix and highlight caption words, add a title or your watermark, and undo as you go. Click a part in the preview to change it. Edits save themselves; **Render MP4** makes the new file for that clip only, and every render is a version you can restore.
+- Tighten: cut silent pauses and "um" one by one or all at once, and put any of them back. Opening hook: play the clip's strongest sentence first. Both in the editor, or for every new clip with a switch in **Settings**.
 - Watermark: a PNG, JPG or WebP in one of nine positions, with its own size and transparency. Set it once in **Settings** for every new clip, or change it per clip or for several at once.
 - Auth: JWT access token + rotating refresh cookie (reuse revokes the session), forgot/reset password (web link or mobile OTP), invites, email verification, session list/revoke, mobile clients via `X-Client: mobile`.
 - RBAC: roles, permission catalog, `self|team|all` scopes, role-required TOTP 2FA with backup codes.

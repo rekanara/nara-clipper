@@ -15,7 +15,9 @@ import {
   CropIcon,
   HistoryIcon,
   ImageIcon,
+  QuoteIcon,
   Redo2Icon,
+  ScissorsIcon,
   SubtitlesIcon,
   TypeIcon,
   Undo2Icon,
@@ -37,20 +39,32 @@ import {
 } from "@/features/clipper/watermark-fields"
 import { saveUrl } from "@/lib/download"
 import { errorText, fmtDuration, useLocale, useT } from "@/i18n"
-import { editorApi, fetchTranscript } from "./api"
+import { editorApi, fetchSignals, fetchTranscript } from "./api"
 import { partAt, setFocus, setWatermark, titleOf, watermarkOf } from "./edits"
 import {
   duration,
+  HOOK_MIN,
+  hookParts,
   newParts,
   nearestClip,
   remap,
   sameSegs,
+  toClip,
   toSource,
+  withHook,
 } from "./model"
 import { push, redo, start, undo, type Draft } from "./history"
-import { CaptionPanel, HistoryPanel, PositionPanel, TitlePanel } from "./panels"
+import {
+  CaptionPanel,
+  HistoryPanel,
+  HookPanel,
+  PositionPanel,
+  TightenPanel,
+  TitlePanel,
+} from "./panels"
 import { Preview, type PreviewHandle, type Selected } from "./preview"
 import { Timeline } from "./timeline"
+import { bridge, find, isCut } from "./tighten"
 import { Transcript } from "./transcript"
 import { useDraft } from "./use-draft"
 
@@ -65,6 +79,7 @@ const PRESET_MAX: Record<string, number> = {
   landscape: 60 * MIN,
 }
 const MIN_CLIP = 1000
+const HOOK_MAX = 10_000
 const NONE: [number, number][] = []
 
 export function EditorPage({
@@ -119,7 +134,8 @@ function opened({ draft, recipe }: EditorView): Draft {
   if (!draft)
     return { base: recipe, segs: recipe.segments, splits: [], orig: recipe }
   return {
-    base: draft.base,
+    // The draft's base is stored without the hook, which may lie in a part only the draft has.
+    base: { ...draft.base, hook: draft.recipe.hook },
     segs: draft.recipe.segments,
     splits: [],
     orig: sameSegs(draft.base.segments, recipe.segments) ? recipe : draft.base,
@@ -146,15 +162,25 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   const { base, segs, splits, orig } = hist.now
   const edit = (patch: Partial<Draft>, tag?: string) =>
     setHist((h) => push(h, { ...h.now, ...patch }, tag))
-  const [now, setNow] = useState(0)
+  const [at, setAt] = useState(0) // time in the video, the hook included
   const [selected, setSelected] = useState<Selected>(null)
   const [viewing, setViewing] = useState<ClipVersion | null>(null)
   const [versions, setVersions] = useState(false)
   const preview = useRef<PreviewHandle>(null)
   const images = useImages()
   const recipe = useMemo(() => remap(base, segs), [base, segs])
-  const fresh = useMemo(() => newParts(base.segments, segs), [base, segs])
-  const dur = duration(segs)
+  const played = useMemo(() => withHook(recipe), [recipe])
+  const fresh = useMemo(
+    () => newParts(base.segments, played.segments),
+    [base, played]
+  )
+  const dur = duration(played.segments)
+  const lead = dur - duration(segs)
+  /** Clip time of a moment in the video; in the hook, that of the sentence it plays. */
+  const clipTime = (v: number) =>
+    v < lead ? (toClip(segs, toSource(played.segments, v)) ?? 0) : v - lead
+  const now = clipTime(at)
+  const seek = (clipMs: number) => preview.current?.seek(lead + clipMs)
   const { preset } = base.outputs[0]
   const limit = PRESET_MAX[preset] ?? Infinity
   const transcript = useQuery({
@@ -162,6 +188,17 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
     queryFn: () => fetchTranscript(view.transcriptUrl),
     staleTime: Infinity,
   })
+  const signals = useQuery({
+    queryKey: ["signals", view.signalsUrl.split("?")[0]],
+    queryFn: () => fetchSignals(view.signalsUrl),
+    staleTime: Infinity,
+  })
+  const words = useMemo(() => transcript.data?.flat() ?? [], [transcript.data])
+  const cuts = useMemo(
+    () => (signals.data ? find(words, signals.data, bridge(segs, words)) : []),
+    [words, signals.data, segs]
+  )
+  const loose = cuts.filter((c) => c.kind !== "sound" && !isCut(segs, c)).length
 
   const draft = useDraft(view, (err) =>
     toast.error(errorText(err, locale), {
@@ -173,7 +210,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   useEffect(() => {
     if (kept.current === hist.now) return
     kept.current = hist.now
-    draft.save({ recipe, base })
+    draft.save({ recipe, base: { ...base, hook: null } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hist.now])
   useBlocker({
@@ -220,15 +257,28 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
   })
 
   const changeSegs = (next: Segment[], tag?: string) => {
-    if (next.length && duration(next) >= MIN_CLIP)
+    if (next.length && duration(next) >= MIN_CLIP) {
+      if (lead && !hookParts(base.hook, next).length)
+        toast.info(t("editor.hook.dropped"))
       edit({ segs: next }, tag ?? "cut")
+    }
     // A drag just stops there; a click needs an answer.
     else if (!tag) toast.error(t("editor.tooShort"))
+  }
+  const setHook = (h: { start_ms: number; end_ms: number } | null) => {
+    const len = h ? duration(hookParts(h, segs)) : HOOK_MIN
+    if (len < HOOK_MIN || len > HOOK_MAX)
+      return void toast.error(t("editor.hook.length"))
+    edit({
+      base: { ...base, hook: h && { start_ms: h.start_ms, end_ms: h.end_ms } },
+    })
+    if (h) select("hook")
+    preview.current?.seek(0)
   }
   const select = (s: Selected) => {
     setSelected(s)
     const end = titleOf(recipe)?.to_ms
-    if (s === "title" && end != null && now >= end) preview.current?.seek(0)
+    if (s === "title" && end != null && at >= end) preview.current?.seek(0)
   }
   const restore = (v: ClipVersion) => {
     if (!v.recipe) return
@@ -272,6 +322,10 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
     "inline-flex size-10 flex-none items-center justify-center rounded-full hover:bg-surface-2 disabled:opacity-35"
   const go =
     "inline-flex h-10 flex-none items-center rounded-full bg-mint px-5 text-sm font-semibold text-on-mint tabular-nums disabled:opacity-60"
+  const viewed = useMemo(
+    () => viewing?.recipe && withHook(viewing.recipe),
+    [viewing]
+  )
   const readOnly = !!viewing || locked || render.isPending
   const mark = watermarkOf(base)
   const pane = "min-h-0 overflow-auto rounded-card bg-surface p-4"
@@ -423,7 +477,19 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           aria-label={t("editor.transcript")}
           inert={readOnly}
         >
-          <h2 className="font-semibold">{t("editor.transcript")}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">{t("editor.transcript")}</h2>
+            <button
+              type="button"
+              className="nc-pill flex h-9 items-center gap-2 text-[13px]"
+              aria-pressed={selected === "tighten"}
+              onClick={() => select("tighten")}
+            >
+              <ScissorsIcon className="size-[15px]" />
+              {t("editor.tighten.title")}
+              {loose > 0 && ` (${loose})`}
+            </button>
+          </div>
           <p className="mt-1 mb-2 text-[13px] text-text-muted">
             {t("editor.transcriptHelp")}
           </p>
@@ -434,7 +500,9 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               segs={segs}
               now={toSource(segs, now)}
               minClip={MIN_CLIP}
-              onSeek={(s) => preview.current?.seek(nearestClip(segs, s))}
+              cuts={cuts}
+              onHook={setHook}
+              onSeek={(s) => seek(nearestClip(segs, s))}
               onSegs={changeSegs}
               onBase={(b) => edit({ base: b })}
             />
@@ -481,10 +549,10 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           <div className="min-h-0 flex-1">
             <Preview
               ref={preview}
-              recipe={viewing?.recipe ?? recipe}
+              recipe={viewed ?? played}
               proxyUrl={view.proxyUrl}
               fresh={viewing ? NONE : fresh}
-              onTime={setNow}
+              onTime={setAt}
               images={images}
               selected={readOnly ? null : selected}
               onSelect={select}
@@ -500,8 +568,8 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               onFocus={
                 readOnly
                   ? undefined
-                  : (at, cx, cy) => {
-                      const part = partAt(base, segs, at, splits)
+                  : (v, cx, cy) => {
+                      const part = partAt(base, segs, clipTime(v), splits)
                       if (part)
                         edit({ base: setFocus(base, part, cx, cy) }, "position")
                     }
@@ -531,6 +599,41 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
                 }
               />
             </div>
+          )}
+          {selected === "tighten" && (
+            <TightenPanel
+              cuts={cuts}
+              segs={segs}
+              state={
+                transcript.error || signals.error
+                  ? "error"
+                  : signals.data && transcript.data
+                    ? "ready"
+                    : "loading"
+              }
+              onSegs={(s) => changeSegs(s)}
+              onListen={(s) =>
+                preview.current?.play(lead + nearestClip(segs, s))
+              }
+            />
+          )}
+          {selected === "hook" && (
+            <HookPanel
+              hook={lead ? recipe.hook : null}
+              suggested={
+                clip.hook && hookParts(clip.hook, segs).length
+                  ? clip.hook
+                  : null
+              }
+              words={words}
+              segs={segs}
+              noWorker={!view.hookWorkers}
+              onChange={setHook}
+              onListen={(s) =>
+                preview.current?.play(lead + nearestClip(segs, s))
+              }
+              onPlay={() => preview.current?.play(0)}
+            />
           )}
           {selected === "title" && (
             <TitlePanel
@@ -577,6 +680,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
               {(
                 [
                   ["title", TypeIcon],
+                  ["hook", QuoteIcon],
                   ["watermark", ImageIcon],
                   ["caption", SubtitlesIcon],
                   ["camera", CropIcon],
@@ -619,7 +723,7 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           proxyUrl={view.proxyUrl}
           selected={selected}
           onSelect={select}
-          onSeek={(c) => preview.current?.seek(c)}
+          onSeek={seek}
           onSegs={changeSegs}
         />
       </footer>

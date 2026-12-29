@@ -258,6 +258,7 @@ type RunClip struct {
 	Text       json.RawMessage
 	TextStatus string
 	TextError  *string
+	Hook       json.RawMessage
 }
 
 type RunClipVersion struct {

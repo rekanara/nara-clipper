@@ -26,7 +26,8 @@ func (s *Service) createRun(ctx context.Context, sourceID, key string, st domain
 		return domain.Run{}, false, domain.ErrIdempotencyKey
 	}
 	me := kernel.PrincipalFrom(ctx).ID
-	st.Watermark = s.Limits(ctx).Defaults.Watermark
+	d := s.Limits(ctx).Defaults
+	st.Watermark, st.Tighten, st.Hook = d.Watermark, d.Tighten, d.Hook
 	var run domain.Run
 	var created bool
 	err := s.Tx.Do(ctx, func(ctx context.Context) error {

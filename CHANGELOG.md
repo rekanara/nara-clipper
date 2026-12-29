@@ -4,27 +4,33 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-## [1.6.0] - 2026-12-27
+## [1.7.0] - 2026-12-29
 
-AI writes the text to post each clip with, and connecting your API key now takes one form in Settings.
+AI writes the text to post each clip with, silent pauses and "um" go with one click and come back with another, and a clip can open with its strongest sentence. This release includes everything planned for 1.6.0, which was never published.
 
 ### Upgrade
-- Update both the server and the workers. Texts need a 1.6 worker; older workers keep making clips, and the texts wait until a 1.6 worker is online. The desktop app brings its own.
-- Run `migrate` (one migration, `00009`). The desktop app does this on its own.
+- Update both the server and the workers. Texts and clips with an opening hook need a 1.7 worker and wait until one is online; older workers keep making and rendering the rest. The desktop app brings its own.
+- Run `migrate` (two migrations, `00009` and `00010`). The desktop app does this on its own.
 
 ### Added
 - **Post text for every clip**: three title choices, a caption and five hashtags in the language of the video, ready to copy for TikTok, Reels and Shorts. New clips get it on their own once an AI model is connected, with one request per ten clips. **Write again** makes another version for one clip.
 - The title panel of the clip editor offers the AI's titles; the one you pick also names the clip.
 - **Settings → AI for titles and captions**: pick Claude, OpenAI, OpenRouter or another OpenAI-compatible service, paste a key, **Save & test**. Refused keys, empty accounts and unreachable services are explained in plain words. The Admin page still has the full model chain.
 - API: `POST /runs/{id}/clips/{clipId}/text`; clips have `text`, `textStatus` and `textError`, runs have `aiReady`. Worker job kind `llm.write`.
+- **Tighten** in the clip editor: finds silent pauses longer than 0.6 seconds and spoken "um/uh", and cuts them one by one or all at once. Every cut can be put back, on its own, from the transcript, or with **Restore all**. A pause with sound in it, such as laughter or a missed word, is only listed: you decide.
+- **Opening hook**: one sentence of the clip plays first, then the clip runs as usual. The editor suggests one, picked by the AI model when one is connected, and any sentence of the transcript can be used instead. If its sentence is cut from the clip, the hook goes too.
+- Two switches in **Settings** do either for every new clip. Both are off until you turn them on. Tightening never takes a new clip under the shortest length you chose.
+- API: clips have `hook` (the suggestion), the editor view has `signalsUrl` and `hookWorkers`, `clipDefaults` has `tighten` and `hook`. The recipe's `hook` is now `{start_ms, end_ms}` in source time or `null`; every older recipe has `null` and stays valid. Workers list `render.hook` in `capabilities.kinds`.
 
 ### Changed
-- The switch in Settings now covers both picking moments and writing texts for new clips.
+- The switch for AI in Settings now covers both picking moments and writing texts for new clips.
+- A pause put back in the editor keeps the camera and layout of the moment before it, where it could jump to another face for half a second.
 
 ### Fixed
 - Making clips again from a video that was processed before AI was connected now lets the AI pick the moments and titles. It used to keep the old ones unless the number or length of the clips changed.
 - Copy buttons work when the dashboard is opened over plain http on a local network.
 - The results page no longer scrolls sideways on a phone for some videos.
+- Clips with many cuts keep picture and sound together to the end.
 
 ## [1.5.0] - 2026-12-27
 

@@ -24,8 +24,9 @@ import (
 // only workers that list it in capabilities.kinds are given; 1.1 and 1.2
 // workers keep rendering (plan M11 A11). 1.4 changed nothing in the contract.
 // 1.5 draws watermarks; recipes with one go only to workers that list
-// CapWatermark in capabilities.kinds (D60).
-var EngineLines = []string{"1.1", "1.2", "1.3", "1.4", "1.5", "1.6"}
+// CapWatermark in capabilities.kinds (D60). 1.7 plays an opening hook and
+// tightens pauses, announced the same way with CapHook (D63).
+var EngineLines = []string{"1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
@@ -56,6 +57,10 @@ const (
 // CapWatermark is not a job kind: engines that draw watermarks (1.5+) list it
 // with their kinds, and jobs whose params.needs names it wait for one of them.
 const CapWatermark = "render.watermark"
+
+// CapHook is the same for engines that play an opening hook and tighten
+// pauses (1.7+). They draw watermarks too, so it covers CapWatermark.
+const CapHook = "render.hook"
 
 var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing, KindRefit, KindWrite}
 
@@ -302,6 +307,10 @@ type Settings struct {
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
 	// Watermark is the install's default when the run was made; nil = none.
 	Watermark *Watermark `json:"watermark"`
+	// Tighten and Hook are the install's too: cut silent pauses and open with
+	// the suggested sentence (D63).
+	Tighten bool `json:"tighten"`
+	Hook    bool `json:"hook"`
 }
 
 func DefaultSettings() Settings {
@@ -392,6 +401,14 @@ type Clip struct {
 	Text       *ClipText       `json:"text"`       // to post it with (D62); kept while a rewrite is pending or failed
 	TextStatus string          `json:"textStatus"` // NONE | PENDING | READY | FAILED
 	TextError  *string         `json:"textError"`
+	Hook       *Hook           `json:"hook"` // the suggested opening (D63); nil: none found, or an engine before 1.7
+}
+
+// Hook is a sentence of the clip worth opening with, in source time.
+type Hook struct {
+	StartMs int64  `json:"start_ms"`
+	EndMs   int64  `json:"end_ms"`
+	Text    string `json:"text"`
 }
 
 // ClipText is what an AI model wrote for posting a clip.

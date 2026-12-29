@@ -12,6 +12,7 @@ import pytest
 from naraclipper.core.recipe import RecipeInvalid
 from naraclipper.core.recipe.build import build
 from naraclipper.core.recipe.refit import complement, kept, refit
+from naraclipper.core.recipe.retime import retime
 from naraclipper.worker import stage
 
 
@@ -100,3 +101,22 @@ def test_stage_handler(analysis: Path, tmp_path: Path) -> None:
     out = stage.refit(analysis, tmp_path, {"recipe": edited, "base": base, "layout": "auto"})
     assert out["recipe"]["captions"]["words"][-1]["t0_ms"] > 10_000
     assert "recipe.refit" in stage.KINDS
+
+
+def test_a_restored_pause_keeps_the_shot(analysis: Path) -> None:
+    whole = _base(analysis)
+    base = retime(whole, [{"start_ms": 10_000, "end_ms": 13_000}, {"start_ms": 14_000, "end_ms": 20_000}])
+    base["layout"] = [{"from_ms": 0, "to_ms": 9_000, "type": "full_blur"}]
+    edited = json.loads(json.dumps(base))
+    edited["segments"] = whole["segments"]  # what the editor sends: the kept parts moved, the pause still empty
+    edited["captions"]["words"] = [
+        {**w, "t0_ms": w["t0_ms"] + d, "t1_ms": w["t1_ms"] + d}
+        for w in base["captions"]["words"]
+        for d in [1_000 if w["t0_ms"] >= 3_000 else 0]
+    ]
+    edited["layout"] = [{"from_ms": 0, "to_ms": 3_000, "type": "full_blur"},
+                        {"from_ms": 4_000, "to_ms": 10_000, "type": "full_blur"}]  # fmt: skip
+    r, _ = refit(analysis, edited, base)
+    assert r["layout"] == [{"from_ms": 0, "to_ms": 10_000, "type": "full_blur"}]
+    assert {k["cx"] for k in r["camera"]["9:16"]["keyframes"]} == {0.9}  # not the automatic camera's 0.2
+    assert [w["t0_ms"] for w in r["captions"]["words"]] == [w["t0_ms"] for w in whole["captions"]["words"]]

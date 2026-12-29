@@ -70,11 +70,12 @@ func toClip(c store.RunClip) domain.Clip {
 	return domain.Clip{ID: c.ID, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason,
 		Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
 		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error, Version: c.Version,
-		Draft: c.Draft, DraftRev: c.DraftRev, Text: clipText(c.Text), TextStatus: c.TextStatus, TextError: c.TextError}
+		Draft: c.Draft, DraftRev: c.DraftRev, Text: optional[domain.ClipText](c.Text), TextStatus: c.TextStatus, TextError: c.TextError, Hook: optional[domain.Hook](c.Hook)}
 }
 
-func clipText(raw json.RawMessage) *domain.ClipText {
-	var t *domain.ClipText
+// optional reads a nullable JSON column.
+func optional[T any](raw json.RawMessage) *T {
+	var t *T
 	_ = json.Unmarshal(raw, &t)
 	return t
 }
@@ -458,10 +459,14 @@ func (r Repository) JobByDedup(ctx context.Context, key string) (domain.Job, err
 // InsertClip stores a new clip and its recipe as version 1 (made by the AI).
 func (r Repository) InsertClip(ctx context.Context, c domain.Clip) error {
 	t := kernel.TenantFrom(ctx)
+	var hook json.RawMessage
+	if c.Hook != nil {
+		hook = jsonOf(c.Hook)
+	}
 	return exec(ctx, r, func(q *store.Queries) error {
 		if err := q.InsertRunClip(ctx, store.InsertRunClipParams{ID: c.ID, TenantID: t, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs,
 			EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason, Hashtags: c.Hashtags, Method: c.Method, Recipe: c.Recipe,
-			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings)), Model: c.Model}); err != nil {
+			Status: c.Status, Error: c.Error, Warnings: jsonOf(nonNil(c.Warnings)), Model: c.Model, Hook: hook}); err != nil {
 			return err
 		}
 		return q.InsertClipVersion(ctx, store.InsertClipVersionParams{TenantID: t, ClipID: c.ID, Version: 1, Recipe: c.Recipe})

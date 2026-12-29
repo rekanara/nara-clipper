@@ -286,6 +286,48 @@ export const en: Record<MessageKey, string> = {
   "editor.word.restore": "Restore",
   "editor.word.edit": "Edit text",
   "editor.word.emphasis": "Highlight",
+  "editor.word.hook": "Use as hook",
+  "editor.obj.hook": "Hook",
+  "editor.hook.title": "Opening hook",
+  "editor.tighten.title": "Tighten",
+  "editor.tighten.help":
+    "Cut silent pauses and “um/uh”. If one was on purpose, put it back, one at a time or all at once. Pauses with sound in them are only listed.",
+  "editor.tighten.none": "This clip has no long pauses.",
+  "editor.tighten.error":
+    "The sound data could not be loaded. Reload the page to try again.",
+  "editor.tighten.all": "Tighten all ({n})",
+  "editor.tighten.restoreAll": "Restore all",
+  "editor.tighten.saved": "{n} cut, the clip is {s}s shorter.",
+  "editor.tighten.pause": "Silence",
+  "editor.tighten.filler": "“um/uh”",
+  "editor.tighten.sound": "Has sound",
+  "editor.tighten.listen": "Listen",
+  "editor.tighten.sec": "{s}s",
+  "editor.tighten.chip": "A {s} second pause was cut. Click to put it back.",
+  "editor.hook.help":
+    "One sentence that plays first, then the clip runs as usual.",
+  "editor.hook.now": "Hook in use ({s}s)",
+  "editor.hook.suggested": "Suggestion",
+  "editor.hook.use": "Use it",
+  "editor.hook.remove": "Remove",
+  "editor.hook.other":
+    "Want another sentence? Select its words in the transcript, then choose Use as hook.",
+  "editor.hook.none":
+    "No suggestion for this clip. Select a sentence in the transcript, then choose Use as hook.",
+  "editor.hook.length":
+    "A hook must be 0.5 to 10 seconds long and inside the clip.",
+  "editor.hook.dropped":
+    "The hook was removed because its sentence was cut. Undo to bring it back.",
+  "editor.hook.noWorker":
+    "Clips with a hook can only render once the worker is updated to version 1.7.",
+  "settings.tighten": "Tighten pauses in new clips",
+  "settings.tightenHint":
+    "Silent pauses and “um/uh” are cut right away, as long as the clip stays within the length you chose. All of them can be put back in the editor.",
+  "settings.hook": "Open new clips with a hook",
+  "settings.hookHint":
+    "The most striking sentence plays first, if one fits. The pick is much better with AI connected. It can be removed in the editor.",
+  "warn.W_TIGHTEN_SKIPPED":
+    "The clips were made without tightening and without a hook: the worker is older than 1.7.",
   "editor.word.plain": "Remove highlight",
   "clip.render": "Render MP4",
   "clip.rendering": "Rendering {n}%",

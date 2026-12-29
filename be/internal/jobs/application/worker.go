@@ -304,8 +304,12 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 				return nil, err
 			}
 		}
-		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "layout": st.Layout, "language": st.Language,
+		params := map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "layout": st.Layout, "language": st.Language,
 			"llms": llm, "candidates": cands}
+		if needs(j) == domain.CapHook {
+			params["tighten"], params["hook"] = st.Tighten, st.Hook
+		}
+		c.Params = params
 	case domain.KindRender:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)
 		if err != nil {

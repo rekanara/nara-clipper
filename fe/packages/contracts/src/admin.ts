@@ -257,6 +257,8 @@ export const AppSettingsSchema = z.object({
         })
         .nullable()
         .default(null),
+      tighten: z.boolean().default(false),
+      hook: z.boolean().default(false),
     })
     .default({
       clips: 10,
@@ -267,6 +269,8 @@ export const AppSettingsSchema = z.object({
       layout: "auto",
       language: null,
       watermark: null,
+      tighten: false,
+      hook: false,
     }),
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
