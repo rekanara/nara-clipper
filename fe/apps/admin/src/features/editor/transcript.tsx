@@ -3,10 +3,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ClipRecipe, Segment } from "@app/contracts"
-import { fmtDuration, useT } from "@/i18n"
+import { fmtDuration, fmtNumber, useLocale, useT } from "@/i18n"
 import type { SourceWord } from "./api"
 import { setWord } from "./edits"
 import { add, setEdge, subtract, toClip, toSource } from "./model"
+import { isCut, putBack, type Cut } from "./tighten"
 
 type WordState = "in" | "new" | "cut" | "out"
 
@@ -28,6 +29,8 @@ export function Transcript({
   segs,
   now,
   minClip,
+  cuts,
+  onHook,
   onSeek,
   onSegs,
   onBase,
@@ -38,11 +41,16 @@ export function Transcript({
   /** Source time playing. */
   now: number
   minClip: number
+  /** Pauses found in the clip; the ones taken out are shown where they were. */
+  cuts: Cut[]
+  onHook: (h: Segment) => void
   onSeek: (sourceMs: number) => void
   onSegs: (s: Segment[], tag?: string) => void
   onBase: (r: ClipRecipe) => void
 }) {
   const t = useT()
+  const locale = useLocale()
+  const secs = (n: number) => fmtNumber(locale, n, 1)
   const loaded = base.segments
   const [sel, setSel] = useState<[number, number] | null>(null)
   /** The pop-up waits until the drag ends. */
@@ -118,6 +126,20 @@ export function Transcript({
   }
   const restore = () => {
     if (sel) onSegs(add(segs, ...range()))
+    close()
+  }
+  const pauses = new Map<number, Cut[]>()
+  for (const c of cuts)
+    if (c.kind !== "filler" && isCut(segs, c)) {
+      const i = words.findLastIndex((w) => w.t0_ms <= c.start_ms)
+      pauses.set(i, [...(pauses.get(i) ?? []), c])
+    }
+  /** The picked words with a little air, never into the words around them. */
+  const hook = () => {
+    onHook({
+      start_ms: Math.max(words[a].t0_ms - 100, words[a - 1]?.t1_ms ?? 0),
+      end_ms: Math.min(words[b].t1_ms + 100, words[b + 1]?.t0_ms ?? Infinity),
+    })
     close()
   }
   const captions = sel
@@ -242,6 +264,21 @@ export function Transcript({
             >
               {fix?.text ?? w.text}
             </span>{" "}
+            {pauses.get(i)?.map((c) => {
+              const s = secs((c.end_ms - c.start_ms) / 1000)
+              return (
+                <button
+                  key={c.start_ms}
+                  type="button"
+                  className="mr-1 rounded-[6px] bg-coral-tint px-1.5 py-0.5 text-xs font-medium text-coral-text tabular-nums"
+                  aria-label={t("editor.tighten.chip", { s })}
+                  title={t("editor.tighten.chip", { s })}
+                  onClick={() => onSegs(putBack(segs, [c]))}
+                >
+                  {t("editor.tighten.sec", { s })}
+                </button>
+              )
+            })}
             {i === lastIn && edge("end")}
           </span>
         )
@@ -289,6 +326,11 @@ export function Transcript({
                   onClick={() => setTyping(true)}
                 >
                   {t("editor.word.edit")}
+                </button>
+              )}
+              {canCut && (
+                <button type="button" className={item} onClick={hook}>
+                  {t("editor.word.hook")}
                 </button>
               )}
               {captions.length > 0 && (

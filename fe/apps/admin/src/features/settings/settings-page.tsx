@@ -487,7 +487,7 @@ export function SettingsPage() {
                   </label>
                 </Row>
                 <Row
-                  label="AI moment picking"
+                  label="AI for new clips"
                   hint="Off: clips are picked with offline heuristics"
                 >
                   <label className="flex items-center gap-2.5 text-sm">
@@ -495,7 +495,7 @@ export function SettingsPage() {
                       name="llmMoments"
                       defaultChecked={data.features.llmMoments}
                     />
-                    Use the AI provider to pick moments
+                    Use the AI provider to pick moments and write post texts
                   </label>
                 </Row>
                 <Row

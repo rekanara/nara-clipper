@@ -12,6 +12,20 @@ def clip_duration_ms(recipe: dict[str, Any]) -> int:
     return sum(s["end_ms"] - s["start_ms"] for s in recipe["segments"])
 
 
+def hook_parts(recipe: dict[str, Any]) -> list[dict[str, int]]:
+    """The parts of the clip the hook plays first: its source range without what was cut from the clip."""
+    h = recipe.get("hook")
+    if not h:
+        return []
+    cut = ((max(s["start_ms"], h["start_ms"]), min(s["end_ms"], h["end_ms"])) for s in recipe["segments"])
+    return [{"start_ms": a, "end_ms": b} for a, b in cut if b > a]
+
+
+def video_duration_ms(recipe: dict[str, Any]) -> int:
+    """The rendered length: the hook plus the clip."""
+    return clip_duration_ms(recipe) + sum(s["end_ms"] - s["start_ms"] for s in hook_parts(recipe))
+
+
 def check(r: dict[str, Any]) -> list[tuple[str, str]]:
     """(json pointer, message) for every broken rule. Assumes the recipe already passed the schema."""
     errs: list[tuple[str, str]] = []
@@ -26,6 +40,9 @@ def check(r: dict[str, Any]) -> list[tuple[str, str]]:
             errs.append((f"/segments/{i}/start_ms", "segments must be in order and must not overlap"))
         prev_end = s["end_ms"]
     dur = clip_duration_ms(r)
+    total = video_duration_ms(r)
+    if r.get("hook") and total == dur:
+        errs.append(("/hook", "the hook is not part of the clip"))
 
     def span(path: str, a: int, b: int | None) -> None:
         if b is not None and b < a:
@@ -64,8 +81,10 @@ def check(r: dict[str, Any]) -> list[tuple[str, str]]:
         preset = PRESETS.get(o["preset"])
         if preset is None:
             errs.append((f"/outputs/{i}/preset", f"unknown preset, known: {sorted(PRESETS)}"))
-        elif dur > preset.max_duration_ms:
-            errs.append((f"/outputs/{i}/preset", f"clip is {dur} ms, {o['preset']} allows {preset.max_duration_ms} ms"))
+        elif total > preset.max_duration_ms:
+            errs.append(
+                (f"/outputs/{i}/preset", f"clip is {total} ms, {o['preset']} allows {preset.max_duration_ms} ms")
+            )
     for aspect, cam in r.get("camera", {}).items():
         if aspect not in aspects:
             errs.append((f"/camera/{aspect}", "camera path for an aspect that is not in outputs"))

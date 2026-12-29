@@ -2,7 +2,14 @@
 // Copyright (c) 2026 Rekanara Digital Labs
 
 import { describe, expect, it } from "vitest"
-import { errorCode, pickedBy, stageMeta, statusTag, steadyUrl } from "./status"
+import {
+  aiProblem,
+  errorCode,
+  pickedBy,
+  stageMeta,
+  statusTag,
+  steadyUrl,
+} from "./status"
 
 describe("run status helpers", () => {
   it("maps statuses to DESIGN 2.5 tags", () => {
@@ -65,5 +72,22 @@ describe("run status helpers", () => {
     expect(steadyUrl(a, "http://h/v1-clip.mp4?exp=6&sig=b")).toBe(a)
     const v2 = "http://h/v2-clip.mp4?exp=6&sig=c"
     expect(steadyUrl(a, v2)).toBe(v2)
+  })
+})
+
+describe("aiProblem", () => {
+  it.each([
+    ["claude:x: Error code: 401 - {'type': 'authentication_error'}", "key"],
+    ["claude:x: Error code: 400 - Your credit balance is too low", "credit"],
+    ["openai:gpt@https://x/v1: HTTP 404", "model"],
+    ["E_LLM_UNAVAILABLE: openai:gpt@https://x/v1: HTTP 429", "busy"],
+    ["claude:x: Connection error.", "network"],
+    ["E_LLM_INVALID: the model wrote nothing for this clip", "answer"],
+  ])("%s", (error, key) => {
+    expect(aiProblem(error)).toBe(`ai.problem.${key}`)
+  })
+  it("leaves what it does not know to the message", () => {
+    expect(aiProblem("CANCELED: the run was stopped")).toBeNull()
+    expect(aiProblem(null)).toBeNull()
   })
 })

@@ -54,6 +54,18 @@ export async function fetchTranscript(url: string): Promise<SourceWord[][]> {
   return t.segments.map((s) => s.words.filter((w) => w.text.trim()))
 }
 
+/** signals.json (engine): sound level in dB, one value per hop. */
+export interface Signals {
+  hop_ms: number
+  energy_db: number[]
+}
+
+export async function fetchSignals(url: string): Promise<Signals> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`signals: ${res.status}`)
+  return (await res.json()) as Signals
+}
+
 /** faces.json from its signed URL: face tracks in source time. */
 export async function fetchFaces(url: string): Promise<FaceTrack[]> {
   const res = await fetch(url)

@@ -231,7 +231,7 @@ func (q *Queries) ClipProgress(ctx context.Context, runID *string) ([]ClipProgre
 }
 
 const countActiveJobs = `-- name: CountActiveJobs :one
-SELECT count(*) FROM jobs WHERE status IN ('QUEUED', 'CLAIMED', 'RUNNING') AND (run_id = $1 OR analysis_id = $2)
+SELECT count(*) FROM jobs WHERE status IN ('QUEUED', 'CLAIMED', 'RUNNING') AND kind <> 'llm.write' AND (run_id = $1 OR analysis_id = $2)
 `
 
 type CountActiveJobsParams struct {
@@ -239,6 +239,7 @@ type CountActiveJobsParams struct {
 	AnalysisID *string
 }
 
+// llm.write touches no file and its late result is dropped, so nothing waits for it.
 func (q *Queries) CountActiveJobs(ctx context.Context, arg CountActiveJobsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countActiveJobs, arg.RunID, arg.AnalysisID)
 	var count int64
@@ -479,6 +480,23 @@ func (q *Queries) ExpiredLeases(ctx context.Context) ([]Job, error) {
 	return items, nil
 }
 
+const failClipTexts = `-- name: FailClipTexts :exec
+UPDATE run_clip SET text_status = 'FAILED', text_error = $1::text
+WHERE run_id = $2 AND text_status = 'PENDING' AND ($3::text[] IS NULL OR id = ANY($3::text[]))
+`
+
+type FailClipTextsParams struct {
+	Error string
+	RunID string
+	Ids   []string
+}
+
+// ids NULL: every clip of the run.
+func (q *Queries) FailClipTexts(ctx context.Context, arg FailClipTextsParams) error {
+	_, err := q.db.Exec(ctx, failClipTexts, arg.Error, arg.RunID, arg.Ids)
+	return err
+}
+
 const finishJob = `-- name: FinishJob :exec
 UPDATE jobs SET status = $1, result = $2, error_code = $3, error = $4,
     progress = CASE WHEN $1 = 'SUCCEEDED' THEN 1 ELSE progress END, lease_until = NULL, finished_at = now()
@@ -621,7 +639,7 @@ func (q *Queries) GetRun(ctx context.Context, id string) (ClipRun, error) {
 }
 
 const getRunClip = `-- name: GetRunClip :one
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev FROM run_clip WHERE id = $1
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE id = $1
 `
 
 func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
@@ -651,6 +669,10 @@ func (q *Queries) GetRunClip(ctx context.Context, id string) (RunClip, error) {
 		&i.Version,
 		&i.Draft,
 		&i.DraftRev,
+		&i.Text,
+		&i.TextStatus,
+		&i.TextError,
+		&i.Hook,
 	)
 	return i, err
 }
@@ -888,8 +910,8 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (ClipRun, 
 }
 
 const insertRunClip = `-- name: InsertRunClip :exec
-INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model, hook)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertRunClipParams struct {
@@ -909,6 +931,7 @@ type InsertRunClipParams struct {
 	Error    *string
 	Warnings json.RawMessage
 	Model    *string
+	Hook     json.RawMessage
 }
 
 func (q *Queries) InsertRunClip(ctx context.Context, arg InsertRunClipParams) error {
@@ -929,6 +952,7 @@ func (q *Queries) InsertRunClip(ctx context.Context, arg InsertRunClipParams) er
 		arg.Error,
 		arg.Warnings,
 		arg.Model,
+		arg.Hook,
 	)
 	return err
 }
@@ -1119,7 +1143,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listRunClips = `-- name: ListRunClips :many
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev FROM run_clip WHERE run_id = $1 ORDER BY rank
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE run_id = $1 ORDER BY rank
 `
 
 func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, error) {
@@ -1155,6 +1179,10 @@ func (q *Queries) ListRunClips(ctx context.Context, runID string) ([]RunClip, er
 			&i.Version,
 			&i.Draft,
 			&i.DraftRev,
+			&i.Text,
+			&i.TextStatus,
+			&i.TextError,
+			&i.Hook,
 		); err != nil {
 			return nil, err
 		}
@@ -1434,7 +1462,7 @@ func (q *Queries) LockRun(ctx context.Context, id string) (ClipRun, error) {
 
 const lockRunClip = `-- name: LockRunClip :one
 
-SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev FROM run_clip WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, video_key, srt_key, duration_ms, size_bytes, warnings, error, model, version, draft, draft_rev, text, text_status, text_error, hook FROM run_clip WHERE id = $1 FOR UPDATE
 `
 
 // Clip editor (M11, D56).
@@ -1465,6 +1493,10 @@ func (q *Queries) LockRunClip(ctx context.Context, id string) (RunClip, error) {
 		&i.Version,
 		&i.Draft,
 		&i.DraftRev,
+		&i.Text,
+		&i.TextStatus,
+		&i.TextError,
+		&i.Hook,
 	)
 	return i, err
 }
@@ -1528,6 +1560,20 @@ func (q *Queries) OldestQueuedAt(ctx context.Context) ([]time.Time, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const pendClipTexts = `-- name: PendClipTexts :exec
+UPDATE run_clip SET text_status = 'PENDING', text_error = NULL WHERE run_id = $1 AND id = ANY($2::text[])
+`
+
+type PendClipTextsParams struct {
+	RunID string
+	Ids   []string
+}
+
+func (q *Queries) PendClipTexts(ctx context.Context, arg PendClipTextsParams) error {
+	_, err := q.db.Exec(ctx, pendClipTexts, arg.RunID, arg.Ids)
+	return err
 }
 
 const pendingOutbox = `-- name: PendingOutbox :many
@@ -1787,6 +1833,21 @@ type SetClipDraftParams struct {
 
 func (q *Queries) SetClipDraft(ctx context.Context, arg SetClipDraftParams) error {
 	_, err := q.db.Exec(ctx, setClipDraft, arg.Draft, arg.DraftRev, arg.ID)
+	return err
+}
+
+const setClipText = `-- name: SetClipText :exec
+UPDATE run_clip SET text = $1, text_status = 'READY', text_error = NULL WHERE id = $2 AND run_id = $3
+`
+
+type SetClipTextParams struct {
+	Text  json.RawMessage
+	ID    string
+	RunID string
+}
+
+func (q *Queries) SetClipText(ctx context.Context, arg SetClipTextParams) error {
+	_, err := q.db.Exec(ctx, setClipText, arg.Text, arg.ID, arg.RunID)
 	return err
 }
 

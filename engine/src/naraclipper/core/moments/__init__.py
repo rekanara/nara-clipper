@@ -90,8 +90,8 @@ class Result:
 
 def prompt_text(settings: Settings) -> str:
     if settings.prompt:
-        return settings.prompt.read_text()
-    return resources.files("naraclipper.core.moments").joinpath("prompts/id.md").read_text()
+        return settings.prompt.read_text(encoding="utf-8")
+    return resources.files("naraclipper.core.moments").joinpath("prompts/id.md").read_text(encoding="utf-8")
 
 
 # --- helpers ------------------------------------------------------------------------------------

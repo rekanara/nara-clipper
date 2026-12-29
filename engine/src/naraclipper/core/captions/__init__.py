@@ -65,8 +65,9 @@ def max_chars(width: int, height: int) -> int:
     return 16 if 0.9 <= r <= 1.1 else 32 if r > 1.1 else 22
 
 
-def paginate(words: list[Word], limit: int) -> list[Page]:
-    """Lines fill up to `limit` chars; a pause > PAUSE_MS or phrase punctuation starts a new page."""
+def paginate(words: list[Word], limit: int, hook_ms: int = 0) -> list[Page]:
+    """Lines fill up to `limit` chars; a pause > PAUSE_MS or phrase punctuation starts a new page, and so
+    does the end of the opening hook: the clip's first words are not the end of that sentence."""
     pages: list[Page] = []
     lines: list[list[int]] = []
 
@@ -81,7 +82,7 @@ def paginate(words: list[Word], limit: int) -> list[Page]:
             continue
         if lines:
             prev = words[lines[-1][-1]]
-            if w.t0_ms - prev.t1_ms > PAUSE_MS or BREAK_AFTER.search(prev.text):
+            if w.t0_ms - prev.t1_ms > PAUSE_MS or BREAK_AFTER.search(prev.text) or prev.t0_ms < hook_ms <= w.t0_ms:
                 flush()
         if lines and len(" ".join(words[j].text for j in [*lines[-1], i])) <= limit:
             lines[-1].append(i)
@@ -196,11 +197,11 @@ def _pick(style: Style, text: str) -> str:
     return style.font if _has_glyphs(style.font, text) else FALLBACK
 
 
-def timeline(words: list[Word], style_name: str, b: Band) -> list[tuple[int, Image.Image | None]]:
+def timeline(words: list[Word], style_name: str, b: Band, hook_ms: int = 0) -> list[tuple[int, Image.Image | None]]:
     """(start_ms, image) events, each shown until the next one; None = no caption on screen."""
     style = STYLES.get(style_name, STYLES[DEFAULT_STYLE])
     events: list[tuple[int, Image.Image | None]] = [(0, None)]
-    for p in paginate(words, b.chars):
+    for p in paginate(words, b.chars, hook_ms):
         idx = [i for ln in p.lines for i in ln]
         steps: list[tuple[int, int | None]] = [(words[i].t0_ms, i) for i in idx] if style.active else [(p.t0_ms, None)]
         events += [(t, draw(words, p, active, style, b)) for t, active in steps]

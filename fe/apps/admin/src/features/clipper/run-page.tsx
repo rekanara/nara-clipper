@@ -226,7 +226,7 @@ function Results({ run }: { run: RunView }) {
   })
   const ended = run.status === "FAILED" || run.status === "CANCELED"
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-[1_1_320px]">
           <p className="truncate text-sm text-text-muted">

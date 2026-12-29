@@ -12,6 +12,12 @@ def _words(text: str, gap_after: int = -1) -> list[Word]:
     return out
 
 
+def test_the_hook_and_the_clip_never_share_a_page() -> None:
+    ws = [Word(0, 200, "satu"), Word(200, 400, "dua"), Word(400, 600, "tiga")]
+    assert [p.lines for p in paginate(ws, 40, 400)] == [((0, 1),), ((2,),)]
+    assert len(paginate(ws, 40)) == 1
+
+
 def test_lines_respect_limit_and_two_line_pages() -> None:
     ws = _words("ini adalah kalimat yang cukup panjang untuk dipecah menjadi beberapa baris caption di layar")
     pages = paginate(ws, 22)

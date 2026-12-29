@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,10 +268,19 @@ func (s *Service) candidates(ctx context.Context, run domain.Run) ([]map[string]
 	if err != nil || len(clips) == 0 {
 		return nil, err
 	}
+	// Moments picked without a model are picked again once one is connected (D62).
+	if !slices.ContainsFunc(clips, func(c domain.Clip) bool { return c.Method == "llm" }) {
+		if ai, err := s.autoAI(ctx); err != nil || ai {
+			return nil, err
+		}
+	}
 	out := make([]map[string]any, 0, len(clips))
 	for _, c := range clips {
+		if h := c.Hook; h != nil && (h.StartMs < c.StartMs || h.EndMs > c.EndMs) {
+			c.Hook = nil // cut in the editor: the engine suggests another
+		}
 		out = append(out, map[string]any{"start_ms": c.StartMs, "end_ms": c.EndMs, "score": c.Score, "title": c.Title,
-			"reason": c.Reason, "hashtags": c.Hashtags, "method": c.Method, "model": c.Model})
+			"reason": c.Reason, "hashtags": c.Hashtags, "method": c.Method, "model": c.Model, "hook": c.Hook})
 	}
 	return out, nil
 }

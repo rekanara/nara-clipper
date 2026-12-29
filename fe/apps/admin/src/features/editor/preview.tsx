@@ -26,7 +26,8 @@ import { cropRect, drawFrame, loadFonts, pagesOf, type Boxes } from "./frame"
 import { cameraAt, duration, toSource, type Span } from "./model"
 
 /** What the inspector shows; null: nothing picked. */
-export type Selected = "title" | "caption" | "watermark" | "camera" | null
+export type Selected =
+  "title" | "caption" | "watermark" | "camera" | "hook" | "tighten" | null
 
 export interface PreviewHandle {
   seek: (clipMs: number) => void
@@ -34,6 +35,8 @@ export interface PreviewHandle {
   video: () => HTMLVideoElement | null
   /** Play or pause. */
   toggle: () => void
+  /** Play from here. */
+  play: (clipMs: number) => void
   /** Clip ms shown now. */
   time: () => number
 }
@@ -59,6 +62,12 @@ const W = 540
 const DOTS_X = [17, 50, 83]
 const DOTS_Y = [8, 50, 90]
 
+/** Index of the segment playing at clip time t. */
+function segmentAt(segs: ClipRecipe["segments"], t: number) {
+  const i = segs.findIndex((_, i) => t < duration(segs.slice(0, i + 1)))
+  return i < 0 ? segs.length - 1 : i
+}
+
 /**
  * Plays the 720p proxy through the recipe: clip time is mapped to source time,
  * the player jumps over cuts, and each frame is composed on a canvas.
@@ -81,6 +90,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const clip = useRef(0) // clip ms shown
+  const part = useRef(0) // the segment playing: a hook plays the same source time twice
   const [now, setNow] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [boxes, setBoxes] = useState<Boxes>({})
@@ -131,12 +141,17 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     const v = video.current
     if (!v) return
     report(Math.min(Math.max(ms, 0), Math.max(dur - 1, 0)))
+    part.current = segmentAt(segs, clip.current)
     v.currentTime = toSource(segs, clip.current) / 1000
   }
   useImperativeHandle(ref, () => ({
     seek,
     video: () => video.current,
     toggle,
+    play: (ms) => {
+      seek(ms)
+      if (!playing) toggle()
+    },
     time: () => clip.current,
   }))
 
@@ -148,6 +163,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
 
   // Redraw on any change of the recipe while paused; keep the time inside the clip.
   useEffect(() => {
+    part.current = segmentAt(segs, clip.current)
     if (clip.current >= dur) seek(0)
     else draw()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,30 +176,25 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
     let raf = 0
     const tick = () => {
       const s = v.currentTime * 1000
-      let off = 0
-      let i = segs.findIndex((g) => {
-        if (s >= g.start_ms - 40 && s < g.end_ms) return true
-        off += g.end_ms - g.start_ms
-        return false
-      })
-      if (i < 0) {
+      const was = part.current
+      let i = part.current
+      if (s >= segs[i].end_ms) {
         // Past a segment: on to the next one, or the end of the clip.
-        off = 0
-        i = segs.findIndex((g) => {
-          if (g.start_ms > s) return true
-          off += g.end_ms - g.start_ms
-          return false
-        })
-        if (i < 0) {
+        part.current = ++i
+        if (i >= segs.length) {
           v.pause()
           setPlaying(false)
-          report(0)
-          v.currentTime = segs[0].start_ms / 1000
+          seek(0)
           return
         }
         v.currentTime = segs[i].start_ms / 1000
       }
-      clip.current = Math.min(dur - 1, off + Math.max(0, s - segs[i].start_ms))
+      const g = segs[i]
+      const inside = Math.max(0, Math.min(s, g.end_ms - 1) - g.start_ms)
+      clip.current = Math.min(
+        dur - 1,
+        duration(segs.slice(0, i)) + (i === was ? inside : 0)
+      )
       if (Math.abs(clip.current - now) > 100) report(clip.current)
       draw()
       raf = requestAnimationFrame(tick)
@@ -201,7 +212,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview(
       setPlaying(false)
       return
     }
-    v.currentTime = toSource(segs, clip.current) / 1000
+    seek(clip.current)
     void v.play().then(() => setPlaying(true))
   }
 

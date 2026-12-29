@@ -40,6 +40,10 @@ func Check(raw []byte) ([]FieldError, error) {
 		prev = int(s.EndMs)
 	}
 	dur := DurationMs(r)
+	total := dur + hookMs(r)
+	if r.Hook != nil && total == dur {
+		add("/hook", "the hook is not part of the clip")
+	}
 	span := func(path string, a int, b *int) {
 		if b != nil && *b < a {
 			add(path, "range ends before it starts")
@@ -93,8 +97,8 @@ func Check(raw []byte) ([]FieldError, error) {
 		}
 		if limit, ok := PresetMaxMs[o.Preset]; !ok {
 			add(fmt.Sprintf("/outputs/%d/preset", i), "unknown preset")
-		} else if dur > limit {
-			add(fmt.Sprintf("/outputs/%d/preset", i), fmt.Sprintf("clip is %d ms, %s allows %d ms", dur, o.Preset, limit))
+		} else if total > limit {
+			add(fmt.Sprintf("/outputs/%d/preset", i), fmt.Sprintf("clip is %d ms, %s allows %d ms", total, o.Preset, limit))
 		}
 	}
 	for aspect, cam := range r.Camera {
@@ -117,6 +121,18 @@ func DurationMs(r ClipRecipe) int {
 	d := 0
 	for _, s := range r.Segments {
 		d += int(s.EndMs - s.StartMs)
+	}
+	return d
+}
+
+// hookMs is how long the hook plays before the clip: its range without what
+// was cut from the clip (the Go twin of invariants.hook_parts).
+func hookMs(r ClipRecipe) int {
+	d := 0
+	if r.Hook != nil {
+		for _, s := range r.Segments {
+			d += max(0, int(min(s.EndMs, r.Hook.EndMs)-max(s.StartMs, r.Hook.StartMs)))
+		}
 	}
 	return d
 }
