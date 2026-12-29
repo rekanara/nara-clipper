@@ -304,6 +304,8 @@ func (s *Service) apply(ctx context.Context, j domain.Job, raw json.RawMessage) 
 		return s.refitted(ctx, j, raw)
 	case domain.KindBundle:
 		return s.bundled(ctx, j)
+	case domain.KindWrite:
+		return s.texted(ctx, j, raw)
 	case domain.KindPing:
 		var r domain.PingResult
 		if err := decode(raw, &r); err != nil {
@@ -441,6 +443,7 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 	if err != nil {
 		return err
 	}
+	var added []domain.Clip
 	for i, c := range r.Clips {
 		clip := domain.Clip{
 			ID: kernel.NewID(), RunID: run.ID, Rank: int32(i + 1), StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score,
@@ -471,7 +474,11 @@ func (s *Service) moments(ctx context.Context, j domain.Job, raw json.RawMessage
 			if err := s.enqueueRender(ctx, clip); err != nil {
 				return err
 			}
+			added = append(added, clip)
 		}
+	}
+	if err := s.writeNewTexts(ctx, run.ID, added); err != nil {
+		return err
 	}
 	run.Status = domain.RunRendering
 	if err := s.Repo.UpdateRun(ctx, run); err != nil {
@@ -656,6 +663,8 @@ func (s *Service) dependentsFailed(ctx context.Context, j domain.Job, code, msg 
 		return s.finishIfDone(ctx, clip.RunID)
 	case domain.KindBundle: // the user can ask for the ZIP again
 		return nil
+	case domain.KindWrite: // the clips are fine without it (D62)
+		return s.Repo.FailClipTexts(ctx, *j.RunID, textClips(j), code+": "+msg)
 	case domain.KindPing:
 		m := code + ": " + msg
 		return s.pinged(ctx, j, domain.PingResult{Error: &m})

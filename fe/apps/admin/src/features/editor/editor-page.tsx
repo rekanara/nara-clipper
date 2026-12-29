@@ -535,7 +535,9 @@ function Editor({ view, reload }: { view: EditorView; reload: () => void }) {
           {selected === "title" && (
             <TitlePanel
               base={base}
-              aiTitle={orig.meta.title}
+              choices={[
+                ...new Set([orig.meta.title, ...(clip.text?.titles ?? [])]),
+              ].filter(Boolean)}
               onChange={(b) => edit({ base: b }, "title")}
             />
           )}

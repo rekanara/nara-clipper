@@ -4,6 +4,28 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
+AI writes the text to post each clip with, and connecting your API key now takes one form in Settings.
+
+### Upgrade
+- Update both the server and the workers. Texts need a 1.6 worker; older workers keep making clips, and the texts wait until a 1.6 worker is online. The desktop app brings its own.
+- Run `migrate` (one migration, `00009`). The desktop app does this on its own.
+
+### Added
+- **Post text for every clip**: three title choices, a caption and five hashtags in the language of the video, ready to copy for TikTok, Reels and Shorts. New clips get it on their own once an AI model is connected, with one request per ten clips. **Write again** makes another version for one clip.
+- The title panel of the clip editor offers the AI's titles; the one you pick also names the clip.
+- **Settings → AI for titles and captions**: pick Claude, OpenAI, OpenRouter or another OpenAI-compatible service, paste a key, **Save & test**. Refused keys, empty accounts and unreachable services are explained in plain words. The Admin page still has the full model chain.
+- API: `POST /runs/{id}/clips/{clipId}/text`; clips have `text`, `textStatus` and `textError`, runs have `aiReady`. Worker job kind `llm.write`.
+
+### Changed
+- The switch in Settings now covers both picking moments and writing texts for new clips.
+
+### Fixed
+- Making clips again from a video that was processed before AI was connected now lets the AI pick the moments and titles. It used to keep the old ones unless the number or length of the clips changed.
+- Copy buttons work when the dashboard is opened over plain http on a local network.
+- The results page no longer scrolls sideways on a phone for some videos.
+
 ## [1.5.0] - 2026-12-27
 
 Sharper clips with the right colours, a new clip editor that saves by itself, your own watermark, and a results page you can work from.

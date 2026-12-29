@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -266,6 +267,12 @@ func (s *Service) candidates(ctx context.Context, run domain.Run) ([]map[string]
 	clips, err := s.Repo.Clips(ctx, parent.ID)
 	if err != nil || len(clips) == 0 {
 		return nil, err
+	}
+	// Moments picked without a model are picked again once one is connected (D62).
+	if !slices.ContainsFunc(clips, func(c domain.Clip) bool { return c.Method == "llm" }) {
+		if ai, err := s.autoAI(ctx); err != nil || ai {
+			return nil, err
+		}
 	}
 	out := make([]map[string]any, 0, len(clips))
 	for _, c := range clips {

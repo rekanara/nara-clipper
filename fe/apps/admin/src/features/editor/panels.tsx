@@ -448,11 +448,11 @@ const SHOW = [2000, 3000, 5000, null]
 
 export function TitlePanel({
   base,
-  aiTitle,
+  choices,
   onChange,
 }: {
   base: ClipRecipe
-  aiTitle: string
+  choices: string[]
   onChange: (r: ClipRecipe) => void
 }) {
   const t = useT()
@@ -464,9 +464,9 @@ export function TitlePanel({
   })
   const v: Title = cur ?? { text: "", ...opts }
   const { text } = v
-  const set = (next: Title) => {
+  const set = (next: Title, meta = base.meta) => {
     setOpts({ to_ms: next.to_ms, anchor: next.anchor })
-    onChange(setTitle(base, next))
+    onChange({ ...setTitle(base, next), meta })
   }
   return (
     <Card title={t("editor.obj.title")} help={t("editor.title.help")}>
@@ -481,15 +481,26 @@ export function TitlePanel({
           onChange={(e) => set({ ...v, text: e.target.value })}
         />
       </label>
-      {aiTitle && (
-        <button
-          type="button"
-          className="nc-pill mt-3 h-9 text-[13px]"
-          disabled={text === aiTitle}
-          onClick={() => set({ ...v, text: aiTitle })}
-        >
-          {t("editor.title.useAi")}
-        </button>
+      {choices.length > 0 && (
+        <div className="mt-3">
+          <Label>{t("editor.title.choices")}</Label>
+          <div className="grid gap-2">
+            {choices.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={text === c}
+                className="nc-pill h-auto min-h-9 rounded-thumb py-2 text-left text-[13px] leading-snug whitespace-normal"
+                // The chosen title names the clip too.
+                onClick={() =>
+                  set({ ...v, text: c }, { ...base.meta, title: c })
+                }
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       <div>
         <div>

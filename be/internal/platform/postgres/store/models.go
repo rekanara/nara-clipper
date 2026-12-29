@@ -255,6 +255,9 @@ type RunClip struct {
 	Version    int32
 	Draft      json.RawMessage
 	DraftRev   int32
+	Text       json.RawMessage
+	TextStatus string
+	TextError  *string
 }
 
 type RunClipVersion struct {

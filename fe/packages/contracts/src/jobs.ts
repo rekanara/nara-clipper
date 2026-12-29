@@ -227,6 +227,17 @@ export interface ClipView {
   hasDraft: boolean
   /** Of the render running now, 0..1. */
   progress: number
+  /** What to post it with, by the connected AI model (M14); kept while a rewrite is pending or failed. */
+  text: ClipText | null
+  textStatus: "NONE" | "PENDING" | "READY" | "FAILED"
+  textError: string | null
+}
+
+export interface ClipText {
+  titles: string[]
+  caption: string
+  hashtags: string[]
+  model: string
 }
 
 /** What the editor autosaves. */
@@ -287,4 +298,6 @@ export interface RunView extends RunResponse {
   stages: StageView[]
   clips: ClipView[]
   bundle: BundleView
+  /** An AI model is connected, so clip texts can be written. */
+  aiReady: boolean
 }

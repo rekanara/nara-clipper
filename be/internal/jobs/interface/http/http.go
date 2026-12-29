@@ -563,6 +563,17 @@ func (h Handler) editorRoutes(g rbac.Guarded) {
 		}
 		return httpx.OK(c, v)
 	})
+	g.Post("/runs/:id/clips/:clipId/text", "recipes.edit", func(c *fiber.Ctx) error {
+		run, clip, err := clipParams(c)
+		if err != nil {
+			return err
+		}
+		v, err := h.Svc.WriteText(c.UserContext(), run, clip)
+		if err != nil {
+			return err
+		}
+		return httpx.OK(c, v)
+	})
 	g.Delete("/runs/:id/clips/:clipId", "runs.create", func(c *fiber.Ctx) error {
 		run, clip, err := clipParams(c)
 		if err != nil {

@@ -211,6 +211,7 @@ func wire(d Deps) (handlers, Background) {
 			}
 			return out, err
 		},
+		HasLLM: func(ctx context.Context) (bool, error) { return ai.Ready(ctx, aidomain.TaskMoments) },
 		Ping: func(ctx context.Context, id string) (jobsdomain.LLM, error) {
 			sp, err := ai.PingSpec(ctx, id)
 			return jobsdomain.LLM(sp), err

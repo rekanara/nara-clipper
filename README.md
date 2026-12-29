@@ -2,7 +2,7 @@
 
 Open source (AGPL-3.0) clip engine for clippers and clipping agencies: upload a long video or paste a YouTube link, press one button, download vertical clips with word-by-word captions. Self-hostable, with a local path for every AI step.
 
-Status: **v1.0** (Phase 1, the clip engine; see Known limitations in the changelog). Install guides and the recipe schema reference are in the project site, a separate static repo: [rekanara/nara-clipper-site](https://github.com/rekanara/nara-clipper-site); changes in [`CHANGELOG.md`](CHANGELOG.md). The spec is in [`docs/PRD-Nara-Clipper.md`](docs/PRD-Nara-Clipper.md), the design in [`docs/DESIGN.md`](docs/DESIGN.md), milestone plans in [`docs/plan/`](docs/plan/), decisions in [`docs/decisions.md`](docs/decisions.md).
+Phase 1, the clip engine, is out (see Known limitations in the changelog). Bring your own API key and AI also picks the moments and writes titles, a caption and hashtags for every clip. Guides are at [clipper.rekanara.id](https://clipper.rekanara.id/docs/getting-started/); changes in [`CHANGELOG.md`](CHANGELOG.md).
 
 ```
 engine/          Python 3.12 package `naraclipper`: core (analysis, recipe, render), worker, CLI
@@ -29,7 +29,8 @@ Clipper (one-click flow), the same in the desktop app and on a server:
 | --- | --- |
 | ![Create clips](screenshots/clipper-new.png) Create clips: upload or YouTube link | ![Progress](screenshots/clipper-progress.png) Live progress per stage |
 | ![Results](screenshots/clipper-results.png) Results: point at a clip to play it, open the editor or download | ![History](screenshots/clipper-history.png) History |
-| ![Workers](screenshots/clipper-workers.png) Workers: the desktop app brings its own | ![Settings](screenshots/clipper-settings.png) Clip defaults and your watermark |
+| ![Workers](screenshots/clipper-workers.png) Workers: the desktop app brings its own | ![Settings](screenshots/clipper-settings.png) AI, clip defaults and your watermark |
+| ![Post text](screenshots/clipper-text.png) Title choices, caption and hashtags by the AI you connect | |
 | ![Results, light](screenshots/clipper-results-light.png) Results, light | ![Users, light](screenshots/users-light.png) Users, light |
 | ![Results, phone](screenshots/clipper-results-phone.png) Results on a phone | ![Create clips, phone](screenshots/clipper-new-phone.png) Create clips on a phone |
 
@@ -38,7 +39,7 @@ Clip editor:
 | | |
 | --- | --- |
 | ![Cut](screenshots/editor-cut.png) Cut, fix or highlight words in the transcript | ![Watermark](screenshots/editor-watermark.png) Watermark: nine positions, size and transparency |
-| ![Camera](screenshots/editor-position.png) Camera: focus, zoom and layout per part | ![Editor, light](screenshots/editor-light.png) Title card, light |
+| ![Camera](screenshots/editor-position.png) Camera: focus, zoom and layout per part | ![Editor, light](screenshots/editor-light.png) Title card with the AI's suggestions, light |
 | ![Select clips](screenshots/clipper-select.png) Select clips to watermark, download or delete them together | |
 
 Admin (from the boilerplate, plus the worker queue):

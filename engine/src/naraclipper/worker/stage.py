@@ -30,6 +30,7 @@ KINDS = [
     "bundle.zip",
     "llm.ping",
     "recipe.refit",
+    "llm.write",
 ]
 FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
 
@@ -98,6 +99,13 @@ def _ping(p: dict[str, Any]) -> dict[str, Any]:
     from naraclipper.core.moments.llm import ping
 
     return ping(llm(p["llm"]))
+
+
+def write(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    """Titles, caption and hashtags to post the clips with (plan M14)."""
+    from naraclipper.core.moments.texts import write as run
+
+    return {"clips": run(p["clips"], p.get("video") or "", [llm(x) for x in p.get("llms") or []])}
 
 
 def _kept(c: dict[str, Any], language: str) -> Any:
@@ -192,6 +200,7 @@ HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "bundle.zip": bundle,
     "llm.ping": lambda i, o, p: _ping(p),
     "recipe.refit": refit,
+    "llm.write": write,
 }
 
 

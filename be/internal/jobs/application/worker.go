@@ -37,6 +37,8 @@ type Service struct {
 	// LLM resolves the workspace model chain with decrypted keys, in the
 	// order to try (decision D50); empty = heuristics.
 	LLM func(ctx context.Context) ([]domain.LLM, error)
+	// HasLLM tells whether that chain has a model, without using its turn.
+	HasLLM func(ctx context.Context) (bool, error)
 	// Ping resolves the connection a llm.ping job checks; PingDone stores
 	// the result on it (ai module).
 	Ping     func(ctx context.Context, connectionID string) (domain.LLM, error)
@@ -351,6 +353,10 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		}
 	case domain.KindBundle:
 		if err := s.bundlePayload(ctx, j, c); err != nil {
+			return nil, err
+		}
+	case domain.KindWrite:
+		if err := s.textPayload(ctx, j, c); err != nil {
 			return nil, err
 		}
 	case domain.KindPing:

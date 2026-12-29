@@ -10533,6 +10533,114 @@
         }
       }
     },
+    "/api/v1/runs/{id}/clips/{clipId}/text": {
+      "post": {
+        "operationId": "RunClipEditorController_text",
+        "responses": {
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Run or clip not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already being written (CLIP_TEXT_PENDING), no AI model connected (AI_NOT_CONNECTED) or no speech (CLIP_NO_SPEECH)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Have the workspace's AI model write new titles, caption and hashtags for a clip (job llm.write); the result lands on the clip as text / textStatus",
+        "tags": [
+          "Runs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID"
+          },
+          {
+            "name": "clipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID"
+          }
+        ]
+      }
+    },
     "/api/v1/runs/{id}/clips/{clipId}": {
       "delete": {
         "operationId": "RunClipEditorController_remove",
@@ -10895,7 +11003,7 @@
   "info": {
     "title": "Nara Clipper API",
     "description": "Nara Clipper API (Go Fiber). Every JSON response uses the shared envelope.",
-    "version": "1.5.0"
+    "version": "1.6.0"
   },
   "tags": [
     {

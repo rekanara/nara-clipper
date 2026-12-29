@@ -70,7 +70,13 @@ func toClip(c store.RunClip) domain.Clip {
 	return domain.Clip{ID: c.ID, RunID: c.RunID, Rank: c.Rank, StartMs: c.StartMs, EndMs: c.EndMs, Score: c.Score, Title: c.Title, Reason: c.Reason,
 		Hashtags: c.Hashtags, Method: c.Method, Model: c.Model, Recipe: c.Recipe, Status: c.Status, VideoKey: c.VideoKey, SrtKey: c.SrtKey,
 		DurationMs: c.DurationMs, SizeBytes: c.SizeBytes, Warnings: warnings(c.Warnings), Error: c.Error, Version: c.Version,
-		Draft: c.Draft, DraftRev: c.DraftRev}
+		Draft: c.Draft, DraftRev: c.DraftRev, Text: clipText(c.Text), TextStatus: c.TextStatus, TextError: c.TextError}
+}
+
+func clipText(raw json.RawMessage) *domain.ClipText {
+	var t *domain.ClipText
+	_ = json.Unmarshal(raw, &t)
+	return t
 }
 
 func toVersion(v store.RunClipVersion) domain.ClipVersion {
@@ -263,7 +269,10 @@ func (r Repository) CancelJobs(ctx context.Context, runID, analysisID *string) (
 			return err
 		}
 		requested, err = q.RequestCancelJobs(ctx, store.RequestCancelJobsParams{RunID: runID, AnalysisID: analysisID})
-		return err
+		if err != nil || runID == nil {
+			return err
+		}
+		return q.FailClipTexts(ctx, store.FailClipTextsParams{RunID: *runID, Error: "CANCELED: the run was stopped"})
 	})
 	return canceled, requested, err
 }
@@ -517,6 +526,24 @@ func (r Repository) ClipProgress(ctx context.Context, runID string) (map[string]
 func (r Repository) SetClipDraft(ctx context.Context, clipID string, draft json.RawMessage, rev int32) error {
 	return exec(ctx, r, func(q *store.Queries) error {
 		return q.SetClipDraft(ctx, store.SetClipDraftParams{ID: clipID, Draft: draft, DraftRev: rev})
+	})
+}
+
+func (r Repository) SetClipText(ctx context.Context, runID, clipID string, t domain.ClipText) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.SetClipText(ctx, store.SetClipTextParams{ID: clipID, RunID: runID, Text: jsonOf(t)})
+	})
+}
+
+func (r Repository) PendClipTexts(ctx context.Context, runID string, ids []string) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.PendClipTexts(ctx, store.PendClipTextsParams{RunID: runID, Ids: ids})
+	})
+}
+
+func (r Repository) FailClipTexts(ctx context.Context, runID string, ids []string, msg string) error {
+	return exec(ctx, r, func(q *store.Queries) error {
+		return q.FailClipTexts(ctx, store.FailClipTextsParams{RunID: runID, Ids: ids, Error: msg})
 	})
 }
 
