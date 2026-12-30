@@ -199,7 +199,7 @@ func wire(d Deps) (handlers, Background) {
 		Limits: func(ctx context.Context) jobsdomain.Limits {
 			v, _ := settings.Get(ctx)
 			cd := v.ClipDefaults
-			return jobsdomain.Limits{Defaults: jobsdomain.Settings{Clips: cd.Clips, MinMs: cd.MinMs, MaxMs: cd.MaxMs, Aspect: cd.Aspect, Style: cd.Style, Layout: cd.Layout, Language: cd.Language, Watermark: (*jobsdomain.Watermark)(cd.Watermark)},
+			return jobsdomain.Limits{Defaults: jobsdomain.Settings{Clips: cd.Clips, MinMs: cd.MinMs, MaxMs: cd.MaxMs, Aspect: cd.Aspect, Style: cd.Style, Layout: cd.Layout, Language: cd.Language, Watermark: (*jobsdomain.Watermark)(cd.Watermark), Tighten: cd.Tighten, Hook: cd.Hook},
 				RunsPerUser: v.Queue.RunsPerUser, RunsPerInstall: v.Queue.RunsPerInstall,
 				URLMaxSeconds: v.URLMaxDurationMin * 60, URLMaxBytes: v.URLMaxBytes, LLMMoments: v.Features.LLMMoments}
 		},
@@ -211,6 +211,7 @@ func wire(d Deps) (handlers, Background) {
 			}
 			return out, err
 		},
+		HasLLM: func(ctx context.Context) (bool, error) { return ai.Ready(ctx, aidomain.TaskMoments) },
 		Ping: func(ctx context.Context, id string) (jobsdomain.LLM, error) {
 			sp, err := ai.PingSpec(ctx, id)
 			return jobsdomain.LLM(sp), err

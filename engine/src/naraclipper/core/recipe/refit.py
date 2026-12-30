@@ -21,6 +21,7 @@ from naraclipper.core.recipe.build import build
 from naraclipper.core.recipe.invariants import clip_duration_ms
 
 Span = tuple[int, int]
+PAUSE_MS = 2_500  # a restored part this short keeps the shot before it: a pause put back, not a new scene
 
 
 def kept(segments: list[dict[str, int]], base: list[dict[str, int]]) -> list[Span]:
@@ -118,6 +119,33 @@ def _fit(r: dict[str, Any], dur: int) -> None:
         audio["bleep"] = [{**b, "end_ms": min(b["end_ms"], dur)} for b in audio["bleep"] if b["start_ms"] < dur]
 
 
+def _short(s: Span, dur: int) -> bool:
+    return s[1] - s[0] <= PAUSE_MS and s[0] > 0 and s[1] < dur
+
+
+def kept_shots(old: list[Span], new: list[Span], dur: int) -> list[Span]:
+    """The kept ranges plus the restored pauses between them, whose shot `_hold` filled in."""
+    return sorted([*old, *(s for s in new if _short(s, dur))])
+
+
+def _hold(r: dict[str, Any], spans: list[Span]) -> None:
+    """Carry the camera and layout before each span through it."""
+    from naraclipper.core.render import camera_at
+
+    for a, b in spans:
+        for cam in r.get("camera", {}).values():
+            cx, cy, zoom = camera_at(cam["keyframes"], a - 1)
+            held = [{"t_ms": t, "cx": cx, "cy": cy, "zoom": zoom} for t in dict.fromkeys((a, b - 1))]
+            rest = [k for k in cam["keyframes"] if not a <= k["t_ms"] < b]
+            cam["keyframes"] = sorted([*rest, *held], key=lambda k: k["t_ms"])
+        before = next((ly for ly in r.get("layout", []) if ly["from_ms"] < a <= ly["to_ms"]), None)
+        if before:
+            r["layout"] = sorted(
+                [*_clip_spans(r["layout"], complement([(a, b)], 1 << 40)), {**before, "from_ms": a, "to_ms": b}],
+                key=lambda ly: ly["from_ms"],
+            )
+
+
 def refit(analysis: Path, recipe: dict[str, Any], base: dict[str, Any], layout: str = "auto"
           ) -> tuple[dict[str, Any], list[Warning]]:  # fmt: skip
     out = copy.deepcopy(recipe)
@@ -127,6 +155,7 @@ def refit(analysis: Path, recipe: dict[str, Any], base: dict[str, Any], layout: 
     _fit(out, dur)
     old = kept(segs, base["segments"])
     new = complement(old, dur)
+    _hold(out, [s for s in new if _short(s, dur)])
     if not new:  # nothing new (only trimmed or cut): the editor's recipe is already complete
         out["provenance"] = {**out["provenance"], "created_by": "user", "engine_version": __version__}
         return load(out), []
@@ -139,13 +168,15 @@ def refit(analysis: Path, recipe: dict[str, Any], base: dict[str, Any], layout: 
     words += [w for w in auto["captions"]["words"] if _inside(w["t0_ms"], new)]
     out["captions"]["words"] = sorted(words, key=lambda w: (w["t0_ms"], w["t1_ms"]))
 
+    shot = kept_shots(old, new, dur)
+    new = complement(shot, dur)
     cam = out.get("camera", {}).get(aspect, {"mode": "track_face", "keyframes": []})
     auto_cam = auto["camera"][aspect]
     out["camera"] = {aspect: {
         "mode": "manual" if cam["mode"] == "manual" else "track_face",
-        "keyframes": _keys(cam["keyframes"], auto_cam["keyframes"], old, new, dur),
+        "keyframes": _keys(cam["keyframes"], auto_cam["keyframes"], shot, new, dur),
     }}  # fmt: skip
 
-    out["layout"] = _join(_clip_spans(out.get("layout", []), old) + _clip_spans(auto["layout"], new))
+    out["layout"] = _join(_clip_spans(out.get("layout", []), shot) + _clip_spans(auto["layout"], new))
     out["provenance"] = {**out["provenance"], "created_by": "user", "engine_version": __version__}
     return load(out), warnings

@@ -76,7 +76,7 @@ def capabilities(kinds: list[str]) -> dict[str, Any]:
         "engine_version": __version__,
         "schema_versions": SCHEMA_VERSIONS,
         # render.watermark is no job: it tells the server this engine draws watermarks (D60).
-        "kinds": [*kinds, "render.watermark"] if "render.final" in kinds else kinds,
+        "kinds": [*kinds, *(["render.watermark"] if "render.final" in kinds else []), "render.hook"],
         "gpu": gpu,
         "vram_gb": vram,
         "encoders": encoders,

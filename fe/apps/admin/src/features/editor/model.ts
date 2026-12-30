@@ -204,32 +204,56 @@ export const sameSegs = (a: Segment[], b: Segment[]) =>
   a.length === b.length &&
   a.every((s, i) => s.start_ms === b[i].start_ms && s.end_ms === b[i].end_ms)
 
-/** The recipe moved onto new segments (see the top of this file). */
+/** Shorter than this, what is left of a hook after a cut is not worth playing. */
+export const HOOK_MIN = 500
+
+/** The parts of the clip its hook plays first: the hook's range without what was cut (engine invariants.hook_parts). */
+export function hookParts(hook: ClipRecipe["hook"], segs: Segment[]) {
+  if (!hook) return []
+  const parts = segs.flatMap((s) => {
+    const start_ms = Math.max(s.start_ms, hook.start_ms)
+    const end_ms = Math.min(s.end_ms, hook.end_ms)
+    return end_ms > start_ms ? [{ start_ms, end_ms }] : []
+  })
+  return duration(parts) < HOOK_MIN ? [] : parts
+}
+
+/** What is played: the hook's parts, then the clip (engine retime.with_hook). Overlays keep their times. */
+export function withHook(r: ClipRecipe): ClipRecipe {
+  const parts = hookParts(r.hook, r.segments)
+  if (!parts.length) return r
+  const out = remap({ ...r, hook: null }, [...parts, ...r.segments])
+  return { ...out, overlays: r.overlays }
+}
+
+/** The recipe moved onto new segments (see the top of this file). A hook whose sentence was cut is left out. */
 export function remap(r: ClipRecipe, segs: Segment[]): ClipRecipe {
+  if (r.hook && !hookParts(r.hook, segs).length) r = { ...r, hook: null }
   if (sameSegs(r.segments, segs)) return r
   const ps = pieces(r.segments, segs)
   const dur = duration(segs)
-  const words = r.captions.words.flatMap((w) => {
-    const p = ps.find(
-      (x) => w.t0_ms >= x.a + x.shift && w.t0_ms < x.b + x.shift
-    )
-    if (!p) return []
-    const t0 = w.t0_ms - p.shift
-    return [
-      {
-        ...w,
-        t0_ms: t0,
-        t1_ms: Math.max(t0, Math.min(w.t1_ms - p.shift, p.b)),
-      },
-    ]
-  })
-  const layout = (r.layout ?? []).flatMap((l) =>
-    mapRange(ps, l.from_ms, l.to_ms).map(([from_ms, to_ms]) => ({
-      ...l,
-      from_ms,
-      to_ms,
-    }))
+  // By part, since a hook plays some of them twice.
+  const words = ps.flatMap((p) =>
+    r.captions.words
+      .filter((w) => w.t0_ms >= p.a + p.shift && w.t0_ms < p.b + p.shift)
+      .map((w) => {
+        const t0 = w.t0_ms - p.shift
+        return {
+          ...w,
+          t0_ms: t0,
+          t1_ms: Math.max(t0, Math.min(w.t1_ms - p.shift, p.b)),
+        }
+      })
   )
+  const layout = (r.layout ?? [])
+    .flatMap((l) =>
+      mapRange(ps, l.from_ms, l.to_ms).map(([from_ms, to_ms]) => ({
+        ...l,
+        from_ms,
+        to_ms,
+      }))
+    )
+    .sort((x, y) => x.from_ms - y.from_ms)
   const camera = Object.fromEntries(
     Object.entries(r.camera ?? {}).map(([aspect, cam]) => {
       // Each kept piece is pinned at its edges, so the path never slides across a cut.
@@ -267,12 +291,14 @@ export function remap(r: ClipRecipe, segs: Segment[]): ClipRecipe {
   if (r.audio?.bleep)
     out.audio = {
       ...r.audio,
-      bleep: r.audio.bleep.flatMap((b) =>
-        mapRange(ps, b.start_ms, b.end_ms).map(([start_ms, end_ms]) => ({
-          start_ms,
-          end_ms,
-        }))
-      ),
+      bleep: r.audio.bleep
+        .flatMap((b) =>
+          mapRange(ps, b.start_ms, b.end_ms).map(([start_ms, end_ms]) => ({
+            start_ms,
+            end_ms,
+          }))
+        )
+        .sort((x, y) => x.start_ms - y.start_ms),
     }
   return out
 }

@@ -65,7 +65,21 @@
       "type": [
         "object",
         "null"
-      ]
+      ],
+      "additionalProperties": false,
+      "required": [
+        "start_ms",
+        "end_ms"
+      ],
+      "properties": {
+        "start_ms": {
+          "$ref": "#/$defs/Ms"
+        },
+        "end_ms": {
+          "$ref": "#/$defs/Ms"
+        }
+      },
+      "description": "Source-time range in ms played before the clip starts. What was cut from the clip is left out of it."
     },
     "audio": {
       "$ref": "#/$defs/Audio"

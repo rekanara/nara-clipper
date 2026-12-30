@@ -107,6 +107,8 @@ export function Timeline({
   const mark = watermarkOf(recipe)
   const bar =
     "absolute inset-y-0 truncate rounded-[8px] bg-surface-3 px-2.5 text-left text-xs font-medium aria-pressed:bg-mint-tint aria-pressed:text-mint-text"
+  const empty =
+    "absolute inset-y-0 rounded-[8px] px-2.5 text-xs whitespace-nowrap text-text-muted hover:bg-surface-2"
   return (
     <div
       className="rounded-card bg-surface px-3.5 pt-2 pb-3 select-none"
@@ -242,6 +244,27 @@ export function Timeline({
               />
             ))}
         </div>
+        <div className="relative h-6">
+          <button
+            type="button"
+            data-obj="hook"
+            title={t("editor.obj.hook")}
+            aria-pressed={selected === "hook"}
+            className={recipe.hook ? bar : empty}
+            style={
+              recipe.hook
+                ? {
+                    ...place(recipe.hook.start_ms, recipe.hook.end_ms),
+                    paddingInline: 5,
+                  }
+                : { left: pct(segs[0].start_ms) }
+            }
+            onKeyDown={(e) => e.key === "Enter" && onSelect("hook")}
+          >
+            {recipe.hook ? "" : "+ "}
+            {t("editor.obj.hook")}
+          </button>
+        </div>
         {(["title", "watermark"] as const).map((k) => {
           const end =
             k === "title" ? title && (title.to_ms ?? dur) : mark && dur
@@ -251,11 +274,7 @@ export function Timeline({
                 type="button"
                 data-obj={k}
                 aria-pressed={selected === k}
-                className={
-                  end
-                    ? bar
-                    : "absolute inset-y-0 rounded-[8px] px-2.5 text-xs whitespace-nowrap text-text-muted hover:bg-surface-2"
-                }
+                className={end ? bar : empty}
                 style={
                   end
                     ? span(0, Math.min(end, dur))

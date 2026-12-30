@@ -79,6 +79,21 @@ export function stageMeta(s: StageView): {
 }
 
 /** Engine errors are "CODE: message"; the code is what users can look up. */
+/** Why an AI model could not be used, in words; null: only its own message says. */
+export function aiProblem(error: string | null): MessageKey | null {
+  if (!error) return null
+  if (/credit balance|quota|billing|HTTP 402/i.test(error))
+    return "ai.problem.credit"
+  if (/\b40[13]\b|authentication|invalid.{0,3}api.key/i.test(error))
+    return "ai.problem.key"
+  if (/\b404\b|not_found/i.test(error)) return "ai.problem.model"
+  if (/\b(429|529)\b|overloaded/i.test(error)) return "ai.problem.busy"
+  if (/connection error|urlopen|timed? ?out|refused/i.test(error))
+    return "ai.problem.network"
+  if (/E_LLM_INVALID|invalid answer/i.test(error)) return "ai.problem.answer"
+  return null
+}
+
 export const errorCode = (e: string | null) => e?.split(":")[0] ?? ""
 
 /** Which model picked the run's moments (decision D50): the bare model names, and whether a fallback took over. */

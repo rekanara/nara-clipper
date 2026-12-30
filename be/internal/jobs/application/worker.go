@@ -37,6 +37,8 @@ type Service struct {
 	// LLM resolves the workspace model chain with decrypted keys, in the
 	// order to try (decision D50); empty = heuristics.
 	LLM func(ctx context.Context) ([]domain.LLM, error)
+	// HasLLM tells whether that chain has a model, without using its turn.
+	HasLLM func(ctx context.Context) (bool, error)
 	// Ping resolves the connection a llm.ping job checks; PingDone stores
 	// the result on it (ai module).
 	Ping     func(ctx context.Context, connectionID string) (domain.LLM, error)
@@ -302,8 +304,12 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 				return nil, err
 			}
 		}
-		c.Params = map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "layout": st.Layout, "language": st.Language,
+		params := map[string]any{"clips": st.Clips, "min_ms": st.MinMs, "max_ms": st.MaxMs, "aspect": st.Aspect, "style": st.Style, "layout": st.Layout, "language": st.Language,
 			"llms": llm, "candidates": cands}
+		if needs(j) == domain.CapHook {
+			params["tighten"], params["hook"] = st.Tighten, st.Hook
+		}
+		c.Params = params
 	case domain.KindRender:
 		clip, err := s.Repo.Clip(ctx, *j.ClipID)
 		if err != nil {
@@ -351,6 +357,10 @@ func (s *Service) payload(ctx context.Context, j domain.Job) (*Claimed, error) {
 		}
 	case domain.KindBundle:
 		if err := s.bundlePayload(ctx, j, c); err != nil {
+			return nil, err
+		}
+	case domain.KindWrite:
+		if err := s.textPayload(ctx, j, c); err != nil {
 			return nil, err
 		}
 	case domain.KindPing:

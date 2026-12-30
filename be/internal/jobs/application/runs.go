@@ -26,7 +26,8 @@ func (s *Service) createRun(ctx context.Context, sourceID, key string, st domain
 		return domain.Run{}, false, domain.ErrIdempotencyKey
 	}
 	me := kernel.PrincipalFrom(ctx).ID
-	st.Watermark = s.Limits(ctx).Defaults.Watermark
+	d := s.Limits(ctx).Defaults
+	st.Watermark, st.Tighten, st.Hook = d.Watermark, d.Tighten, d.Hook
 	var run domain.Run
 	var created bool
 	err := s.Tx.Do(ctx, func(ctx context.Context) error {
@@ -105,6 +106,7 @@ type RunView struct {
 	Stages           []Stage    `json:"stages"`
 	Clips            []ClipView `json:"clips"`
 	Bundle           BundleView `json:"bundle"`
+	AIReady          bool       `json:"aiReady"` // a model is connected, so clip texts can be written (D62)
 }
 
 // Stage weights for run progress (plan M5 §6.1).
@@ -153,6 +155,11 @@ func (s *Service) Run(ctx context.Context, id string) (RunView, error) {
 		return v, err
 	}
 	v.SourceName, v.SourceKind, v.SourceDurationMs = src.Filename, src.Kind, src.DurationMs
+	if s.HasLLM != nil {
+		if v.AIReady, err = s.HasLLM(ctx); err != nil {
+			return v, err
+		}
+	}
 	clips, err := s.Repo.Clips(ctx, id)
 	if err != nil {
 		return v, err
@@ -435,6 +442,8 @@ func (s *Service) RetryJob(ctx context.Context, id string) error {
 		switch j.Kind {
 		case domain.KindPing:
 			return nil
+		case domain.KindWrite:
+			return s.Repo.PendClipTexts(ctx, *j.RunID, textClips(j))
 		case domain.KindDownload:
 			return s.Repo.SetSourceStatus(ctx, *j.SourceID, sourceDownloading, nil)
 		case domain.KindMoments, domain.KindRender, domain.KindRefit:
