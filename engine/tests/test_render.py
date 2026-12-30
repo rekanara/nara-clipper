@@ -246,3 +246,29 @@ def test_title_card_wraps_and_centres() -> None:
     card, y = captions.title(long, 1080, 1920, "center", 0.12, 0.08)
     assert card.height <= 1920 // 2
     assert abs(y + card.height / 2 - 960) <= 2
+
+
+def test_hook_plays_first(tmp_path: Path) -> None:
+    """The first second is the clip's own last second; then the clip runs from its start, sound included."""
+    plain = render.render(recipe(), SRC, tmp_path / "plain.mp4", encoder="libx264")
+    r = recipe(hook={"start_ms": 4_010, "end_ms": 5_010})
+    clip = render.render(r, SRC, tmp_path / "hook.mp4", encoder="libx264")
+    info = probe(clip.video)
+    assert int(next(s for s in info["streams"] if s["codec_type"] == "video")["nb_read_frames"]) == 150
+    assert abs(float(info["format"]["duration"]) - 5.0) <= 1 / 30
+    for at, same, name in ((0, 3, "hook"), (1, 0, "start")):
+        cut = [tmp_path / f"{name}-{x}.mkv" for x in ("a", "b")]
+        for f, video, t in ((cut[0], clip.video, at), (cut[1], plain.video, same)):
+            ffmpeg.run(["-ss", str(t), "-i", str(video), "-t", "0.9", "-an", "-c:v", "ffv1", str(f)], 60)
+        assert _ssim_min(cut[0], cut[1], tmp_path / "ssim.log") >= 0.97
+
+
+def test_many_cuts_keep_picture_and_sound_together(tmp_path: Path) -> None:
+    segs = [{"start_ms": t, "end_ms": t + 215} for t in range(0, 5_900, 300)]  # 6.45 frames each
+    r = recipe(segments=segs, captions={"style": "bersih", "position": "lower_safe", "words": []})
+    total = sum(s["end_ms"] - s["start_ms"] for s in segs)
+    r["camera"]["9:16"]["keyframes"] = [KF0]
+    r["layout"] = []
+    info = probe(render.render(r, SRC, tmp_path / "clip.mp4", encoder="libx264").video)
+    seconds = [float(s["duration"]) for s in info["streams"]]
+    assert all(abs(x - total / 1000) <= 0.04 for x in seconds)

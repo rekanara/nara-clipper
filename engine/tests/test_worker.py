@@ -158,7 +158,10 @@ def test_suggest_with_candidates_skips_selection(tmp_path: Path, monkeypatch: py
         "method": "llm",
     }
     params = {"aspect": "1:1", "style": "kotak", "candidates": [cand]}
-    out = stage.run(_job(tmp_path, "moments.suggest", params))["result"]
+    job = _job(tmp_path, "moments.suggest", params)
+    (job / "in" / "transcript.json").write_text(json.dumps({"language": "id", "speech": [], "segments": []}))
+    (job / "in" / "signals.json").write_text(json.dumps({"hop_ms": 100, "energy_db": []}))
+    out = stage.run(job)["result"]
     assert built == [([{"start_ms": 1000, "end_ms": 31_000}], "1:1", "kotak")]
     c = out["clips"][0]
     assert (c["start_ms"], c["end_ms"], c["title"], c["method"], c["recipe"]) == (1000, 31_000, "T", "llm", {"r": 1})
@@ -372,6 +375,6 @@ def test_download_progress_counts_the_files_on_disk(tmp_path: Path, monkeypatch:
     assert seen == [0.25]
 
 
-def test_render_workers_say_they_draw_watermarks() -> None:
-    assert "render.watermark" in loop.capabilities(["render.final"])["kinds"]
-    assert loop.capabilities(["llm.ping"])["kinds"] == ["llm.ping"]
+def test_workers_say_what_they_draw() -> None:
+    assert loop.capabilities(["render.final"])["kinds"] == ["render.final", "render.watermark", "render.hook"]
+    assert loop.capabilities(["moments.suggest"])["kinds"] == ["moments.suggest", "render.hook"]

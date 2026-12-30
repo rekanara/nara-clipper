@@ -14,6 +14,7 @@ import {
 } from "@app/ui/components/dialog"
 import { workersApi } from "@/features/workers/api"
 import { errorText, fmtDateTime, useLocale, useT } from "@/i18n"
+import { copyText } from "@/lib/copy"
 import { useAuth } from "@/lib/auth-context"
 
 // The worker reaches the server at the address the browser uses. GPU image by
@@ -33,9 +34,9 @@ function CommandBlock({ token, shown }: { token: string; shown: string }) {
         aria-label={t("workers.copy")}
         className="shrink-0 opacity-80 hover:opacity-100"
         onClick={() =>
-          void navigator.clipboard
-            .writeText(command(token))
-            .then(() => toast.success(t("workers.copied")))
+          void copyText(command(token)).then(
+            (ok) => ok && toast.success(t("workers.copied"))
+          )
         }
       >
         <CopyIcon className="size-4" />

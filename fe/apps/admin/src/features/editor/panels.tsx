@@ -14,8 +14,15 @@ import type {
   LayoutSpan,
   Segment,
 } from "@app/contracts"
-import { errorText, fmtDateTime, fmtDuration, useLocale, useT } from "@/i18n"
-import { editorApi, fetchFaces } from "./api"
+import {
+  errorText,
+  fmtDateTime,
+  fmtDuration,
+  useLocale,
+  fmtNumber,
+  useT,
+} from "@/i18n"
+import { editorApi, fetchFaces, type SourceWord } from "./api"
 import {
   facecamRect,
   facesIn,
@@ -31,7 +38,8 @@ import {
   type Title,
 } from "./edits"
 import { cropRect } from "./frame"
-import { cameraAt, pieces, toSource } from "./model"
+import { cameraAt, nearestClip, pieces, toClip, toSource } from "./model"
+import { cutOut, isCut, putBack, type Cut } from "./tighten"
 
 const pill = (on: boolean) => ({
   "aria-pressed": on,
@@ -448,11 +456,11 @@ const SHOW = [2000, 3000, 5000, null]
 
 export function TitlePanel({
   base,
-  aiTitle,
+  choices,
   onChange,
 }: {
   base: ClipRecipe
-  aiTitle: string
+  choices: string[]
   onChange: (r: ClipRecipe) => void
 }) {
   const t = useT()
@@ -464,9 +472,9 @@ export function TitlePanel({
   })
   const v: Title = cur ?? { text: "", ...opts }
   const { text } = v
-  const set = (next: Title) => {
+  const set = (next: Title, meta = base.meta) => {
     setOpts({ to_ms: next.to_ms, anchor: next.anchor })
-    onChange(setTitle(base, next))
+    onChange({ ...setTitle(base, next), meta })
   }
   return (
     <Card title={t("editor.obj.title")} help={t("editor.title.help")}>
@@ -481,15 +489,26 @@ export function TitlePanel({
           onChange={(e) => set({ ...v, text: e.target.value })}
         />
       </label>
-      {aiTitle && (
-        <button
-          type="button"
-          className="nc-pill mt-3 h-9 text-[13px]"
-          disabled={text === aiTitle}
-          onClick={() => set({ ...v, text: aiTitle })}
-        >
-          {t("editor.title.useAi")}
-        </button>
+      {choices.length > 0 && (
+        <div className="mt-3">
+          <Label>{t("editor.title.choices")}</Label>
+          <div className="grid gap-2">
+            {choices.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={text === c}
+                className="nc-pill h-auto min-h-9 rounded-thumb py-2 text-left text-[13px] leading-snug whitespace-normal"
+                // The chosen title names the clip too.
+                onClick={() =>
+                  set({ ...v, text: c }, { ...base.meta, title: c })
+                }
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       <div>
         <div>
@@ -525,6 +544,212 @@ export function TitlePanel({
           </div>
         </div>
       </div>
+    </Card>
+  )
+}
+
+// --- pauses -----------------------------------------------------------------
+
+/** Pauses and fillers of the clip, each cut or kept on its own (plan M15). */
+export function TightenPanel({
+  cuts,
+  segs,
+  state,
+  onSegs,
+  onListen,
+}: {
+  cuts: Cut[]
+  segs: Segment[]
+  state: "loading" | "ready" | "error"
+  onSegs: (s: Segment[]) => void
+  onListen: (sourceMs: number) => void
+}) {
+  const t = useT()
+  const locale = useLocale()
+  const secs = (n: number) => fmtNumber(locale, n, 1)
+  const out = cuts.filter((c) => isCut(segs, c))
+  const loose = cuts.filter((c) => c.kind !== "sound" && !out.includes(c))
+  const ms = (cs: Cut[]) => cs.reduce((n, c) => n + c.end_ms - c.start_ms, 0)
+  return (
+    <Card title={t("editor.tighten.title")} help={t("editor.tighten.help")}>
+      {state !== "ready" ? (
+        <p className="text-sm text-text-muted">
+          {t(state === "error" ? "editor.tighten.error" : "common.loading")}
+        </p>
+      ) : !cuts.length ? (
+        <p className="text-sm text-text-muted">{t("editor.tighten.none")}</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px] disabled:opacity-40"
+              disabled={!loose.length}
+              onClick={() => onSegs(cutOut(segs, loose))}
+            >
+              {t("editor.tighten.all", { n: loose.length })}
+            </button>
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px] disabled:opacity-40"
+              disabled={!out.length}
+              onClick={() => onSegs(putBack(segs, out))}
+            >
+              {t("editor.tighten.restoreAll")}
+            </button>
+          </div>
+          {out.length > 0 && (
+            <p className="mt-3 text-[13px] text-text-muted" aria-live="polite">
+              {t("editor.tighten.saved", {
+                n: out.length,
+                s: secs(ms(out) / 1000),
+              })}
+            </p>
+          )}
+          <ul className="mt-2 grid">
+            {cuts.map((c) => {
+              const gone = out.includes(c)
+              const at = fmtDuration(nearestClip(segs, c.start_ms))
+              const what = t(`editor.tighten.${c.kind}`)
+              return (
+                <li
+                  key={c.start_ms}
+                  className="flex items-center gap-2 border-t border-surface-2 py-1.5 text-[13px] first:border-0"
+                >
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-baseline gap-2 rounded-[8px] px-1.5 py-1.5 text-left hover:bg-surface-2"
+                    title={t("editor.tighten.listen")}
+                    aria-label={`${t("editor.tighten.listen")}: ${at} ${what}`}
+                    onClick={() => onListen(c.start_ms - 1000)}
+                  >
+                    <span className="text-text-muted tabular-nums">{at}</span>
+                    <span className={gone ? "line-through opacity-60" : ""}>
+                      {what}
+                    </span>
+                    <span className="ml-auto whitespace-nowrap text-text-muted tabular-nums">
+                      {t("editor.tighten.sec", {
+                        s: secs((c.end_ms - c.start_ms) / 1000),
+                      })}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="nc-pill h-8 flex-none px-3 text-xs"
+                    aria-label={`${t(gone ? "editor.word.restore" : "editor.word.cut")}: ${at} ${what}`}
+                    onClick={() =>
+                      onSegs(gone ? putBack(segs, [c]) : cutOut(segs, [c]))
+                    }
+                  >
+                    {t(gone ? "editor.word.restore" : "editor.word.cut")}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </Card>
+  )
+}
+
+// --- hook -------------------------------------------------------------------
+
+/** The sentence played before the clip starts (plan M15). */
+export function HookPanel({
+  hook,
+  suggested,
+  words,
+  segs,
+  noWorker,
+  onChange,
+  onListen,
+  onPlay,
+}: {
+  hook: ClipRecipe["hook"]
+  suggested: { start_ms: number; end_ms: number; text: string } | null
+  words: SourceWord[]
+  segs: Segment[]
+  noWorker: boolean
+  onChange: (h: { start_ms: number; end_ms: number } | null) => void
+  onListen: (sourceMs: number) => void
+  onPlay: () => void
+}) {
+  const t = useT()
+  const locale = useLocale()
+  const secs = (n: number) => fmtNumber(locale, n, 1)
+  const text = (h: Segment) =>
+    words
+      .filter((w) => {
+        const mid = (w.t0_ms + w.t1_ms) / 2
+        return h.start_ms <= mid && mid < h.end_ms && toClip(segs, mid) != null
+      })
+      .map((w) => w.text)
+      .join(" ")
+  const used =
+    hook?.start_ms === suggested?.start_ms && hook?.end_ms === suggested?.end_ms
+  return (
+    <Card title={t("editor.hook.title")} help={t("editor.hook.help")}>
+      {noWorker && (
+        <p className="mb-3 rounded-[14px] bg-coral-tint px-3 py-2.5 text-[13px] text-coral-text">
+          {t("editor.hook.noWorker")}
+        </p>
+      )}
+      {hook && (
+        <>
+          <Label>
+            {t("editor.hook.now", {
+              s: secs((hook.end_ms - hook.start_ms) / 1000),
+            })}
+          </Label>
+          <p className="rounded-thumb bg-mint-tint px-3 py-2.5 text-sm text-mint-text">
+            {text(hook)}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px]"
+              onClick={onPlay}
+            >
+              {t("editor.play")}
+            </button>
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px]"
+              onClick={() => onChange(null)}
+            >
+              {t("editor.hook.remove")}
+            </button>
+          </div>
+        </>
+      )}
+      {suggested && !(hook && used) && (
+        <>
+          <Label>{t("editor.hook.suggested")}</Label>
+          <p className="rounded-thumb bg-surface-2 px-3 py-2.5 text-sm">
+            {suggested.text}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px]"
+              onClick={() => onChange(suggested)}
+            >
+              {t("editor.hook.use")}
+            </button>
+            <button
+              type="button"
+              className="nc-pill h-9 text-[13px]"
+              onClick={() => onListen(suggested.start_ms)}
+            >
+              {t("editor.tighten.listen")}
+            </button>
+          </div>
+        </>
+      )}
+      <p className="mt-4 text-[13px] text-text-muted">
+        {t(suggested || hook ? "editor.hook.other" : "editor.hook.none")}
+      </p>
     </Card>
   )
 }

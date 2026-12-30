@@ -20,6 +20,7 @@ describe("engine ports", () => {
       [[3]],
       [[4]],
     ])
+    expect(paginate(words, 40, 200).map((p) => p.lines)[0]).toEqual([[0]])
     expect(maxChars(1080, 1920)).toBe(22)
   })
   it("crops the largest output-aspect box, clamped inside the source", () => {

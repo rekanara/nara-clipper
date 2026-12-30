@@ -99,8 +99,9 @@ WHERE status = 'QUEUED' AND (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.na
 UPDATE jobs SET cancel_requested = true
 WHERE status IN ('CLAIMED', 'RUNNING') AND (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.narg(analysis_id));
 
+-- llm.write touches no file and its late result is dropped, so nothing waits for it.
 -- name: CountActiveJobs :one
-SELECT count(*) FROM jobs WHERE status IN ('QUEUED', 'CLAIMED', 'RUNNING') AND (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.narg(analysis_id));
+SELECT count(*) FROM jobs WHERE status IN ('QUEUED', 'CLAIMED', 'RUNNING') AND kind <> 'llm.write' AND (run_id = sqlc.narg(run_id) OR analysis_id = sqlc.narg(analysis_id));
 
 -- name: StageJobs :many
 SELECT kind, status, progress, chunk_index FROM jobs
@@ -203,8 +204,8 @@ UPDATE clip_run SET bundle_hash = NULL, bundle_key = NULL, bundle_at = NULL WHER
 SELECT * FROM jobs WHERE dedup_key = $1 ORDER BY created_at DESC LIMIT 1;
 
 -- name: InsertRunClip :exec
-INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16);
+INSERT INTO run_clip (id, tenant_id, run_id, rank, start_ms, end_ms, score, title, reason, hashtags, method, recipe, status, error, warnings, model, hook)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);
 
 -- name: ListRunClips :many
 SELECT * FROM run_clip WHERE run_id = $1 ORDER BY rank;
@@ -276,6 +277,17 @@ WHERE clip_id = $1 AND status IN ('QUEUED', 'CLAIMED', 'RUNNING');
 
 -- name: SetClipDraft :exec
 UPDATE run_clip SET draft = sqlc.narg(draft), draft_rev = sqlc.arg(draft_rev) WHERE id = sqlc.arg(id);
+
+-- name: SetClipText :exec
+UPDATE run_clip SET text = sqlc.arg(text), text_status = 'READY', text_error = NULL WHERE id = sqlc.arg(id) AND run_id = sqlc.arg(run_id);
+
+-- name: PendClipTexts :exec
+UPDATE run_clip SET text_status = 'PENDING', text_error = NULL WHERE run_id = sqlc.arg(run_id) AND id = ANY(sqlc.arg(ids)::text[]);
+
+-- ids NULL: every clip of the run.
+-- name: FailClipTexts :exec
+UPDATE run_clip SET text_status = 'FAILED', text_error = sqlc.arg(error)::text
+WHERE run_id = sqlc.arg(run_id) AND text_status = 'PENDING' AND (sqlc.narg(ids)::text[] IS NULL OR id = ANY(sqlc.narg(ids)::text[]));
 
 -- name: DeleteRunClip :exec
 DELETE FROM run_clip WHERE id = $1;

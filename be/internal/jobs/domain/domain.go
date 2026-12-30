@@ -24,8 +24,9 @@ import (
 // only workers that list it in capabilities.kinds are given; 1.1 and 1.2
 // workers keep rendering (plan M11 A11). 1.4 changed nothing in the contract.
 // 1.5 draws watermarks; recipes with one go only to workers that list
-// CapWatermark in capabilities.kinds (D60).
-var EngineLines = []string{"1.1", "1.2", "1.3", "1.4", "1.5"}
+// CapWatermark in capabilities.kinds (D60). 1.7 plays an opening hook and
+// tightens pauses, announced the same way with CapHook (D63).
+var EngineLines = []string{"1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"}
 
 // AnalysisLine keys stored analyses. It moves only when stage artifacts
 // change shape; 1.1 reads 1.0 analyses as they are, so no re-transcription
@@ -49,13 +50,19 @@ const (
 	// KindRefit finishes an edited recipe whose segments changed (D56). Only
 	// workers that list it claim it (engine 1.3+).
 	KindRefit = "recipe.refit"
+	// KindWrite writes the text to post clips with (D62, engine 1.6+).
+	KindWrite = "llm.write"
 )
 
 // CapWatermark is not a job kind: engines that draw watermarks (1.5+) list it
 // with their kinds, and jobs whose params.needs names it wait for one of them.
 const CapWatermark = "render.watermark"
 
-var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing, KindRefit}
+// CapHook is the same for engines that play an opening hook and tighten
+// pauses (1.7+). They draw watermarks too, so it covers CapWatermark.
+const CapHook = "render.hook"
+
+var Kinds = []string{KindDownload, KindPrepare, KindTranscribe, KindVision, KindAlign, KindMoments, KindRender, KindBundle, KindPing, KindRefit, KindWrite}
 
 // BundleTTL is how long a run's ZIP is kept (PRD 6.5 "Siklus penyimpanan").
 const BundleTTL = 7 * 24 * time.Hour
@@ -97,6 +104,9 @@ const (
 	ClipReady     = "READY"
 	ClipFailed    = "FAILED"
 )
+
+// TextPending is the clip text status while a llm.write job is queued or runs.
+const TextPending = "PENDING"
 
 // Queue timing (decision M5 A6).
 const (
@@ -162,6 +172,9 @@ var (
 	ErrClipNotEditable    = kernel.E(kernel.Conflict, "CLIP_NOT_EDITABLE", "This clip cannot be edited while its run is in this state")
 	ErrClipVersionMissing = kernel.E(kernel.NotFound, "CLIP_VERSION_NOT_FOUND", "Clip version not found")
 	ErrClipNoDraft        = kernel.E(kernel.Conflict, "CLIP_NO_DRAFT", "The clip has no changes to render")
+	ErrClipTextPending    = kernel.E(kernel.Conflict, "CLIP_TEXT_PENDING", "The text of this clip is already being written")
+	ErrClipNoSpeech       = kernel.E(kernel.Conflict, "CLIP_NO_SPEECH", "This clip has no speech to write about")
+	ErrAINotConnected     = kernel.E(kernel.Conflict, "AI_NOT_CONNECTED", "Connect an AI model first")
 	ErrClipBusy           = kernel.E(kernel.Conflict, "CLIP_BUSY", "Wait for the clip to finish rendering")
 	ErrWatermarkInvalid   = kernel.E(kernel.Invalid, "WATERMARK_INVALID", "The watermark must be a PNG, JPG or WebP image of at most 5 MB")
 	ErrWatermarkNotFound  = kernel.E(kernel.NotFound, "WATERMARK_NOT_FOUND", "Watermark not found")
@@ -294,6 +307,10 @@ type Settings struct {
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
 	// Watermark is the install's default when the run was made; nil = none.
 	Watermark *Watermark `json:"watermark"`
+	// Tighten and Hook are the install's too: cut silent pauses and open with
+	// the suggested sentence (D63).
+	Tighten bool `json:"tighten"`
+	Hook    bool `json:"hook"`
 }
 
 func DefaultSettings() Settings {
@@ -381,6 +398,38 @@ type Clip struct {
 	Error      *string         `json:"error"`
 	Draft      json.RawMessage `json:"-"` // a Draft not rendered yet (D60)
 	DraftRev   int32           `json:"-"`
+	Text       *ClipText       `json:"text"`       // to post it with (D62); kept while a rewrite is pending or failed
+	TextStatus string          `json:"textStatus"` // NONE | PENDING | READY | FAILED
+	TextError  *string         `json:"textError"`
+	Hook       *Hook           `json:"hook"` // the suggested opening (D63); nil: none found, or an engine before 1.7
+}
+
+// Hook is a sentence of the clip worth opening with, in source time.
+type Hook struct {
+	StartMs int64  `json:"start_ms"`
+	EndMs   int64  `json:"end_ms"`
+	Text    string `json:"text"`
+}
+
+// ClipText is what an AI model wrote for posting a clip.
+type ClipText struct {
+	Titles   []string `json:"titles"`
+	Caption  string   `json:"caption"`
+	Hashtags []string `json:"hashtags"`
+	Model    string   `json:"model"`
+}
+
+// Check bounds what a worker sent: the engine already cut it to size.
+func (t ClipText) Check() error {
+	if len(t.Titles) == 0 || len(t.Titles) > 5 || t.Caption == "" || len(t.Caption) > 4000 || len(t.Hashtags) > 10 || len(t.Model) > 500 {
+		return ErrJobOutput.WithDetail("clip text")
+	}
+	for _, s := range slices.Concat(t.Titles, t.Hashtags) {
+		if s == "" || len(s) > 1000 {
+			return ErrJobOutput.WithDetail("clip text")
+		}
+	}
+	return nil
 }
 
 // Draft is what the editor autosaves: the edited recipe, and the recipe over
@@ -502,6 +551,9 @@ type Repository interface {
 	UpdateClip(ctx context.Context, c Clip) error
 	LockClip(ctx context.Context, id string) (Clip, error)
 	SetClipRecipe(ctx context.Context, c Clip) error // recipe, version, title, status, warnings; clears error
+	SetClipText(ctx context.Context, runID, clipID string, t ClipText) error
+	PendClipTexts(ctx context.Context, runID string, ids []string) error
+	FailClipTexts(ctx context.Context, runID string, ids []string, msg string) error // the pending ones; nil ids: all of the run
 	InsertClipVersion(ctx context.Context, clipID string, v ClipVersion) error
 	ClipVersion(ctx context.Context, clipID string, version int32) (ClipVersion, error)
 	BaseVersion(ctx context.Context, clipID string, below int32) (ClipVersion, error) // newest finished version below
@@ -537,7 +589,7 @@ type Storage interface {
 	Put(ctx context.Context, key string, body []byte, contentType string) error
 }
 
-// LLM is one entry of the model chain handed to a moments.suggest job, or
+// LLM is one entry of the model chain handed to a moments.suggest or llm.write job, or
 // the connection a llm.ping job checks.
 type LLM struct {
 	Protocol string  `json:"protocol"`

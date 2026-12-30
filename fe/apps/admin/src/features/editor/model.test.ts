@@ -7,6 +7,7 @@ import {
   add,
   cameraAt,
   duration,
+  hookParts,
   newParts,
   remap,
   setEdge,
@@ -15,6 +16,7 @@ import {
   toSource,
   moveSegEdge,
   nearestClip,
+  withHook,
 } from "./model"
 
 const seg = (start_ms: number, end_ms: number) => ({ start_ms, end_ms })
@@ -153,5 +155,39 @@ describe("trimming on the timeline", () => {
   })
   it("leaves the recipe as it is when no segment changed", () => {
     expect(remap(base, [...base.segments])).toBe(base)
+  })
+})
+
+describe("hook", () => {
+  const hook = { start_ms: 13_000, end_ms: 15_000 }
+  const hooked = { ...base, hook }
+
+  it("plays its parts first, then the whole clip", () => {
+    const r = withHook(hooked)
+    expect(r.segments).toEqual([seg(13_000, 15_000), seg(10_000, 20_000)])
+    expect(r.captions.words.map((w) => w.text)).toEqual([
+      "fixed",
+      "w4",
+      ...base.captions.words.map((w) => w.text),
+    ])
+    expect(r.captions.words[2].t0_ms).toBe(2_000)
+    expect(cameraAt(r.camera!["9:16"]!.keyframes, 0)[0]).toBeCloseTo(0.32)
+    expect(cameraAt(r.camera!["9:16"]!.keyframes, 2_000)[0]).toBeCloseTo(0.2)
+    expect(r.layout!.map((l) => [l.from_ms, l.to_ms])).toEqual([
+      [0, 2_000],
+      [2_000, 8_000],
+      [8_000, 12_000],
+    ])
+    expect(r.overlays).toEqual(base.overlays)
+    expect(withHook(base)).toBe(base)
+  })
+
+  it("loses what is cut, and goes when its sentence does", () => {
+    const some = remap(hooked, subtract(base.segments, 13_500, 14_000))
+    expect(some.hook).toEqual(hook)
+    expect(duration(hookParts(some.hook, some.segments))).toBe(1_500)
+    const gone = subtract(base.segments, 13_100, 15_000)
+    expect(remap(hooked, gone).hook).toBeNull()
+    expect(remap({ ...hooked, segments: gone as never }, gone).hook).toBeNull()
   })
 })

@@ -46,7 +46,13 @@ export interface ClipRecipe {
   layout?: LayoutSpan[];
   captions: Captions;
   overlays?: Overlay[];
-  hook?: {} | null;
+  /**
+   * Source-time range in ms played before the clip starts. What was cut from the clip is left out of it.
+   */
+  hook?: {
+    start_ms: Ms;
+    end_ms: Ms;
+  } | null;
   audio?: Audio;
   meta: Meta;
   provenance: Provenance;

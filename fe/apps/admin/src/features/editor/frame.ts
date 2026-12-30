@@ -7,7 +7,7 @@
 
 import type { ClipRecipe, LayoutSpan, Rect, Word } from "@app/contracts"
 import { WATERMARK_DEFAULTS } from "./edits"
-import { cameraAt } from "./model"
+import { cameraAt, duration } from "./model"
 
 // engine/src/naraclipper/core/recipe/presets.py
 const SAFE: Record<string, [top: number, bottom: number, side: number]> = {
@@ -87,7 +87,8 @@ export const maxChars = (w: number, h: number) => {
 }
 
 /** engine captions.paginate */
-export function paginate(words: Word[], limit: number): Page[] {
+/** `hookMs`: where the opening hook ends; its sentence and the clip never share a page. */
+export function paginate(words: Word[], limit: number, hookMs = 0): Page[] {
   const pages: Page[] = []
   let lines: number[][] = []
   const flush = () => {
@@ -105,7 +106,11 @@ export function paginate(words: Word[], limit: number): Page[] {
     if (lines.length) {
       const last = lines[lines.length - 1]
       const prev = words[last[last.length - 1]]
-      if (w.t0_ms - prev.t1_ms > PAUSE_MS || BREAK_AFTER.test(prev.text))
+      if (
+        w.t0_ms - prev.t1_ms > PAUSE_MS ||
+        BREAK_AFTER.test(prev.text) ||
+        (prev.t0_ms < hookMs && hookMs <= w.t0_ms)
+      )
         flush()
     }
     if (lines.length) {
@@ -368,7 +373,14 @@ export type Boxes = Partial<Record<"title" | "caption" | "watermark", Box>>
 /** Caption pages of a recipe, computed once per edit. */
 export function pagesOf(r: ClipRecipe) {
   const o = r.outputs[0]
-  return paginate(r.captions.words, maxChars(o.width, o.height))
+  // Only a hook makes the source time step back (model.withHook).
+  const segs = r.segments
+  const i = segs.findIndex((s, i) => i > 0 && s.start_ms < segs[i - 1].end_ms)
+  return paginate(
+    r.captions.words,
+    maxChars(o.width, o.height),
+    i > 0 ? duration(segs.slice(0, i)) : 0
+  )
 }
 
 /**
