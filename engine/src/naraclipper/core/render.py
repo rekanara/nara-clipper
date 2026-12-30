@@ -25,8 +25,9 @@ import numpy.typing as npt
 from naraclipper.core import cache, captions, ffmpeg, media, watermark
 from naraclipper.core.errors import Code, EngineError, Warning
 from naraclipper.core.recipe import load
-from naraclipper.core.recipe.invariants import clip_duration_ms
+from naraclipper.core.recipe.invariants import clip_duration_ms, video_duration_ms
 from naraclipper.core.recipe.presets import PRESETS
+from naraclipper.core.recipe.retime import with_hook
 
 Frame = npt.NDArray[np.uint8]
 XFADE_S = 0.02
@@ -222,6 +223,8 @@ def render_audio(src: Path, segs: list[dict[str, Any]], lufs: float, clip_s: flo
 
 
 def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: str, marks: dict[str, str]) -> None:
+    hook_ms = video_duration_ms(recipe) - clip_duration_ms(recipe)
+    recipe = with_hook(recipe)
     source, out_dir = Path(src), Path(dst)
     o = next(x for x in recipe["outputs"] if x["aspect"] == aspect)
     preset = PRESETS[o["preset"]]
@@ -238,7 +241,7 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
     cap = recipe["captions"]
     words = captions.words_from(recipe)
     band = captions.band(ow, oh, cap["position"], preset.safe_top, preset.safe_bottom, preset.safe_side)
-    events = [(t, np.asarray(im) if im else None) for t, im in captions.timeline(words, cap["style"], band)]
+    events = [(t, np.asarray(im) if im else None) for t, im in captions.timeline(words, cap["style"], band, hook_ms)]
     # Titles and watermarks (plan M11 A2b, D60), the watermark on top; other overlay types are not drawn yet.
     cards = []
     for ov in sorted(recipe.get("overlays", []), key=lambda x: x["type"] == "watermark"):
@@ -257,7 +260,7 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
         cards.append((ov["from_ms"], clip_ms if ov["to_ms"] is None else ov["to_ms"], np.asarray(card), y))
     keyframes = recipe.get("camera", {}).get(aspect, {}).get("keyframes", [])
     spans = recipe.get("layout", [])
-    (out_dir / "clip.srt").write_text(captions.srt(words, captions.paginate(words, band.chars)))
+    (out_dir / "clip.srt").write_text(captions.srt(words, captions.paginate(words, band.chars, hook_ms)))
 
     _, extra = next(e for e in ENCODERS if e[0] == encoder)
     enc = subprocess.Popen(
@@ -284,9 +287,11 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
 
     def source_frames() -> Iterator[bytes]:
         """Exactly `total` source frames at the output fps; a segment the decoder ends early repeats its last frame."""
-        n, buf = 0, b""
+        n, at, buf = 0, 0, b""
         for s in segs:
-            want = round(s["end_ms"] * fps / 1000) - round(s["start_ms"] * fps / 1000)
+            # Counted from the start of the clip: rounding each segment would drift from the sound over many cuts.
+            at += s["end_ms"] - s["start_ms"]
+            want = round(at * fps / 1000) - n
             args = [
                 "-ss",
                 f"{s['start_ms'] / 1000:.3f}",
@@ -298,6 +303,8 @@ def _render(recipe: dict[str, Any], src: str, aspect: str, encoder: str, dst: st
                 str(want),
             ]
             got = 0
+            if want <= 0:
+                continue
             for buf in ffmpeg.frames(args, sw, sh, limit):
                 got += 1
                 yield buf
@@ -363,7 +370,7 @@ def render(recipe: Any, source: Path, out: Path, aspect: str | None = None, enco
             with cache.build("render", k) as d:
                 cache.isolated(
                     _render, r, str(source), aspect, encoder, str(d), marks,
-                    timeout=timeout_s(clip_duration_ms(r), encoder),
+                    timeout=timeout_s(video_duration_ms(r), encoder),
                 )  # fmt: skip
             hit = cache.stage_dir("render", k)
         except EngineError as e:

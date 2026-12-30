@@ -234,6 +234,12 @@ func (s *Service) DeleteModel(ctx context.Context, id string) error {
 	})
 }
 
+// Ready tells whether a task has a model, without moving the rotation.
+func (s *Service) Ready(ctx context.Context, task string) (bool, error) {
+	rows, err := s.Repo.Chain(ctx, task)
+	return len(rows) > 0, err
+}
+
 // Chain is the ordered model list for a task with decrypted keys, for a
 // worker (decision M5 A13, D50). The first entry is the least recently used
 // model of the top priority; it is marked used so the next run starts with

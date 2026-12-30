@@ -30,6 +30,7 @@ KINDS = [
     "bundle.zip",
     "llm.ping",
     "recipe.refit",
+    "llm.write",
 ]
 FATAL = {Code.MEDIA_UNSUPPORTED, Code.TOO_SHORT}  # retrying cannot help (PRD 6.4)
 
@@ -100,6 +101,13 @@ def _ping(p: dict[str, Any]) -> dict[str, Any]:
     return ping(llm(p["llm"]))
 
 
+def write(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
+    """Titles, caption and hashtags to post the clips with (plan M14)."""
+    from naraclipper.core.moments.texts import write as run
+
+    return {"clips": run(p["clips"], p.get("video") or "", [llm(x) for x in p.get("llms") or []])}
+
+
 def _kept(c: dict[str, Any], language: str) -> Any:
     from naraclipper.core import moments
 
@@ -113,7 +121,9 @@ def _kept(c: dict[str, Any], language: str) -> Any:
 
 def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     from naraclipper.core import moments
+    from naraclipper.core.moments import hook, sentences
     from naraclipper.core.recipe.build import build
+    from naraclipper.core.tighten import tighten
 
     settings = moments.Settings(int(p.get("clips", 10)), int(p.get("min_ms", 30_000)), int(p.get("max_ms", 60_000)))
     if p.get("candidates"):  # rerun with only a new aspect or style: keep the moments (decision M6 A7)
@@ -121,6 +131,9 @@ def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
     else:
         # The model chain in order (decision D50); none = offline heuristics (decision M3 A2).
         picked = moments.pick(i, settings, [llm(x) for x in p.get("llms") or []])
+    transcript, signals = (json.loads((i / f).read_text()) for f in ("transcript.json", "signals.json"))
+    sents = sentences.split(transcript)
+    given = {(int(c["start_ms"]), int(c["end_ms"])): c.get("hook") for c in p.get("candidates") or []}
     clips = []
     for rank, m in enumerate(picked.moments, 1):
         recipe, warns = build(
@@ -135,10 +148,15 @@ def suggest(i: Path, o: Path, p: dict[str, Any]) -> dict[str, Any]:
             moment_id=m.id,
             layout=p.get("layout") or "auto",
         )
+        opening = given.get((m.start_ms, m.end_ms)) or hook.suggest(sents, m.start_ms, m.end_ms, m.quote)
+        if p.get("hook") and opening:
+            recipe["hook"] = {k: opening[k] for k in ("start_ms", "end_ms")}
+        if p.get("tighten"):
+            recipe = tighten(recipe, transcript, signals, settings.min_ms)
         clips.append(
             {"rank": rank, "start_ms": m.start_ms, "end_ms": m.end_ms, "score": m.score, "title": m.title,
              "reason": m.reason, "hashtags": m.hashtags, "method": m.method, "model": m.model, "recipe": recipe,
-             "warnings": _ws(warns)}
+             "hook": opening, "warnings": _ws(warns)}
         )  # fmt: skip
     return {"clips": clips, "warnings": _ws(picked.warnings)}
 
@@ -192,6 +210,7 @@ HANDLERS: dict[str, Callable[[Path, Path, dict[str, Any]], dict[str, Any]]] = {
     "bundle.zip": bundle,
     "llm.ping": lambda i, o, p: _ping(p),
     "recipe.refit": refit,
+    "llm.write": write,
 }
 
 

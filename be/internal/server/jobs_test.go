@@ -191,7 +191,7 @@ func TestWorkerAuthAndVersion(t *testing.T) {
 	old["engine_version"] = "1.0.3"
 	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
 	// 1.2 kept the worker contract and 1.3 only added recipe.refit: workers from 1.1 to 1.4 all register (D54, M11 A11).
-	old["engine_version"] = "1.6.0"
+	old["engine_version"] = "1.8.0"
 	expect(t, e.wdo("/register", tok, old), 426, "WORKER_VERSION_UNSUPPORTED")
 	old["engine_version"] = "1.2.0"
 	expect(t, e.wdo("/register", tok, old), 200)

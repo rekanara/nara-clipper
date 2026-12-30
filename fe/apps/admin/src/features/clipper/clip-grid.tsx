@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/auth-context"
 import { saveUrl } from "@/lib/download"
 import { errorText, fmtBytes, fmtDuration, useLocale, useT } from "@/i18n"
 import { runsApi } from "./api"
+import { ClipTextPanel } from "./clip-text"
 import { errorCode, renderText, steadyUrl } from "./status"
 import { WatermarkFields } from "./watermark-fields"
 
@@ -104,7 +105,12 @@ export function ClipGrid({ run }: { run: RunView }) {
             className="max-h-[94vh] overflow-y-auto sm:max-w-3xl"
             aria-describedby={undefined}
           >
-            <Viewer clip={shown} runId={run.id} editable={editable} />
+            <Viewer
+              clip={shown}
+              runId={run.id}
+              editable={editable}
+              aiReady={run.aiReady}
+            />
           </DialogContent>
         )}
       </Dialog>
@@ -278,10 +284,12 @@ function Viewer({
   clip,
   runId,
   editable,
+  aiReady,
 }: {
   clip: ClipView
   runId: string
   editable: boolean
+  aiReady: boolean
 }) {
   const t = useT()
   const locale = useLocale()
@@ -304,12 +312,7 @@ function Viewer({
         <p className="text-sm text-text-muted">
           {t("clip.score", { n: Math.round(clip.score) })}. {clip.reason}
         </p>
-        {clip.hashtags?.length > 0 && (
-          <p className="text-sm text-text-muted select-text">
-            {clip.hashtags.join(" ")}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="my-2 flex flex-wrap items-center gap-2">
           {downloadable(clip) && (
             <button
               type="button"
@@ -343,6 +346,7 @@ function Viewer({
             <span className="nc-tag nc-tag--run">{t("clip.draft")}</span>
           )}
         </div>
+        <ClipTextPanel clip={clip} runId={runId} aiReady={aiReady} />
       </div>
     </div>
   )

@@ -1,3 +1,6 @@
 node_modules
 **/node_modules
 **/dist
+# Tests may read files outside fe/ (schema/recipe/examples), which the image never has.
+**/*.test.ts
+**/*.test.tsx

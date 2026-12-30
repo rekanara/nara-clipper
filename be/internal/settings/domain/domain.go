@@ -55,6 +55,10 @@ type ClipDefaults struct {
 	Language *string `json:"language" validate:"omitempty,min=2,max=10"`
 	// Watermark goes on every new clip; nil = none (D60).
 	Watermark *Watermark `json:"watermark"`
+	// Tighten cuts silent pauses and "um", Hook opens with the suggested
+	// sentence; both on every new clip, off by default (D63).
+	Tighten bool `json:"tighten"`
+	Hook    bool `json:"hook"`
 }
 
 // Watermark is an uploaded watermark image (jobs module) and its place.

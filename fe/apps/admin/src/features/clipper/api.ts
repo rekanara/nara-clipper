@@ -59,6 +59,12 @@ export const runsApi = {
       method: "DELETE",
       quiet: true,
     }),
+  /** New titles, caption and hashtags; they arrive on the clip later. */
+  writeText: (id: string, clipId: string) =>
+    authedRequest<ClipView>(`/runs/${id}/clips/${clipId}/text`, {
+      method: "POST",
+      quiet: true,
+    }),
   /** One watermark on several clips, as drafts; null takes it off. */
   watermark: (id: string, clipIds: string[], watermark: ClipWatermark | null) =>
     authedRequest<void, { clipIds: string[]; watermark: ClipWatermark | null }>(

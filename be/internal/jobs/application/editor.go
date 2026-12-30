@@ -31,11 +31,13 @@ type EditorView struct {
 	ProxyURL      string          `json:"proxyUrl"`
 	TranscriptURL string          `json:"transcriptUrl"`
 	FacesURL      string          `json:"facesUrl"`
+	SignalsURL    string          `json:"signalsUrl"` // sound level, to find pauses (D63)
 	Recipe        json.RawMessage `json:"recipe"`
 	// Draft is the autosaved edit on top of the active version; nil: none (D60).
 	Draft            *domain.Draft `json:"draft"`
 	DraftRev         int32         `json:"draftRev"`
 	WatermarkWorkers bool          `json:"watermarkWorkers"` // an online worker draws watermarks (engine >= 1.5)
+	HookWorkers      bool          `json:"hookWorkers"`      // an online worker plays opening hooks (engine >= 1.7)
 }
 
 // jobVersion is the recipe version a render or refit job works on; 1 for jobs
@@ -65,12 +67,33 @@ func renderName(name string, v int32) string {
 	return fmt.Sprintf("v%d-%s", v, name)
 }
 
+// needs is the engine ability a job waits for; empty: any worker will do.
+func needs(j domain.Job) string {
+	var p struct {
+		Needs string `json:"needs"`
+	}
+	_ = json.Unmarshal(j.Params, &p)
+	return p.Needs
+}
+
+// hookOf is the recipe's opening hook, nil without one.
+func hookOf(recipe json.RawMessage) *segment {
+	var r struct {
+		Hook *segment `json:"hook"`
+	}
+	_ = json.Unmarshal(recipe, &r)
+	return r.Hook
+}
+
 // clipParams are the params of a render or refit job; a recipe with a
-// watermark waits for a worker that knows them.
+// watermark or a hook waits for a worker that knows them.
 func clipParams(c domain.Clip) map[string]any {
 	p := map[string]any{"version": c.Version}
 	if len(watermarkAssets(c.Recipe)) > 0 {
 		p["needs"] = domain.CapWatermark
+	}
+	if hookOf(c.Recipe) != nil {
+		p["needs"] = domain.CapHook
 	}
 	return p
 }
@@ -121,14 +144,14 @@ func (s *Service) Editor(ctx context.Context, runID, clipID string) (EditorView,
 	if out.Draft, err = draftOf(clip); err != nil {
 		return EditorView{}, err
 	}
-	for kind, dst := range map[string]*bool{domain.KindRefit: &out.RefitWorkers, domain.CapWatermark: &out.WatermarkWorkers} {
+	for kind, dst := range map[string]*bool{domain.KindRefit: &out.RefitWorkers, domain.CapWatermark: &out.WatermarkWorkers, domain.CapHook: &out.HookWorkers} {
 		n, err := s.Repo.WorkersWith(ctx, kind)
 		if err != nil {
 			return EditorView{}, err
 		}
 		*dst = n > 0
 	}
-	for name, dst := range map[string]*string{"proxy.mp4": &out.ProxyURL, "transcript.json": &out.TranscriptURL, "faces.json": &out.FacesURL} {
+	for name, dst := range map[string]*string{"proxy.mp4": &out.ProxyURL, "transcript.json": &out.TranscriptURL, "faces.json": &out.FacesURL, "signals.json": &out.SignalsURL} {
 		if *dst, err = s.Store.GetURL(ctx, analysisKey(t, *run.AnalysisID, name), "", downloadTTL); err != nil {
 			return out, err
 		}
@@ -197,23 +220,24 @@ func sameJSON(a, b json.RawMessage) bool {
 }
 
 // recipeMeta is what the clip row repeats of a recipe; dur is the clip length
-// (the segments without the gaps), shown until the render reports its own.
+// (the hook and the segments without the gaps), shown until the render reports its own.
 func recipeMeta(raw json.RawMessage) (title string, start, end int64, dur *int64) {
 	var r struct {
 		Meta struct {
 			Title string `json:"title"`
 		} `json:"meta"`
-		Segments []struct {
-			StartMs int64 `json:"start_ms"`
-			EndMs   int64 `json:"end_ms"`
-		} `json:"segments"`
+		Segments []segment `json:"segments"`
 	}
 	_ = json.Unmarshal(raw, &r)
 	if n := len(r.Segments); n > 0 {
-		start, end = r.Segments[0].StartMs, r.Segments[n-1].EndMs
+		start, end = r.Segments[0].Start, r.Segments[n-1].End
 		var d int64
+		hook := hookOf(raw)
 		for _, g := range r.Segments {
-			d += g.EndMs - g.StartMs
+			d += g.End - g.Start
+			if hook != nil { // plays once more at the start
+				d += max(min(g.End, hook.End)-max(g.Start, hook.Start), 0)
+			}
 		}
 		dur = &d
 	}

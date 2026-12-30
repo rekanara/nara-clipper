@@ -124,6 +124,10 @@ export interface RunSettings {
   language: string | null
   /** The install's default when the run was made; goes on every new clip. */
   watermark: ClipWatermark | null
+  /** Cut silent pauses and "um" from every new clip (D63). */
+  tighten: boolean
+  /** Open every new clip with the suggested sentence (D63). */
+  hook: boolean
 }
 export type ClipDefaults = RunSettings
 
@@ -137,11 +141,15 @@ export const DEFAULT_RUN_SETTINGS: RunSettings = {
   layout: "auto",
   language: null,
   watermark: null,
+  tighten: false,
+  hook: false,
 }
 
 /** Settings sent to POST /runs and /runs/:id/rerun; "auto" clears the language. */
 export type RunSettingsRequest = Partial<
-  Omit<RunSettings, "language" | "watermark"> & { language: string }
+  Omit<RunSettings, "language" | "watermark" | "tighten" | "hook"> & {
+    language: string
+  }
 >
 export type RunCreateRequest = RunSettingsRequest & { sourceId: string }
 
@@ -227,6 +235,19 @@ export interface ClipView {
   hasDraft: boolean
   /** Of the render running now, 0..1. */
   progress: number
+  /** What to post it with, by the connected AI model (M14); kept while a rewrite is pending or failed. */
+  text: ClipText | null
+  textStatus: "NONE" | "PENDING" | "READY" | "FAILED"
+  textError: string | null
+  /** The sentence suggested to open with (M15), source time; null: none fits, or an engine before 1.7. */
+  hook: { start_ms: number; end_ms: number; text: string } | null
+}
+
+export interface ClipText {
+  titles: string[]
+  caption: string
+  hashtags: string[]
+  model: string
 }
 
 /** What the editor autosaves. */
@@ -255,11 +276,15 @@ export interface EditorView {
   proxyUrl: string
   transcriptUrl: string
   facesUrl: string
+  /** Sound level, to find pauses. */
+  signalsUrl: string
   recipe: ClipRecipe
   draft: ClipDraft | null
   draftRev: number
   /** An online worker draws watermarks (engine 1.5 or newer). */
   watermarkWorkers: boolean
+  /** An online worker plays opening hooks (engine 1.7 or newer). */
+  hookWorkers: boolean
 }
 
 export interface ClipVersion {
@@ -287,4 +312,6 @@ export interface RunView extends RunResponse {
   stages: StageView[]
   clips: ClipView[]
   bundle: BundleView
+  /** An AI model is connected, so clip texts can be written. */
+  aiReady: boolean
 }
